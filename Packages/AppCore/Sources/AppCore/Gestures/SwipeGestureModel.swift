@@ -45,6 +45,13 @@ public struct ScrollGestureEvent: Sendable, Equatable {
 /// gesture in progress is cancelled. It never deletes anything itself: `fired` only asks the caller to
 /// start the normal clean (plan → stage → undo window → commit).
 public struct SwipeGestureModel: Sendable, Equatable {
+    /// Which way the fingers must travel: left cleans, right undoes.
+    public enum Direction: Sendable, Equatable {
+        case left, right
+
+        var sign: Double { self == .left ? -1 : 1 }
+    }
+
     public enum Feedback: Sendable, Equatable {
         case crossedThreshold
         case returnedBelowThreshold
@@ -66,9 +73,10 @@ public struct SwipeGestureModel: Sendable, Equatable {
     }
 
     public let tuning: GestureTuning
+    public let direction: Direction
     /// Width of the card or row; thresholds scale with it.
     public var width: Double
-    /// Finger travel of the current gesture, negative = left.
+    /// Finger travel of the current gesture, negative = left (whatever `direction` is).
     public private(set) var travel: Double = 0
     public private(set) var isBeyondThreshold = false
     private var stage: Stage = .idle
@@ -83,31 +91,45 @@ public struct SwipeGestureModel: Sendable, Equatable {
         let travel: Double
     }
 
-    public init(width: Double, tuning: GestureTuning = .standard) {
+    public init(width: Double, direction: Direction = .left, tuning: GestureTuning = .standard) {
         self.width = width
+        self.direction = direction
         self.tuning = tuning
+    }
+
+    /// Travel in the wanted direction; negative while the fingers go the wrong way.
+    private var distance: Double { travel * direction.sign }
+
+    private var thresholdFraction: Double {
+        direction == .left ? tuning.thresholdFraction : tuning.undoThresholdFraction
+    }
+
+    private var flingVelocity: Double {
+        direction == .left ? tuning.flingVelocity : tuning.undoFlingVelocity
     }
 
     public var isTracking: Bool { stage == .tracking }
 
-    public var thresholdDistance: Double { tuning.thresholdFraction * max(width, 1) }
+    public var thresholdDistance: Double { thresholdFraction * max(width, 1) }
 
     /// Where the card is drawn, negative = left: follows the fingers with light resistance, rubber-bands
-    /// past the threshold, and barely moves to the right.
+    /// past the threshold, and barely moves the wrong way.
     public var displayOffset: Double {
         guard stage == .tracking else { return 0 }
-        if travel >= 0 { return Self.rubberBand(travel, limit: tuning.wrongDirectionLimit, coefficient: tuning.rubberBandCoefficient) }
-        let distance = -travel
+        let sign = direction.sign
+        if distance <= 0 {
+            return -sign * Self.rubberBand(-distance, limit: tuning.wrongDirectionLimit, coefficient: tuning.rubberBandCoefficient)
+        }
         let followed = min(distance, thresholdDistance) * tuning.followRate
         let excess = max(0, distance - thresholdDistance)
         let limit = tuning.overshootLimitFraction * max(width, 1)
-        return -(followed + Self.rubberBand(excess, limit: limit, coefficient: tuning.rubberBandCoefficient))
+        return sign * (followed + Self.rubberBand(excess, limit: limit, coefficient: tuning.rubberBandCoefficient))
     }
 
     /// 0 at rest, 1 at the threshold; drives the reveal of the zone under the card.
     public var progress: Double {
-        guard stage == .tracking, travel < 0 else { return 0 }
-        return min(1, -travel / thresholdDistance)
+        guard stage == .tracking, distance > 0 else { return 0 }
+        return min(1, distance / thresholdDistance)
     }
 
     public static func rubberBand(_ x: Double, limit: Double, coefficient: Double) -> Double {
@@ -186,7 +208,7 @@ public struct SwipeGestureModel: Sendable, Equatable {
     }
 
     private mutating func thresholdFeedback() -> Feedback? {
-        let beyond = -travel >= thresholdDistance
+        let beyond = distance >= thresholdDistance
         guard beyond != isBeyondThreshold else { return nil }
         isBeyondThreshold = beyond
         return beyond ? .crossedThreshold : .returnedBelowThreshold
@@ -197,7 +219,7 @@ public struct SwipeGestureModel: Sendable, Equatable {
         samples.removeAll { $0.time < time - tuning.velocityWindow * 3 }
     }
 
-    /// Leftward speed is negative.
+    /// Signed finger speed (negative = left).
     func velocity(at time: TimeInterval) -> Double {
         let recent = samples.filter { $0.time >= time - tuning.velocityWindow }
         guard let first = recent.first, let last = recent.last, last.time - first.time > 0.008 else { return 0 }
@@ -205,9 +227,9 @@ public struct SwipeGestureModel: Sendable, Equatable {
     }
 
     private func shouldFire(at time: TimeInterval) -> Bool {
-        if -travel >= thresholdDistance { return true }
-        let flung = velocity(at: time) <= -tuning.flingVelocity
-        return flung && -travel >= tuning.minimumFlingFraction * max(width, 1)
+        if distance >= thresholdDistance { return true }
+        let flung = velocity(at: time) * direction.sign >= flingVelocity
+        return flung && distance >= tuning.minimumFlingFraction * max(width, 1)
     }
 
     private mutating func finish(fire: Bool) -> Update {

@@ -29,7 +29,22 @@ public struct GestureTuning: Sendable, Equatable {
 
     /// Spring back when released before the threshold, and the slide-out when it fires.
     public var springBackDuration: TimeInterval = 0.35
-    public var flyOutDuration: TimeInterval = 0.22
+    public var flyOutDuration: TimeInterval = 0.2
+
+    // MARK: Swipe right to undo (on the banner)
+
+    /// Release past this share of the banner width (finger travel to the right) to undo.
+    public var undoThresholdFraction: Double = 0.4
+    public var undoFlingVelocity: Double = 700
+
+    // MARK: Undo banner
+
+    /// The countdown colour warms up for the last stretch of the undo window.
+    public var undoWarningWindow: TimeInterval = 1.5
+    /// "Вернул N МБ" stays this long after an undo.
+    public var restoredNoticeDuration: TimeInterval = 1.5
+    /// The countdown strip rewinds this fast when undo is pressed.
+    public var undoRewindDuration: TimeInterval = 0.25
 
     // MARK: Hold-to-confirm
 

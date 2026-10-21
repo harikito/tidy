@@ -17,6 +17,14 @@ public struct FreedNotice: Sendable, Equatable {
     public init(bytes: Int64) { self.bytes = bytes }
 }
 
+/// "Вернул 587 МБ" for a moment after an undo.
+public struct RestoredNotice: Sendable, Equatable {
+    public let bytes: Int64
+    public var text: String { "Вернул \(SizeFormatter.string(fromBytes: bytes))" }
+
+    public init(bytes: Int64) { self.bytes = bytes }
+}
+
 /// What the cleaning indicator shows: real deleter progress, smoothed for display.
 public struct CleaningProgress: Sendable, Equatable {
     public enum Stage: Sendable, Equatable {
@@ -91,6 +99,8 @@ public final class CleaningViewModel {
     @ObservationIgnored private let undoWindow: Duration
     @ObservationIgnored private let tickInterval: Duration
     @ObservationIgnored private let freedNoticeDuration: Duration
+    @ObservationIgnored private let restoredNoticeDuration: Duration
+    @ObservationIgnored private let undoRewindDuration: Duration
     @ObservationIgnored private let now: @Sendable () -> Date
 
     public private(set) var state: ScreenState = .loading
@@ -113,6 +123,15 @@ public final class CleaningViewModel {
     /// Shown for `freedNoticeDuration` after the final deletion; `nil` otherwise.
     public private(set) var freedNotice: FreedNotice?
     @ObservationIgnored private var freedNoticeTask: Task<Void, Never>?
+    /// The one active state of the cleaning area (card, dragging, committing, progress, success, …).
+    public private(set) var cleaningStage = CleaningStageModel()
+    /// An undo is in flight; a second press is ignored.
+    public private(set) var isUndoing = false
+    /// "Вернул N МБ", shown for `restoredNoticeDuration` after an undo.
+    public private(set) var restoredNotice: RestoredNotice?
+    @ObservationIgnored private var restoredNoticeTask: Task<Void, Never>?
+    @ObservationIgnored private var undoDeadline: ContinuousClock.Instant?
+    @ObservationIgnored private var undoExpiredWhileUndoing = false
     @ObservationIgnored private let progressMinimumDuration: TimeInterval
     @ObservationIgnored private var realStagingFraction: Double = 0
     @ObservationIgnored private var rescanRequested = false
@@ -130,6 +149,8 @@ public final class CleaningViewModel {
         tickInterval: Duration = .seconds(1),
         progressMinimumDuration: TimeInterval = 0.7,
         freedNoticeDuration: Duration = .seconds(4),
+        restoredNoticeDuration: Duration = .milliseconds(1500),
+        undoRewindDuration: Duration = .milliseconds(250),
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.provider = provider
@@ -141,17 +162,20 @@ public final class CleaningViewModel {
         self.now = now
         self.progressMinimumDuration = progressMinimumDuration
         self.freedNoticeDuration = freedNoticeDuration
+        self.restoredNoticeDuration = restoredNoticeDuration
+        self.undoRewindDuration = undoRewindDuration
         listenToProgress()
     }
 
     /// Production wiring for CapCut. `userDataURL` overrides the data folder (used for testing on a copy).
-    public static func capCut(userDataURL: URL? = nil) -> CleaningViewModel {
+    public static func capCut(userDataURL: URL? = nil, undoWindow: Duration = .seconds(5)) -> CleaningViewModel {
         let provider = userDataURL.map { CapCutProvider(userDataURL: $0) } ?? CapCutProvider()
         return CleaningViewModel(
             provider: provider,
             service: CleaningService(),
             runningChecker: WorkspaceRunningAppChecker(),
-            diskSpaceProvider: VolumeDiskSpaceProvider()
+            diskSpaceProvider: VolumeDiskSpaceProvider(),
+            undoWindow: undoWindow
         )
     }
 
@@ -228,7 +252,33 @@ public final class CleaningViewModel {
     public var canClean: Bool { cleanDisabledReason == nil }
 
     /// True while a confirmation, a clean or an undo window is in progress; panels must stay open.
-    public var isBusy: Bool { isConfirming || isWorking || undoBanner != nil || cleaningProgress?.stage == .freeing }
+    public var isBusy: Bool {
+        isConfirming || isWorking || isUndoing || undoBanner != nil || cleaningProgress?.stage == .freeing
+    }
+
+    // MARK: - Undo window (single source of truth for the banner, strip and ring)
+
+    /// Numbers for the countdown visuals; `nil` outside the undo window.
+    public var undoCountdown: UndoCountdown? {
+        undoDeadline == nil ? nil : UndoCountdown(total: undoWindow.timeInterval)
+    }
+
+    /// Seconds left of the real undo window, read from its deadline; `nil` outside the window.
+    public var undoRemaining: TimeInterval? {
+        undoDeadline.map { max(0, ContinuousClock.now.duration(to: $0).timeInterval) }
+    }
+
+    /// Undo is possible: a staged receipt, the window not over, and no undo already running.
+    public var canUndo: Bool {
+        activeReceipt != nil && !isUndoing && (undoRemaining ?? 0) > 0
+    }
+
+    // MARK: - Stage events from the gestures
+
+    public func gestureDragBegan() { cleaningStage.send(.dragBegan) }
+    public func gestureDragCancelled() { cleaningStage.send(.dragCancelled) }
+    public func panelDidClose() { cleaningStage.send(.panelClosed) }
+    public func spaceDidChange() { cleaningStage.send(.spaceChanged) }
 
     public var canPreview: Bool { state == .ready && !selectedCategories.isEmpty && !isWorking && !isScanning }
 
@@ -340,12 +390,16 @@ public final class CleaningViewModel {
     /// the separate confirmation step. `only` limits it to one category, which must be selected and
     /// `.safeToClear`; anything else is refused. Never cleans while the app is running or busy.
     public func cleanFromGesture(only category: CacheCategory? = nil) async {
-        guard !isBusy || isConfirming else { return }
+        guard !isBusy || isConfirming else {
+            cleaningStage.send(.dragCancelled)
+            return
+        }
         isConfirming = false
         if let category {
             guard category.safety == .safeToClear,
                   let selected = selectedCategories.first(where: { $0.url == category.url })
             else {
+                cleaningStage.send(.dragCancelled)
                 message = "Эту папку очистить нельзя"
                 return
             }
@@ -361,14 +415,19 @@ public final class CleaningViewModel {
     private func clean(_ categories: [CacheCategory]) async {
         refreshEnvironment()
         guard canClean else {
+            cleaningStage.send(.dragCancelled)
             message = cleanDisabledReason
             return
         }
 
+        guard cleaningStage.send(.cleanStarted) else { return }
+        restoredNoticeTask?.cancel()
+        restoredNotice = nil
         isWorking = true
         defer { isWorking = false }
         let plan = await service.plan(categories: categories, provider: provider)
         guard !plan.items.isEmpty else {
+            cleaningStage.send(.failed)
             message = plan.rejected.first?.reason.explanation ?? "Нечего очищать"
             return
         }
@@ -376,6 +435,7 @@ public final class CleaningViewModel {
         message = nil
         realStagingFraction = 0
         cleaningProgress = CleaningProgress(stage: .freeing, fraction: 0, totalBytes: plan.totalBytes)
+        cleaningStage.send(.progressStarted)
         let display = Task { await self.followStagingProgress() }
         do {
             let receipt = try await service.stage(plan: plan)
@@ -385,12 +445,16 @@ public final class CleaningViewModel {
             cleaningProgress?.stage = .done
             // The undo window starts when the user sees "done", not while the bar was still filling.
             try await service.scheduleCommit(of: receipt, after: undoWindow)
+            cleaningStage.send(.staged)
             startUndoCountdown(for: receipt)
             isWorking = false
             await rescan()
         } catch {
             display.cancel()
-            cleaningProgress?.stage = (error as? DeletionError) == .cancelled ? .cancelled : .failed(message(for: error))
+            let wasCancelled = (error as? DeletionError) == .cancelled
+            cleaningProgress = nil
+            message = wasCancelled ? "Отменено, всё на месте" : message(for: error)
+            cleaningStage.send(wasCancelled ? .cancelled : .failed)
             isWorking = false
             await rescan()
         }
@@ -443,15 +507,28 @@ public final class CleaningViewModel {
             await service.cancelStaging()
             return
         }
-        guard let receipt = activeReceipt else { return }
+        guard let receipt = activeReceipt, canUndo, cleaningStage.send(.undoPressed) else { return }
+        isUndoing = true
         do {
             try await service.undo(receipt)
+            // Files are back; let the banner's strip rewind before the card returns.
+            try? await Task.sleep(for: undoRewindDuration)
             endUndoWindow()
             cleaningProgress = nil
-            message = "Всё восстановлено"
+            message = nil
+            isUndoing = false
+            undoExpiredWhileUndoing = false
+            cleaningStage.send(.restored)
+            showRestoredNotice(bytes: receipt.totalBytes)
             await rescan()
         } catch {
+            isUndoing = false
             message = message(for: error)
+            cleaningStage.send(.undoFailed)
+            if undoExpiredWhileUndoing {
+                undoExpiredWhileUndoing = false
+                await undoWindowDidExpire()
+            }
         }
     }
 
@@ -473,6 +550,7 @@ public final class CleaningViewModel {
         let clock = ContinuousClock()
         let deadline = clock.now.advanced(by: undoWindow)
         let tick = tickInterval
+        undoDeadline = deadline
         undoBanner = UndoBanner(freedBytes: receipt.totalBytes, secondsRemaining: Self.wholeSeconds(undoWindow))
         undoTask = Task { [weak self] in
             while true {
@@ -486,16 +564,35 @@ public final class CleaningViewModel {
     }
 
     private func undoWindowDidExpire() async {
+        // An undo that is already running finishes first; if it fails, the window is closed afterwards.
+        guard !isUndoing else {
+            undoExpiredWhileUndoing = true
+            return
+        }
         undoTask = nil
+        undoDeadline = nil
+        cleaningStage.send(.windowExpired)
         undoBanner = nil
         activeReceipt = nil
         cleaningProgress = nil
         await rescan()
     }
 
+    private func showRestoredNotice(bytes: Int64) {
+        restoredNoticeTask?.cancel()
+        restoredNotice = RestoredNotice(bytes: bytes)
+        let duration = restoredNoticeDuration
+        restoredNoticeTask = Task { [weak self] in
+            do { try await Task.sleep(for: duration) } catch { return }
+            self?.restoredNotice = nil
+            self?.cleaningStage.send(.restoredNoticeEnded)
+        }
+    }
+
     private func endUndoWindow() {
         undoTask?.cancel()
         undoTask = nil
+        undoDeadline = nil
         undoBanner = nil
         activeReceipt = nil
     }
@@ -533,5 +630,12 @@ public final class CleaningViewModel {
     static func wholeSeconds(_ duration: Duration) -> Int {
         let parts = duration.components
         return Int(parts.seconds) + (parts.attoseconds > 0 ? 1 : 0)
+    }
+}
+
+extension Duration {
+    /// Whole and fractional seconds as a `TimeInterval`.
+    var timeInterval: TimeInterval {
+        Double(components.seconds) + Double(components.attoseconds) / 1e18
     }
 }

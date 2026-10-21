@@ -255,7 +255,8 @@ final class CleaningViewModelTests: XCTestCase {
     }
 
     private func makeFixture(
-        undoWindow: Duration, tick: Duration = .milliseconds(100), freedNotice: Duration = .seconds(4)
+        undoWindow: Duration, tick: Duration = .milliseconds(100), freedNotice: Duration = .seconds(4),
+        restoredNotice: Duration = .milliseconds(1500), rewind: Duration = .milliseconds(5)
     ) throws -> Fixture {
         let base = try tempFolder()
         let userData = base.appendingPathComponent("User Data", isDirectory: true)
@@ -279,7 +280,9 @@ final class CleaningViewModelTests: XCTestCase {
             undoWindow: undoWindow,
             tickInterval: tick,
             progressMinimumDuration: 0.05,
-            freedNoticeDuration: freedNotice
+            freedNoticeDuration: freedNotice,
+            restoredNoticeDuration: restoredNotice,
+            undoRewindDuration: rewind
         )
         return Fixture(model: model, deleter: deleter, app: app, cache: cache, userData: userData)
     }
@@ -335,7 +338,8 @@ final class CleaningViewModelTests: XCTestCase {
 
         XCTAssertNil(f.model.undoBanner)
         XCTAssertNil(f.model.undoTask)
-        XCTAssertEqual(f.model.message, "Всё восстановлено")
+        XCTAssertEqual(f.model.restoredNotice?.bytes, selected)
+        XCTAssertNil(f.model.message)
         XCTAssertEqual(try Data(contentsOf: f.cache.appendingPathComponent("effect/pack/e.bin")).count, 9_000)
         XCTAssertTrue(f.exists("prerender/a.bin"))
         XCTAssertTrue(f.pendingFolders().isEmpty)
@@ -452,6 +456,88 @@ final class CleaningViewModelTests: XCTestCase {
         XCTAssertNil(f.model.undoBanner)
         XCTAssertEqual(f.model.message, "Закройте CapCut, чтобы очистить кеш")
         XCTAssertTrue(f.exists("prerender/a.bin"))
+    }
+
+    // MARK: Undo window as the single source of truth
+
+    func testStageFollowsTheCleanFromCardToSuccessAndBack() async throws {
+        let f = try makeFixture(undoWindow: .seconds(5), restoredNotice: .milliseconds(120))
+        await f.model.panelDidAppear()
+        XCTAssertEqual(f.model.cleaningStage.stage, .card)
+        await f.model.cleanFromGesture()
+        XCTAssertEqual(f.model.cleaningStage.stage, .success)
+        XCTAssertTrue(f.model.canUndo)
+        await f.model.undo()
+        XCTAssertEqual(f.model.cleaningStage.stage, .restored)
+        XCTAssertEqual(f.model.restoredNotice?.text, "Вернул \(SizeFormatter.string(fromBytes: f.model.selectedBytes))")
+        let back = try await waitFor { f.model.restoredNotice == nil ? true : nil }
+        XCTAssertTrue(back)
+        XCTAssertEqual(f.model.cleaningStage.stage, .card)
+    }
+
+    func testCountdownComesFromTheRealDeadline() async throws {
+        let f = try makeFixture(undoWindow: .seconds(5))
+        await f.model.panelDidAppear()
+        XCTAssertNil(f.model.undoRemaining)
+        await f.model.cleanFromGesture()
+        let first = try XCTUnwrap(f.model.undoRemaining)
+        XCTAssertEqual(f.model.undoCountdown?.total, 5)
+        XCTAssertLessThanOrEqual(first, 5)
+        XCTAssertGreaterThan(first, 4.5)
+        try await Task.sleep(for: .milliseconds(300))
+        let second = try XCTUnwrap(f.model.undoRemaining)
+        XCTAssertLessThan(second, first - 0.25, "it really counts down")
+        await f.model.undo()
+        XCTAssertNil(f.model.undoRemaining)
+    }
+
+    func testSecondUndoPressIsIgnored() async throws {
+        let f = try makeFixture(undoWindow: .seconds(5))
+        await f.model.panelDidAppear()
+        await f.model.cleanFromGesture()
+        async let first: Void = f.model.undo()
+        async let second: Void = f.model.undo()
+        _ = await (first, second)
+        XCTAssertEqual(f.model.cleaningStage.stage, .restored)
+        XCTAssertTrue(f.pendingFolders().isEmpty)
+        XCTAssertTrue(f.exists("prerender/a.bin") && f.exists("effect/pack/e.bin"))
+        await f.model.undo()
+        XCTAssertEqual(f.model.cleaningStage.stage, .restored, "nothing left to undo")
+    }
+
+    func testUndoAfterTheWindowClosedIsIgnored() async throws {
+        let f = try makeFixture(undoWindow: .milliseconds(200))
+        await f.model.panelDidAppear()
+        await f.model.cleanFromGesture()
+        let receipt = try XCTUnwrap(f.model.activeReceipt)
+        await f.model.undoTask?.value
+        await f.deleter.awaitScheduledCommit(of: receipt)
+        XCTAssertFalse(f.model.canUndo)
+        XCTAssertEqual(f.model.cleaningStage.stage, .card)
+        await f.model.undo()
+        XCTAssertFalse(f.exists("prerender"), "the commit stays committed")
+        XCTAssertNil(f.model.restoredNotice)
+    }
+
+    func testClosingAndReopeningThePanelMidUndoWindowKeepsTheStage() async throws {
+        let f = try makeFixture(undoWindow: .seconds(5))
+        await f.model.panelDidAppear()
+        await f.model.cleanFromGesture()
+        f.model.panelDidClose()
+        f.model.spaceDidChange()
+        XCTAssertEqual(f.model.cleaningStage.stage, .success)
+        XCTAssertTrue(f.model.canUndo)
+        await f.model.undo()
+        XCTAssertEqual(f.model.cleaningStage.stage, .restored)
+    }
+
+    func testDragStagesAreDroppedWhenThePanelCloses() async throws {
+        let f = try makeFixture(undoWindow: .seconds(5))
+        await f.model.panelDidAppear()
+        f.model.gestureDragBegan()
+        XCTAssertEqual(f.model.cleaningStage.stage, .dragging)
+        f.model.panelDidClose()
+        XCTAssertEqual(f.model.cleaningStage.stage, .card)
     }
 
     func testUndoRefusedWhileAppRunning() async throws {

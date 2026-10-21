@@ -170,6 +170,115 @@ final class SwipeGestureModelTests: XCTestCase {
     }
 }
 
+final class UndoSwipeTests: XCTestCase {
+    private let width = 400.0
+
+    private func swipeRight(
+        _ model: inout SwipeGestureModel, steps: Int, dx: Double = 10, interval: TimeInterval = 0.05, start: TimeInterval = 0,
+        pauseBeforeEnd: TimeInterval = 0.3, isEnabled: @autoclosure () -> Bool = true
+    ) -> [SwipeGestureModel.Feedback] {
+        var feedback: [SwipeGestureModel.Feedback] = []
+        func take(_ update: SwipeGestureModel.Update) { if let f = update.feedback { feedback.append(f) } }
+        take(model.handle(ScrollGestureEvent(phase: .began, timestamp: start), isEnabled: isEnabled()))
+        var t = start
+        for _ in 0..<steps {
+            t += interval
+            take(model.handle(ScrollGestureEvent(phase: .changed, deltaX: dx, timestamp: t), isEnabled: isEnabled()))
+        }
+        take(model.handle(ScrollGestureEvent(phase: .ended, timestamp: t + pauseBeforeEnd), isEnabled: isEnabled()))
+        return feedback
+    }
+
+    func testRightSwipePastThresholdFiresWithAHapticOnTheThreshold() {
+        var model = SwipeGestureModel(width: width, direction: .right)
+        // Threshold is 40 % of 400 = 160 pt; 20 × 10 pt = 200 pt.
+        XCTAssertEqual(swipeRight(&model, steps: 20), [.crossedThreshold, .fired])
+    }
+
+    func testRightSwipeFollowsTheFingersToTheRightAndRubberBands() {
+        var model = SwipeGestureModel(width: width, direction: .right)
+        _ = model.handle(ScrollGestureEvent(phase: .began, timestamp: 0), isEnabled: true)
+        for step in 1...8 { _ = model.handle(ScrollGestureEvent(phase: .changed, deltaX: 10, timestamp: Double(step) * 0.05), isEnabled: true) }
+        XCTAssertEqual(model.displayOffset, 80 * GestureTuning.standard.followRate, accuracy: 0.001)
+        XCTAssertGreaterThan(model.progress, 0)
+        for step in 9...200 { _ = model.handle(ScrollGestureEvent(phase: .changed, deltaX: 10, timestamp: Double(step) * 0.05), isEnabled: true) }
+        XCTAssertLessThan(model.displayOffset, width, "never runs away")
+        XCTAssertEqual(model.progress, 1)
+    }
+
+    func testLeftSwipeNeverUndoes() {
+        var model = SwipeGestureModel(width: width, direction: .right)
+        XCTAssertEqual(swipeRight(&model, steps: 30, dx: -10), [.cancelled])
+        XCTAssertEqual(model.displayOffset, 0)
+    }
+
+    func testReturningBelowThresholdCancels() {
+        var model = SwipeGestureModel(width: width, direction: .right)
+        var feedback: [SwipeGestureModel.Feedback] = []
+        _ = model.handle(ScrollGestureEvent(phase: .began, timestamp: 0), isEnabled: true)
+        for step in 1...20 { if let f = model.handle(ScrollGestureEvent(phase: .changed, deltaX: 10, timestamp: Double(step) * 0.03), isEnabled: true).feedback { feedback.append(f) } }
+        for step in 1...12 { if let f = model.handle(ScrollGestureEvent(phase: .changed, deltaX: -10, timestamp: 1 + Double(step) * 0.03), isEnabled: true).feedback { feedback.append(f) } }
+        if let f = model.handle(ScrollGestureEvent(phase: .ended, timestamp: 2), isEnabled: true).feedback { feedback.append(f) }
+        XCTAssertEqual(feedback, [.crossedThreshold, .returnedBelowThreshold, .cancelled])
+    }
+
+    func testFastShortFlickUndoesByVelocity() {
+        var model = SwipeGestureModel(width: width, direction: .right)
+        // 6 × 20 pt = 120 pt (30 %) at 60 Hz = 1200 pt/s, above the 700 pt/s of the undo flick.
+        XCTAssertEqual(swipeRight(&model, steps: 6, dx: 20, interval: 1.0 / 60, pauseBeforeEnd: 0.001), [.fired])
+    }
+
+    func testIgnoredWhileTheBannerIsNotUndoable() {
+        // Busy, an undo already running, or the window already over: the caller passes isEnabled = false.
+        var model = SwipeGestureModel(width: width, direction: .right)
+        XCTAssertTrue(swipeRight(&model, steps: 30, isEnabled: false).isEmpty)
+    }
+
+    func testWindowExpiringMidGestureCancelsAndNeverFires() {
+        var model = SwipeGestureModel(width: width, direction: .right)
+        var open = true
+        var feedback: [SwipeGestureModel.Feedback] = []
+        func take(_ update: SwipeGestureModel.Update) { if let f = update.feedback { feedback.append(f) } }
+        take(model.handle(ScrollGestureEvent(phase: .began, timestamp: 0), isEnabled: open))
+        for step in 1...30 {
+            if step == 25 { open = false }
+            take(model.handle(ScrollGestureEvent(phase: .changed, deltaX: 10, timestamp: Double(step) * 0.05), isEnabled: open))
+        }
+        take(model.handle(ScrollGestureEvent(phase: .ended, timestamp: 2), isEnabled: open))
+        XCTAssertTrue(feedback.contains(.cancelled))
+        XCTAssertFalse(feedback.contains(.fired), "the window closed before the release")
+    }
+
+    func testRaceReleaseInTheLastFractionOfASecond() {
+        // Past the threshold, the window closes between the last move and the release: nothing fires.
+        var model = SwipeGestureModel(width: width, direction: .right)
+        var open = true
+        _ = model.handle(ScrollGestureEvent(phase: .began, timestamp: 0), isEnabled: open)
+        for step in 1...20 { _ = model.handle(ScrollGestureEvent(phase: .changed, deltaX: 10, timestamp: Double(step) * 0.05), isEnabled: open) }
+        XCTAssertTrue(model.isBeyondThreshold)
+        open = false
+        XCTAssertEqual(model.handle(ScrollGestureEvent(phase: .ended, timestamp: 1.05), isEnabled: open).feedback, .cancelled)
+        // The same release one event earlier (window still open) fires; the view model then re-checks the deadline.
+        var early = SwipeGestureModel(width: width, direction: .right)
+        _ = early.handle(ScrollGestureEvent(phase: .began, timestamp: 0), isEnabled: true)
+        for step in 1...20 { _ = early.handle(ScrollGestureEvent(phase: .changed, deltaX: 10, timestamp: Double(step) * 0.05), isEnabled: true) }
+        XCTAssertEqual(early.handle(ScrollGestureEvent(phase: .ended, timestamp: 1.05), isEnabled: true).feedback, .fired)
+    }
+
+    func testTwoUndoSwipesInARowAreIndependent() {
+        var model = SwipeGestureModel(width: width, direction: .right)
+        XCTAssertEqual(swipeRight(&model, steps: 20), [.crossedThreshold, .fired])
+        XCTAssertEqual(swipeRight(&model, steps: 20, start: 5), [.crossedThreshold, .fired])
+    }
+
+    func testMomentumIsIgnored() {
+        var model = SwipeGestureModel(width: width, direction: .right)
+        let update = model.handle(ScrollGestureEvent(phase: .none, isMomentum: true, deltaX: 80, timestamp: 0), isEnabled: true)
+        XCTAssertNil(update.feedback)
+        XCTAssertEqual(model.displayOffset, 0)
+    }
+}
+
 final class HoldToConfirmModelTests: XCTestCase {
     func testHoldingToTheEndConfirmsOnce() {
         var model = HoldToConfirmModel(duration: 0.8)
