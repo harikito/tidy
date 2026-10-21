@@ -138,7 +138,7 @@ enum DebugStress {
             guard await waitStage(.card, seconds: 4) else { anomaly(round, "never back on the card before the round"); continue }
 
             // Start the clean with a real swipe on the card, or directly when the panel has no card yet.
-            if let card = DebugGestureSim.captureView("swipe.card", in: controller) {
+            if let card = await DebugGestureSim.waitForCaptureView("swipe.card", in: controller, seconds: 1) {
                 await DebugGestureSim.swipe(card, steps: 24, dx: -14)
             } else {
                 await model.cleanFromGesture()
@@ -168,7 +168,7 @@ enum DebugStress {
                 if withUndo, await waitStage(.success, seconds: 6) {
                     if round % 2 == 0 {
                         await model.undo()
-                    } else if let banner = DebugGestureSim.captureView("swipe.undo", in: controller) {
+                    } else if let banner = await DebugGestureSim.waitForCaptureView("swipe.undo", in: controller, seconds: 0.6) {
                         await DebugGestureSim.swipe(banner, steps: 20, dx: 12, interval: 0.03, pauseBeforeEnd: 0.1)
                     } else {
                         await model.undo()

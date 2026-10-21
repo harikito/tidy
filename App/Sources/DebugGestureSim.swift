@@ -70,7 +70,7 @@ enum DebugGestureSim {
         await swipe(card, steps: 30, dx: -12)
         check(await waitFor { model.cleaningStage.stage == .success }, "banner shown (stage success)")
         check(model.undoRemaining.map { $0 > 3.5 } ?? false, "countdown from the real deadline: \(String(format: "%.1f", model.undoRemaining ?? -1)) s left")
-        if let banner = captureView("swipe.undo", in: controller) {
+        if let banner = await waitForCaptureView("swipe.undo", in: controller) {
             await swipe(banner, steps: 20, dx: 10, interval: 0.05, pauseBeforeEnd: 0.3)
             check(await waitFor { model.cleaningStage.stage == .restored }, "swipe right restored")
             check(model.restoredNotice?.bytes == selected && pendingCount(userData) == 0, "\(model.restoredNotice?.text ?? "no notice"), no .pending")
@@ -93,7 +93,7 @@ enum DebugGestureSim {
         controller.debugToggleDetails()
         await pause(600)
         let target = model.selectedCategories.max { $0.allocatedBytes < $1.allocatedBytes }
-        if let target, let row = captureView("swipe.row.\(target.name)", in: controller) {
+        if let target, let row = await waitForCaptureView("swipe.row.\(target.name)", in: controller) {
             let others = model.selectedBytes - target.allocatedBytes
             await swipe(row, steps: 30, dx: -12)
             let rowStaged = await waitFor { model.undoBanner != nil }
@@ -176,6 +176,16 @@ enum DebugGestureSim {
         }
         try? await Task.sleep(for: .seconds(pauseBeforeEnd + 0.005))
         if let ended = scrollEvent(phase: 4, dx: 0, dy: 0) { deliver(ended) }
+    }
+
+    /// The view appears a moment after its stage starts (the stage transition inserts it with a small delay).
+    static func waitForCaptureView(_ identifier: String, in controller: NotchController, seconds: Double = 3) async -> NSView? {
+        let deadline = Date().addingTimeInterval(seconds)
+        while Date() < deadline {
+            if let view = captureView(identifier, in: controller) { return view }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        return captureView(identifier, in: controller)
     }
 
     static func captureView(_ identifier: String, in controller: NotchController) -> NSView? {
