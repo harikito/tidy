@@ -14,6 +14,21 @@ public enum RejectionReason: String, Sendable, Codable, CaseIterable {
     case missing
     /// The owning application is running.
     case appRunning
+    /// The folder is not on the provider's known-safe list.
+    case unknownCategory
+
+    /// One-line explanation suitable for showing to a user.
+    public var explanation: String {
+        switch self {
+        case .outsideWhitelist: "Not inside the cache folder."
+        case .isRoot: "The cache folder itself is never deleted."
+        case .isSymlink: "Symbolic links are never followed or deleted."
+        case .protectedName: "Holds project data or source files and is protected."
+        case .missing: "No longer exists."
+        case .appRunning: "The app is running. Quit it first."
+        case .unknownCategory: "Not known to be safe, so it is left alone."
+        }
+    }
 }
 
 public struct PlannedItem: Sendable, Hashable {

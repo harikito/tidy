@@ -1,0 +1,74 @@
+import Foundation
+
+/// Connects providers to `SafeDeleter`. All removal goes through `SafeDeleter`; this type never calls
+/// `FileManager.removeItem` itself.
+///
+/// Only `.safeToClear` categories can enter a plan, and the service decides that itself: it asks the
+/// provider to classify each item by name instead of trusting the `safety` a caller attached, and it
+/// repeats the check in `clean`, so a hand-built plan cannot smuggle in protected or unknown folders.
+public actor CleaningService {
+    private let deleter: SafeDeleter
+    /// Providers seen by `plan`, keyed by location. `clean` only accepts plans for a known location.
+    private var providers: [CacheLocation: any CacheProvider] = [:]
+
+    public init(deleter: SafeDeleter = SafeDeleter()) {
+        self.deleter = deleter
+    }
+
+    public func scan(_ provider: any CacheProvider) async throws -> ProviderScan {
+        try await provider.scan()
+    }
+
+    /// Dry run. Categories that are not safe to clear are listed in `rejected` with the reason.
+    public func plan(categories: [CacheCategory], provider: any CacheProvider) async -> DeletionPlan {
+        providers[provider.location] = provider
+
+        var eligible: [CacheEntry] = []
+        var rejected: [RejectedItem] = []
+        for category in categories {
+            if category.safety != .safeToClear {
+                let reason: RejectionReason = category.safety == .protected ? .protectedName : .unknownCategory
+                rejected.append(RejectedItem(url: category.url, reason: reason))
+            } else if let reason = Self.rejection(forItemAt: category.url, provider: provider) {
+                rejected.append(RejectedItem(url: category.url, reason: reason))
+            } else {
+                eligible.append(CacheEntry(url: category.url, allocatedBytes: category.allocatedBytes, fileCount: category.fileCount))
+            }
+        }
+
+        let base = await deleter.plan(entries: eligible, in: provider.location)
+        return DeletionPlan(location: base.location, items: base.items, rejected: rejected + base.rejected)
+    }
+
+    /// Stages the plan and commits automatically after `undoWindow` unless `undo` is called first.
+    public func clean(plan: DeletionPlan, undoWindow: Duration = .seconds(5)) async throws -> DeletionReceipt {
+        guard let provider = providers[plan.location] else {
+            throw DeletionError.invalidLocation(plan.location.rootURL)
+        }
+        for item in plan.items {
+            if let reason = Self.rejection(forItemAt: item.url, provider: provider) {
+                throw DeletionError.planRejected(item.url, reason)
+            }
+        }
+        return try await deleter.stageAndScheduleCommit(plan: plan, undoWindow: undoWindow)
+    }
+
+    /// Restores a staged cleaning. Refused while the app is running.
+    public func undo(_ receipt: DeletionReceipt) async throws {
+        try await deleter.undo(receipt)
+    }
+
+    // MARK: - Private
+
+    /// Item must be a direct child of the cache root whose name the provider classifies as safe.
+    private static func rejection(forItemAt url: URL, provider: any CacheProvider) -> RejectionReason? {
+        guard let root = PathValidator.resolvedRoot(provider.location.rootURL),
+              PathValidator.candidateURL(for: url).deletingLastPathComponent().pathComponents == root.pathComponents
+        else { return .outsideWhitelist }
+        switch provider.safety(ofCacheItemNamed: url.lastPathComponent) {
+        case .safeToClear: return nil
+        case .protected: return .protectedName
+        case .unknown: return .unknownCategory
+        }
+    }
+}

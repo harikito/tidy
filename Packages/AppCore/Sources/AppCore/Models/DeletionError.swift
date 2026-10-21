@@ -9,6 +9,8 @@ public enum DeletionError: Error, Equatable, Sendable {
     case planRejected(URL, RejectionReason)
     /// The item is on a different volume than `.pending`, so a move would not be an atomic rename.
     case crossVolume(URL)
+    /// The owning application is running; restoring files into a running app is refused.
+    case appRunning
     case stageFailed(URL, String)
     case unknownReceipt(UUID)
     case invalidState(UUID, DeletionReceipt.Status)

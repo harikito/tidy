@@ -161,6 +161,7 @@ public actor SafeDeleter {
     /// Moves every staged item back to where it came from. Refuses to overwrite anything.
     public func undo(_ receipt: DeletionReceipt) async throws {
         var stored = try pendingReceipt(receipt.id)
+        guard !isRunning(stored.location) else { throw DeletionError.appRunning }
         let fileManager = FileManager.default
 
         var destinations: [(item: StagedItem, destination: URL)] = []
