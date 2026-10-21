@@ -1,0 +1,67 @@
+import SwiftUI
+import AppCore
+
+/// Root of the menu bar panel. Renders `CleaningViewModel` state; contains no logic of its own.
+struct MenuBarPanel: View {
+    let model: CleaningViewModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            DiskHeaderView(diskSpace: model.diskSpace)
+            Divider()
+            if let banner = model.undoBanner {
+                UndoBannerView(banner: banner) { Task { await model.undo() } }
+            }
+            content
+            Divider()
+            footer
+        }
+        .padding(14)
+        .frame(width: 340)
+        .task { await model.panelDidAppear() }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+            Task { await model.panelDidAppear() }
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch model.state {
+        case .loading:
+            LoadingSkeleton()
+        case .notFound:
+            StatusMessage(
+                systemImage: "questionmark.folder",
+                title: "\(model.provider.displayName) не найден",
+                detail: "Папка кеша не найдена. Установите \(model.provider.displayName) и откройте его хотя бы раз."
+            )
+        case .noAccess:
+            NoAccessView()
+        case .failed(let detail):
+            StatusMessage(systemImage: "exclamationmark.triangle", title: "Не удалось прочитать кеш", detail: detail)
+        case .empty:
+            StatusMessage(systemImage: "checkmark.circle", title: "Кеш пуст", detail: "Очищать нечего.")
+            ProjectsSectionView(rows: model.projectRows)
+        case .ready:
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    CacheSectionView(model: model)
+                    ProjectsSectionView(rows: model.projectRows)
+                }
+            }
+            .frame(maxHeight: 420)
+            CleanControlsView(model: model)
+        }
+    }
+
+    private var footer: some View {
+        HStack {
+            Button("Обновить") { Task { await model.rescan() } }
+                .disabled(model.isScanning)
+            if model.isScanning { ProgressView().controlSize(.small) }
+            Spacer()
+            Button("Выйти") { NSApplication.shared.terminate(nil) }
+                .keyboardShortcut("q")
+        }
+    }
+}

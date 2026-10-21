@@ -8,20 +8,23 @@ public enum CapCutCachePolicy {
     /// holds no user-authored data; the text is also shown to the user as the folder's summary.
     /// Anything not listed here (and not protected) is `.unknown` and is left alone.
     public static let safeToClear: [(name: String, reason: String)] = [
-        ("prerender", "Preview frames CapCut pre-renders; rebuilt when you play the timeline."),
-        ("segmentPrerenderCache", "Per-segment preview renders; rebuilt on playback."),
-        ("frameThumbnail", "Timeline thumbnails; regenerated when a project opens."),
-        ("audioWave", "Audio waveform images; regenerated from the source audio."),
-        ("RemuxCache", "Temporary re-packaged copies of imported media; source files are never stored here."),
-        ("MotionBlurCache", "Rendered motion-blur frames; recomputed when needed."),
-        ("effect", "Downloaded effect packs; fetched again from the network when used."),
-        ("image", "Downloaded stock images and stickers; fetched again when used."),
-        ("music", "Downloaded music previews; fetched again when played."),
-        ("onlineMaterial", "Downloaded online assets; fetched again when used."),
-        ("mediaSearch", "Cached media search results; refreshed on the next search."),
-        ("ttsTemp", "Temporary text-to-speech audio; regenerated on demand."),
-        ("VENetworkPlayer", "Network playback buffers; refilled while streaming."),
+        ("prerender", "Пререндер превью; пересоздаётся при воспроизведении таймлайна."),
+        ("segmentPrerenderCache", "Пререндер отдельных фрагментов; пересоздаётся при воспроизведении."),
+        ("frameThumbnail", "Миниатюры кадров таймлайна; создаются заново при открытии проекта."),
+        ("audioWave", "Картинки аудиоволн; строятся заново из исходного звука."),
+        ("RemuxCache", "Временные перепакованные копии медиа; исходники здесь не хранятся."),
+        ("MotionBlurCache", "Просчитанный motion blur; пересчитывается при необходимости."),
+        ("effect", "Скачанные пакеты эффектов; загружаются снова при использовании."),
+        ("image", "Скачанные картинки и стикеры; загружаются снова при использовании."),
+        ("music", "Скачанные превью музыки; загружаются снова при воспроизведении."),
+        ("onlineMaterial", "Скачанные онлайн-материалы; загружаются снова при использовании."),
+        ("mediaSearch", "Кеш результатов поиска медиа; обновляется при следующем поиске."),
+        ("ttsTemp", "Временная озвучка текста; создаётся заново по запросу."),
+        ("VENetworkPlayer", "Буферы сетевого плеера; заполняются заново при просмотре."),
     ]
+
+    /// Short warnings shown next to safe folders whose content costs a noticeable re-download.
+    public static let notes: [String: String] = ["effect": "будет скачано заново"]
 
     /// Folders that belong to project data (cloud drafts, import state). Never cleaned.
     public static let protectedNames: Set<String> = ["clouddraft", "importcache3"]
@@ -41,9 +44,15 @@ public enum CapCutCachePolicy {
         case .safeToClear:
             let lowered = name.lowercased()
             return safeToClear.first { $0.name.lowercased() == lowered }?.reason ?? ""
-        case .protected: return "May contain project data. Never cleaned."
-        case .unknown: return "Not recognised, so it is left alone."
+        case .protected: return "Может содержать данные проектов, не трогаем."
+        case .unknown: return "Неизвестная папка, не трогаем."
         }
+    }
+
+    public static func note(ofItemNamed name: String) -> String? {
+        guard safety(ofItemNamed: name) == .safeToClear else { return nil }
+        let lowered = name.lowercased()
+        return notes.first { $0.key.lowercased() == lowered }?.value
     }
 }
 
@@ -77,7 +86,8 @@ public struct CapCutProvider: CacheProvider {
                 allocatedBytes: entry.allocatedBytes,
                 fileCount: entry.fileCount,
                 safety: CapCutCachePolicy.safety(ofItemNamed: entry.name),
-                summary: CapCutCachePolicy.summary(ofItemNamed: entry.name)
+                summary: CapCutCachePolicy.summary(ofItemNamed: entry.name),
+                note: CapCutCachePolicy.note(ofItemNamed: entry.name)
             )
         }
         return ProviderScan(categories: categories, projects: projectReader.projects())

@@ -1,0 +1,341 @@
+import Foundation
+import Observation
+
+public struct UndoBanner: Sendable, Equatable {
+    public let freedBytes: Int64
+    public internal(set) var secondsRemaining: Int
+
+    public var text: String { "Освобождено \(SizeFormatter.string(fromBytes: freedBytes))" }
+    public var undoButtonTitle: String { "Отменить (\(secondsRemaining) с)" }
+}
+
+public struct ProjectRow: Sendable, Equatable, Identifiable {
+    public let id: URL
+    public let name: String
+    public let ageText: String
+    public let sizeText: String
+}
+
+/// Presentation logic for the menu bar panel. Views only render its state and forward taps.
+///
+/// Everything that touches the disk goes through `CleaningService`; this type never deletes on its own,
+/// and cleaning only starts after `requestClean()` followed by `confirmClean()`.
+@MainActor
+@Observable
+public final class CleaningViewModel {
+    public enum ScreenState: Equatable, Sendable {
+        case loading
+        case notFound
+        case noAccess
+        case empty
+        case ready
+        case failed(String)
+    }
+
+    public let provider: any CacheProvider
+    @ObservationIgnored private let service: CleaningService
+    @ObservationIgnored private let runningChecker: any RunningAppChecking
+    @ObservationIgnored private let diskSpaceProvider: any DiskSpaceProviding
+    @ObservationIgnored private let undoWindow: Duration
+    @ObservationIgnored private let tickInterval: Duration
+    @ObservationIgnored private let now: @Sendable () -> Date
+
+    public private(set) var state: ScreenState = .loading
+    public private(set) var scanResult: ProviderScan?
+    public private(set) var isScanning = false
+    public private(set) var diskSpace: DiskSpace?
+    public private(set) var isAppRunning = false
+    public private(set) var selection: Set<URL> = []
+    public var isUntouchedExpanded = false
+    public private(set) var isConfirming = false
+    public private(set) var isWorking = false
+    public private(set) var preview: DeletionPlan?
+    public private(set) var undoBanner: UndoBanner?
+    /// One-line status or error shown under the controls.
+    public private(set) var message: String?
+
+    @ObservationIgnored var undoTask: Task<Void, Never>?
+    @ObservationIgnored private(set) var activeReceipt: DeletionReceipt?
+
+    public init(
+        provider: any CacheProvider,
+        service: CleaningService,
+        runningChecker: any RunningAppChecking,
+        diskSpaceProvider: any DiskSpaceProviding,
+        undoWindow: Duration = .seconds(5),
+        tickInterval: Duration = .seconds(1),
+        now: @escaping @Sendable () -> Date = { Date() }
+    ) {
+        self.provider = provider
+        self.service = service
+        self.runningChecker = runningChecker
+        self.diskSpaceProvider = diskSpaceProvider
+        self.undoWindow = undoWindow
+        self.tickInterval = tickInterval
+        self.now = now
+    }
+
+    /// Production wiring for CapCut. `userDataURL` overrides the data folder (used for testing on a copy).
+    public static func capCut(userDataURL: URL? = nil) -> CleaningViewModel {
+        let provider = userDataURL.map { CapCutProvider(userDataURL: $0) } ?? CapCutProvider()
+        return CleaningViewModel(
+            provider: provider,
+            service: CleaningService(),
+            runningChecker: WorkspaceRunningAppChecker(),
+            diskSpaceProvider: VolumeDiskSpaceProvider()
+        )
+    }
+
+    // MARK: - Derived state
+
+    private var categories: [CacheCategory] { scanResult?.categories ?? [] }
+
+    /// Selectable, non-empty `.safeToClear` categories.
+    public var cleanableCategories: [CacheCategory] {
+        categories.filter { $0.safety == .safeToClear && $0.allocatedBytes > 0 }
+    }
+
+    /// Non-empty `.protected` / `.unknown` categories, shown greyed out without checkboxes.
+    public var untouchedCategories: [CacheCategory] {
+        categories.filter { $0.safety != .safeToClear && $0.allocatedBytes > 0 }
+    }
+
+    public var hiddenEmptyCount: Int { categories.filter { $0.allocatedBytes == 0 }.count }
+
+    public var cleanableBytes: Int64 { cleanableCategories.reduce(0) { $0 + $1.allocatedBytes } }
+
+    public var selectedCategories: [CacheCategory] { cleanableCategories.filter { selection.contains($0.url) } }
+
+    public var selectedBytes: Int64 { selectedCategories.reduce(0) { $0 + $1.allocatedBytes } }
+
+    public var cleanableText: String { "Можно освободить \(SizeFormatter.string(fromBytes: cleanableBytes))" }
+
+    public var selectedText: String { "Выбрано \(SizeFormatter.string(fromBytes: selectedBytes))" }
+
+    public var appRunningText: String { "Закройте \(provider.displayName), чтобы очистить кеш" }
+
+    public var untouchedTitle: String {
+        let bytes = untouchedCategories.reduce(0) { $0 + $1.allocatedBytes }
+        return "Не трогаем: \(untouchedCategories.count) · \(SizeFormatter.string(fromBytes: bytes))"
+    }
+
+    public var confirmText: String {
+        "Удалить \(SizeFormatter.string(fromBytes: selectedBytes))? После очистки будет \(Self.wholeSeconds(undoWindow)) с на отмену."
+    }
+
+    public var previewTitle: String? {
+        guard let preview else { return nil }
+        return "Будет удалено: \(preview.items.count) · \(SizeFormatter.string(fromBytes: preview.totalBytes))"
+    }
+
+    public var projectRows: [ProjectRow] {
+        let current = now()
+        return (scanResult?.projects ?? []).map {
+            ProjectRow(
+                id: $0.url,
+                name: $0.name,
+                ageText: ProjectAgeFormatter.string(lastModified: $0.lastModified, now: current),
+                sizeText: SizeFormatter.string(fromBytes: $0.allocatedBytes)
+            )
+        }
+    }
+
+    /// Why "Очистить" is disabled, or `nil` when it is enabled.
+    public var cleanDisabledReason: String? {
+        if state != .ready { return "Нет данных для очистки" }
+        if isAppRunning { return appRunningText }
+        if undoBanner != nil { return "Дождитесь окончания окна отмены" }
+        if isWorking || isScanning { return "Подождите…" }
+        if selectedCategories.isEmpty { return "Выберите, что очистить" }
+        return nil
+    }
+
+    public var canClean: Bool { cleanDisabledReason == nil }
+
+    public var canPreview: Bool { state == .ready && !selectedCategories.isEmpty && !isWorking && !isScanning }
+
+    public func isSelected(_ category: CacheCategory) -> Bool { selection.contains(category.url) }
+
+    // MARK: - Panel lifecycle
+
+    /// Call whenever the panel becomes visible: refreshes the running/disk status and scans once per app run.
+    public func panelDidAppear() async {
+        refreshEnvironment()
+        if scanResult == nil { await rescan() }
+    }
+
+    public func refreshEnvironment() {
+        diskSpace = diskSpaceProvider.currentDiskSpace()
+        isAppRunning = provider.location.appBundleID.map { runningChecker.isRunning(bundleID: $0) } ?? false
+    }
+
+    /// Scans in the background; previous results stay on screen until the new ones arrive.
+    public func rescan() async {
+        guard !isScanning else { return }
+        isScanning = true
+        defer { isScanning = false }
+        if scanResult == nil { state = .loading }
+        preview = nil
+        isConfirming = false
+
+        do {
+            let result = try await service.scan(provider)
+            scanResult = result
+            selection = Set(result.categories.filter { $0.safety == .safeToClear && $0.allocatedBytes > 0 }.map(\.url))
+            state = result.categories.allSatisfy { $0.allocatedBytes == 0 } ? .empty : .ready
+        } catch {
+            scanResult = nil
+            selection = []
+            state = Self.state(for: error)
+        }
+        refreshEnvironment()
+    }
+
+    // MARK: - Selection
+
+    /// Only `.safeToClear` categories can be toggled.
+    public func toggle(_ category: CacheCategory) {
+        guard category.safety == .safeToClear else { return }
+        if selection.contains(category.url) {
+            selection.remove(category.url)
+        } else {
+            selection.insert(category.url)
+        }
+        preview = nil
+        isConfirming = false
+    }
+
+    // MARK: - Dry run
+
+    /// Builds the deletion plan for the current selection. Changes nothing on disk.
+    public func showPreview() async {
+        guard canPreview else { return }
+        isWorking = true
+        defer { isWorking = false }
+        preview = await service.plan(categories: selectedCategories, provider: provider)
+    }
+
+    public func hidePreview() { preview = nil }
+
+    // MARK: - Cleaning
+
+    /// First step: asks for confirmation. Nothing is deleted yet.
+    public func requestClean() {
+        refreshEnvironment()
+        guard canClean else { return }
+        message = nil
+        isConfirming = true
+    }
+
+    public func cancelClean() { isConfirming = false }
+
+    /// Second step, only valid after `requestClean()`: stages the selection and starts the undo window.
+    public func confirmClean() async {
+        guard isConfirming else { return }
+        isConfirming = false
+        refreshEnvironment()
+        guard canClean else {
+            message = cleanDisabledReason
+            return
+        }
+
+        isWorking = true
+        defer { isWorking = false }
+        let plan = await service.plan(categories: selectedCategories, provider: provider)
+        guard !plan.items.isEmpty else {
+            message = plan.rejected.first?.reason.explanation ?? "Нечего очищать"
+            return
+        }
+        do {
+            let receipt = try await service.clean(plan: plan, undoWindow: undoWindow)
+            activeReceipt = receipt
+            preview = nil
+            message = nil
+            startUndoCountdown(for: receipt)
+            isWorking = false
+            await rescan()
+        } catch {
+            message = message(for: error)
+        }
+    }
+
+    /// Restores everything from the active receipt while the undo window is open.
+    public func undo() async {
+        guard let receipt = activeReceipt else { return }
+        do {
+            try await service.undo(receipt)
+            endUndoWindow()
+            message = "Всё восстановлено"
+            await rescan()
+        } catch {
+            message = message(for: error)
+        }
+    }
+
+    // MARK: - Private
+
+    private func startUndoCountdown(for receipt: DeletionReceipt) {
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: undoWindow)
+        let tick = tickInterval
+        undoBanner = UndoBanner(freedBytes: receipt.totalBytes, secondsRemaining: Self.wholeSeconds(undoWindow))
+        undoTask = Task { [weak self] in
+            while true {
+                let remaining = clock.now.duration(to: deadline)
+                guard remaining > .zero else { break }
+                do { try await Task.sleep(for: min(tick, remaining)) } catch { return }
+                self?.undoBanner?.secondsRemaining = Self.wholeSeconds(max(.zero, clock.now.duration(to: deadline)))
+            }
+            await self?.undoWindowDidExpire()
+        }
+    }
+
+    private func undoWindowDidExpire() async {
+        undoTask = nil
+        undoBanner = nil
+        activeReceipt = nil
+        await rescan()
+    }
+
+    private func endUndoWindow() {
+        undoTask?.cancel()
+        undoTask = nil
+        undoBanner = nil
+        activeReceipt = nil
+    }
+
+    private func message(for error: Error) -> String {
+        switch error as? DeletionError {
+        case .appRunning?:
+            return "Закройте \(provider.displayName), чтобы отменить"
+        case .planRejected(_, let reason)?:
+            return reason.explanation
+        case .restoreConflict?:
+            return "На старом месте уже появились новые файлы, отмена невозможна"
+        default:
+            return "Не удалось выполнить операцию: \(error.localizedDescription)"
+        }
+    }
+
+    static func state(for error: Error) -> ScreenState {
+        if case CapCutScannerError.cacheDirectoryNotFound = error { return .notFound }
+        if isPermissionError(error as NSError) { return .noAccess }
+        return .failed(error.localizedDescription)
+    }
+
+    private static func isPermissionError(_ error: NSError) -> Bool {
+        if error.domain == NSCocoaErrorDomain,
+           [CocoaError.fileReadNoPermission.rawValue, CocoaError.fileWriteNoPermission.rawValue].contains(error.code) {
+            return true
+        }
+        if error.domain == NSPOSIXErrorDomain, [Int(EPERM), Int(EACCES)].contains(error.code) { return true }
+        if let underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError { return isPermissionError(underlying) }
+        return false
+    }
+
+    /// Whole seconds, rounded up: 4.2 s → 5.
+    static func wholeSeconds(_ duration: Duration) -> Int {
+        let parts = duration.components
+        return Int(parts.seconds) + (parts.attoseconds > 0 ? 1 : 0)
+    }
+}

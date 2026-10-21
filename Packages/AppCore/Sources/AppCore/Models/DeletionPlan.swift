@@ -20,13 +20,13 @@ public enum RejectionReason: String, Sendable, Codable, CaseIterable {
     /// One-line explanation suitable for showing to a user.
     public var explanation: String {
         switch self {
-        case .outsideWhitelist: "Not inside the cache folder."
-        case .isRoot: "The cache folder itself is never deleted."
-        case .isSymlink: "Symbolic links are never followed or deleted."
-        case .protectedName: "Holds project data or source files and is protected."
-        case .missing: "No longer exists."
-        case .appRunning: "The app is running. Quit it first."
-        case .unknownCategory: "Not known to be safe, so it is left alone."
+        case .outsideWhitelist: "Находится вне папки кеша."
+        case .isRoot: "Саму папку кеша не удаляем."
+        case .isSymlink: "Символические ссылки не трогаем."
+        case .protectedName: "Может содержать проекты или исходники, защищено."
+        case .missing: "Уже не существует."
+        case .appRunning: "Приложение запущено, сначала закройте его."
+        case .unknownCategory: "Неизвестная папка, не трогаем."
         }
     }
 }

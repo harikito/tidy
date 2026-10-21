@@ -18,11 +18,14 @@ public struct CacheCategory: Sendable, Hashable, Identifiable {
     public let safety: CacheSafety
     /// One line describing what the folder holds, for the UI.
     public let summary: String
+    /// Optional short warning shown next to the name (e.g. "will be downloaded again").
+    public let note: String?
 
     public var id: URL { url }
 
     public init(
-        url: URL, name: String, allocatedBytes: Int64, fileCount: Int, safety: CacheSafety, summary: String
+        url: URL, name: String, allocatedBytes: Int64, fileCount: Int, safety: CacheSafety, summary: String,
+        note: String? = nil
     ) {
         self.url = url
         self.name = name
@@ -30,6 +33,7 @@ public struct CacheCategory: Sendable, Hashable, Identifiable {
         self.fileCount = fileCount
         self.safety = safety
         self.summary = summary
+        self.note = note
     }
 }
 
