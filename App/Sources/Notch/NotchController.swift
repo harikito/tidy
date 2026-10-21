@@ -18,9 +18,7 @@ final class NotchController {
     private let settings: AppSettings
     let state = NotchState()
     private var intent = HoverIntent()
-    private var space = SpaceChangeCoordinator(
-        closeDuration: NotchMotion.spaceCloseDuration, settleDuration: NotchMotion.spaceSettle
-    )
+    private var space = SpaceChangeCoordinator(debounceInterval: NotchMotion.spaceNudgeDebounce)
 
     private var panel: NotchWindow?
     private var layout: NotchLayout?
@@ -143,12 +141,6 @@ final class NotchController {
     private func tick() {
         guard isEnabled else { return }
         updatePointerNearNotch()
-        if space.isTransitioning {
-            if let action = space.tick(pointerInside: pointerInside, now: now) { applySpace(action) }
-            updateMouseCapture()
-            updateTimer()
-            return
-        }
         if currentMenuBarVisibility() != menuBarVisible { refreshScreen() }
         let allowed = NotchPolicy.isAutoOpenAllowed(
             menuBarVisible: menuBarVisible, openOnHoverInFullScreen: settings.openOnHoverInFullScreen
@@ -169,38 +161,32 @@ final class NotchController {
 
     // MARK: - Space changes
 
-    /// Before: a Space switch only re-ran the layout. The window (on all Spaces) was hidden and re-shown by
-    /// the window server with the panel already open, so it popped back without any transition. Now the
-    /// panel plays a short close, waits for the desktop to settle, and reopens with the normal animation.
+    /// The window joins all Spaces and stays put while the desktops slide underneath it, so the panel keeps
+    /// its state: open stays open (hover, confirmation, undo and progress untouched), closed ignores the switch.
+    /// Task 6.3 closed and reopened it here, which looked clumsy. Now an open panel gets one soft nudge per
+    /// series of switches, and the usual hover rules keep running (pointer gone → normal close delay).
     private func spaceDidChange() {
         guard isEnabled else { return }
         refreshScreen()
-        if let action = space.spaceDidChange(panelOpen: intent.isOpen, isBusy: model.isBusy, now: now) {
-            applySpace(action)
+        if space.spaceDidChange(panelOpen: intent.isOpen, reduceMotion: reduceMotion, now: now) == .nudge {
+            nudge()
         }
-        updateMouseCapture()
-        updateTimer()
+        tick()
     }
 
-    private func applySpace(_ action: SpaceChangeCoordinator.Action) {
-        switch action {
-        case .hide:
-            panel?.ignoresMouseEvents = true
-            withAnimation(NotchMotion.choose(NotchMotion.spaceClose, reduceMotion: reduceMotion)) { state.isExpanded = false }
-        case .reopen:
-            // Next run-loop turn, after the window is back on screen: the change animates instead of snapping.
-            DispatchQueue.main.async { [weak self] in
-                guard let self, self.intent.isOpen, !self.state.isExpanded else { return }
-                withAnimation(NotchMotion.choose(NotchMotion.open, reduceMotion: self.reduceMotion)) { self.state.isExpanded = true }
-            }
-        case .finishClosed:
-            if let close = intent.clickOutside(isBusy: false) { apply(close) }
+    /// Scale 0.98 → 1 on a short spring; nothing else changes.
+    private func nudge() {
+        var instant = Transaction()
+        instant.disablesAnimations = true
+        withTransaction(instant) { state.nudgeScale = NotchMotion.spaceNudgeScale }
+        // Next run-loop turn, so the jump to 0.98 is committed before the spring back to 1 starts.
+        DispatchQueue.main.async { [weak self] in
+            withAnimation(NotchMotion.spaceNudge) { self?.state.nudgeScale = 1 }
         }
     }
 
     private func toggleFromHotKey() {
         guard isEnabled else { return }
-        space.cancel()
         apply(intent.toggle(pointerInside: pointerInside, now: now))
         updateMouseCapture()
         updateTimer()
@@ -208,16 +194,12 @@ final class NotchController {
 
     private func clickedOutside() {
         guard intent.isOpen, !pointerInside else { return }
-        if let action = intent.clickOutside(isBusy: model.isBusy) {
-            space.cancel()
-            apply(action)
-        }
+        if let action = intent.clickOutside(isBusy: model.isBusy) { apply(action) }
         updateTimer()
     }
 
     private func updateTimer() {
-        // A Space transition must keep ticking until it settles, even with the panel closed.
-        setTimer(interval: intent.isOpen || space.isTransitioning ? 1.0 / 60 : intent.isPending ? 1.0 / 30 : 0)
+        setTimer(interval: intent.isOpen ? 1.0 / 60 : intent.isPending ? 1.0 / 30 : 0)
     }
 
     private func setTimer(interval: TimeInterval) {
@@ -307,11 +289,13 @@ extension NotchController {
     var debugIsSettledOpen: Bool { intent.isOpen }
 
     var debugStateDescription: String {
-        "space=\(space.phase) intentOpen=\(intent.isOpen) expanded=\(state.isExpanded) busy=\(model.isBusy) pointerInside=\(pointerInside)"
+        "intentOpen=\(intent.isOpen) expanded=\(state.isExpanded) busy=\(model.isBusy) pointerInside=\(pointerInside)"
     }
 
-    /// Not mid-transition, and the visible state matches the logical one.
-    var debugIsSettled: Bool { !space.isTransitioning && intent.isOpen == state.isExpanded }
+    /// The visible state matches the logical one and no nudge is left half-way.
+    var debugIsSettled: Bool { intent.isOpen == state.isExpanded && state.nudgeScale == 1 }
+
+    var debugIsExpanded: Bool { state.isExpanded }
 
     /// Same animation the "Что удалится" button uses.
     func debugToggleDetails() {

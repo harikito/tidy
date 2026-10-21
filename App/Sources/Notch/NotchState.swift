@@ -25,6 +25,9 @@ final class NotchState {
     /// Pointer is over the notch's activation zone (the ring fades in before the panel opens).
     var isPointerNearNotch = false
 
+    /// Space-switch nudge; 1 at rest.
+    var nudgeScale: CGFloat = 1
+
     /// Debug snapshots only: render the open animation at a given spring progress (0 = collapsed, 1 = open).
     var renderProgress: Double?
     /// Debug snapshots only: content opacity for that frame.

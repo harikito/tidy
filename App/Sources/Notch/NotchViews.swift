@@ -44,6 +44,7 @@ struct NotchRootView: View {
                 }
                 .clipShape(PanelShape(attached: state.isAttached, ear: ear, bottomRadius: bottomRadius))
                 .offset(x: lerp(state.notchOffsetX, 0, p))
+                .scaleEffect(state.nudgeScale, anchor: .top)
                 .opacity(shapeOpacity)
                 .animation(NotchMotion.choose(NotchMotion.details, reduceMotion: reduceMotion), value: state.contentHeight)
 

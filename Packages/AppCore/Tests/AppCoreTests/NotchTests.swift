@@ -299,79 +299,104 @@ final class NotchContourTests: XCTestCase {
 }
 
 final class SpaceChangeCoordinatorTests: XCTestCase {
-    private func settle(_ coordinator: inout SpaceChangeCoordinator, from start: TimeInterval, to end: TimeInterval,
-                        pointerInside: Bool) -> [(TimeInterval, SpaceChangeCoordinator.Action)] {
-        stride(from: start, through: end, by: 1.0 / 60).compactMap { t in
-            coordinator.tick(pointerInside: pointerInside, now: t).map { (t, $0) }
+    /// Runs the same loop as the controller: hover ticks at 60 Hz, a Space switch at each time in `switches`.
+    private func simulate(
+        _ intent: inout HoverIntent, _ space: inout SpaceChangeCoordinator, from start: TimeInterval, to end: TimeInterval,
+        switches: [TimeInterval] = [], pointerInside: (TimeInterval) -> Bool, isBusy: Bool = false
+    ) -> (hover: [HoverIntent.Action], nudges: [TimeInterval]) {
+        var hover: [HoverIntent.Action] = []
+        var nudges: [TimeInterval] = []
+        var pending = switches.sorted()
+        for t in stride(from: start, through: end, by: 1.0 / 60) {
+            while let next = pending.first, next <= t {
+                pending.removeFirst()
+                if space.spaceDidChange(panelOpen: intent.isOpen, reduceMotion: false, now: next) == .nudge { nudges.append(next) }
+            }
+            if let action = intent.update(pointerInside: pointerInside(t), autoOpenAllowed: true, isBusy: isBusy, now: t) {
+                hover.append(action)
+            }
         }
+        return (hover, nudges)
     }
 
-    func testOpenPanelHidesThenReopensWhenPointerStays() {
-        var c = SpaceChangeCoordinator()
-        XCTAssertEqual(c.spaceDidChange(panelOpen: true, isBusy: false, now: 0), .hide)
-        let actions = settle(&c, from: 0, to: 1, pointerInside: true)
-        XCTAssertEqual(actions.map(\.1), [.reopen])
-        XCTAssertGreaterThanOrEqual(actions[0].0, 0.42 - 0.001, "close 0.22 s + settle 0.2 s")
-        XCTAssertFalse(c.isTransitioning)
+    private func openIntent() -> HoverIntent {
+        var intent = HoverIntent()
+        _ = intent.toggle(pointerInside: true, now: 0)
+        return intent
     }
 
-    func testPointerGoneClosesForReal() {
-        var c = SpaceChangeCoordinator()
-        _ = c.spaceDidChange(panelOpen: true, isBusy: false, now: 0)
-        XCTAssertEqual(settle(&c, from: 0, to: 1, pointerInside: false).map(\.1), [.finishClosed])
+    func testOpenPanelStaysOpenAcrossSpaceChangeWithOneNudge() {
+        var intent = openIntent()
+        var space = SpaceChangeCoordinator()
+        let run = simulate(&intent, &space, from: 0, to: 2, switches: [0.5], pointerInside: { _ in true })
+        XCTAssertTrue(run.hover.isEmpty, "no close, no reopen")
+        XCTAssertTrue(intent.isOpen)
+        XCTAssertEqual(run.nudges, [0.5])
     }
 
-    func testClosedPanelIgnoresSpaceChange() {
-        var c = SpaceChangeCoordinator()
-        XCTAssertNil(c.spaceDidChange(panelOpen: false, isBusy: false, now: 0))
-        XCTAssertFalse(c.isTransitioning)
-        XCTAssertTrue(settle(&c, from: 0, to: 1, pointerInside: true).isEmpty)
+    func testClosedPanelDoesNotReact() {
+        var intent = HoverIntent()
+        var space = SpaceChangeCoordinator()
+        let run = simulate(&intent, &space, from: 0, to: 1, switches: [0.2, 0.7], pointerInside: { _ in false })
+        XCTAssertTrue(run.hover.isEmpty)
+        XCTAssertTrue(run.nudges.isEmpty)
+        XCTAssertFalse(intent.isOpen)
     }
 
-    func testRapidSeriesHidesOnceAndReopensAfterTheLast() {
-        var c = SpaceChangeCoordinator()
-        var actions: [SpaceChangeCoordinator.Action] = []
-        for t in [0.0, 0.1, 0.2, 0.3] {
-            if let a = c.spaceDidChange(panelOpen: true, isBusy: false, now: t) { actions.append(a) }
-            actions += settle(&c, from: t, to: t + 0.09, pointerInside: true).map(\.1)
+    func testSeriesGivesAtMostOneNudgePer300ms() {
+        var space = SpaceChangeCoordinator()
+        var nudges: [TimeInterval] = []
+        // A burst every 100 ms for a second, a pause, then one more switch.
+        for t in Array(stride(from: 0.0, through: 1.0, by: 0.1)) + [2.0] {
+            if space.spaceDidChange(panelOpen: true, reduceMotion: false, now: t) != nil { nudges.append(t) }
         }
-        XCTAssertEqual(actions, [.hide], "one close for the whole series")
-        let rest = settle(&c, from: 0.4, to: 2, pointerInside: true)
-        XCTAssertEqual(rest.map(\.1), [.reopen])
-        XCTAssertGreaterThanOrEqual(rest[0].0, 0.3 + 0.42 - 0.001)
+        XCTAssertEqual(nudges, [0, 2], "one per series")
+        for (a, b) in zip(nudges, nudges.dropFirst()) { XCTAssertGreaterThanOrEqual(b - a, 0.3) }
     }
 
-    func testBusyPanelAlwaysComesBack() {
-        var c = SpaceChangeCoordinator()
-        _ = c.spaceDidChange(panelOpen: true, isBusy: true, now: 0)
-        XCTAssertEqual(settle(&c, from: 0, to: 1, pointerInside: false).map(\.1), [.reopen])
+    func testReduceMotionHasNoNudge() {
+        var space = SpaceChangeCoordinator()
+        XCTAssertNil(space.spaceDidChange(panelOpen: true, reduceMotion: true, now: 0))
     }
 
-    func testBusyStartingMidSeriesStillComesBack() {
-        var c = SpaceChangeCoordinator()
-        _ = c.spaceDidChange(panelOpen: true, isBusy: false, now: 0)
-        _ = c.spaceDidChange(panelOpen: true, isBusy: true, now: 0.1)
-        XCTAssertEqual(settle(&c, from: 0.1, to: 1, pointerInside: false).map(\.1), [.reopen])
+    func testBusyPanelStaysOpenWhenPointerLeavesDuringSwitch() {
+        // Confirmation, undo window or progress: the caller passes isBusy and nothing closes the panel.
+        var intent = openIntent()
+        var space = SpaceChangeCoordinator()
+        let run = simulate(&intent, &space, from: 0, to: 3, switches: [0.5, 0.6], pointerInside: { $0 < 0.5 }, isBusy: true)
+        XCTAssertTrue(run.hover.isEmpty)
+        XCTAssertTrue(intent.isOpen)
+        XCTAssertEqual(run.nudges.count, 1)
     }
 
-    func testCancelDropsTransitionAndNextSeriesStartsFresh() {
-        var c = SpaceChangeCoordinator()
-        _ = c.spaceDidChange(panelOpen: true, isBusy: true, now: 0)
-        c.cancel()
-        XCTAssertFalse(c.isTransitioning)
-        XCTAssertTrue(settle(&c, from: 0, to: 1, pointerInside: false).isEmpty, "nothing reopens after cancel")
-        XCTAssertNil(c.spaceDidChange(panelOpen: false, isBusy: false, now: 2), "closed panel: new series does nothing")
+    func testPointerLeavingDuringSwitchClosesByTheNormalTimer() {
+        var intent = openIntent()
+        var space = SpaceChangeCoordinator()
+        var closedAt: TimeInterval?
+        var t = 0.0
+        while t <= 3 {
+            if t == 1 { _ = space.spaceDidChange(panelOpen: intent.isOpen, reduceMotion: false, now: t) }
+            if intent.update(pointerInside: t < 1, autoOpenAllowed: true, isBusy: false, now: t) == .close, closedAt == nil { closedAt = t }
+            t = (t * 60 + 1).rounded() / 60
+        }
+        XCTAssertEqual(closedAt ?? 0, 1.3, accuracy: 0.02, "the usual 0.3 s close delay")
     }
 
-    func testNoStuckStateAfterManySeries() {
-        var c = SpaceChangeCoordinator()
+    func testHoverStillWorksAfterManySwitches() {
+        var intent = HoverIntent()
+        var space = SpaceChangeCoordinator()
         var now = 0.0
         for i in 0..<100 {
-            _ = c.spaceDidChange(panelOpen: i % 3 != 0, isBusy: i % 7 == 0, now: now)
-            _ = settle(&c, from: now, to: now + 0.5, pointerInside: i % 2 == 0)
-            now += 0.6
-            XCTAssertFalse(c.isTransitioning, "round \(i)")
+            if i % 2 == 0 { _ = intent.toggle(pointerInside: true, now: now) }
+            _ = space.spaceDidChange(panelOpen: intent.isOpen, reduceMotion: false, now: now)
+            if intent.isOpen { _ = intent.toggle(pointerInside: true, now: now + 0.1) }
+            now += 0.2
         }
+        // Not stuck: an ordinary hover still opens and leaving still closes.
+        let opened = simulate(&intent, &space, from: now, to: now + 0.5, pointerInside: { _ in true })
+        XCTAssertEqual(opened.hover, [.open])
+        let closed = simulate(&intent, &space, from: now + 0.5, to: now + 1.5, pointerInside: { _ in false })
+        XCTAssertEqual(closed.hover, [.close])
     }
 }
 

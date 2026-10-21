@@ -87,20 +87,14 @@ enum DebugSnapshot {
         }
         state.progressOverride = nil
 
-        // Space change: quick close, then (after settling) the normal open animation.
-        for ms in [0, 80, 160, 240] {
-            state.renderProgress = 1 - NotchMotion.spaceCloseSpring.value(target: 1.0, time: Double(ms) / 1000)
-            state.renderContentOpacity = state.renderProgress
-            await shooter.capture(notchHost, name: String(format: "s1-space-close-%03dms", ms), size: canvas)
-        }
-        for ms in [0, 100, 200, 300, 420] {
+        // Space change: the panel stays open; frames of the nudge (scale 0.98 → 1, same spring as live).
+        let start = NotchMotion.spaceNudgeScale
+        for ms in [0, 60, 120, 250] {
             let t = Double(ms) / 1000
-            state.renderProgress = NotchMotion.openSpring.value(target: 1.0, time: t)
-            state.renderContentOpacity = min(1, max(0, (t - NotchMotion.contentInDelay) / 0.2))
-            await shooter.capture(notchHost, name: String(format: "s2-space-reopen-%03dms", ms), size: canvas)
+            state.nudgeScale = start + (1 - start) * NotchMotion.spaceNudgeSpring.value(target: 1.0, time: t)
+            await shooter.capture(notchHost, name: String(format: "s1-space-nudge-%03dms", ms), size: canvas)
         }
-        state.renderProgress = nil
-        state.renderContentOpacity = nil
+        state.nudgeScale = 1
         state.isDetailsExpanded = true
         await shooter.capture(notchHost, name: "n3-details", size: CGSize(width: 440, height: 400))
         state.isDetailsExpanded = false

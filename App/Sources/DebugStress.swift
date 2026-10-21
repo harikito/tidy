@@ -26,7 +26,7 @@ enum DebugStress {
         let screens: [(ScreenDescriptor, Bool)] = [(macBook, true), (external, true), (macBook, false)]
         await model.panelDidAppear()
         if ProcessInfo.processInfo.environment["APP_DEBUG_STRESS_ONLY"] == "space" {
-            await stressSpaceChanges(controller: controller)
+            await stressSpaceChanges(controller: controller, model: model)
             NSApplication.shared.terminate(nil)
             return
         }
@@ -55,33 +55,38 @@ enum DebugStress {
             await pause(12)
             if round % 50 == 0 { print("stress: round \(round)") }
         }
-        await stressSpaceChanges(controller: controller)
+        await stressSpaceChanges(controller: controller, model: model)
         print("stress: completed 300 rounds without crashing")
         NSApplication.shared.terminate(nil)
     }
 
-    /// 100 simulated Space switches (single and in quick bursts), with the panel open, closed or confirming.
-    private static func stressSpaceChanges(controller: NotchController) async {
+    /// 100 simulated Space switches (single and in quick bursts) with the panel open, closed or confirming.
+    /// After each one the panel must keep exactly the state it had, with the nudge finished.
+    private static func stressSpaceChanges(controller: NotchController, model: CleaningViewModel) async {
         var stuck = 0
         for index in 0..<100 {
-            if index % 3 != 0 { controller.debugToggle() }
+            let open = index % 3 != 0
+            if open { controller.debugToggle() }
+            let confirming = open && index % 5 == 0
+            if confirming { model.requestClean() }
             await pause(30)
             controller.debugSpaceChange()
             if index % 4 == 0 {
                 await pause(60)
                 controller.debugSpaceChange()
             }
-            await pause(650)
-            if !controller.debugIsSettled {
+            await pause(400)
+            let kept = controller.debugIsExpanded == open && controller.debugIsSettledOpen == open
+                && model.isConfirming == (confirming && model.canClean)
+            if !kept || !controller.debugIsSettled {
                 stuck += 1
-                print("stress: unsettled at \(index): \(controller.debugStateDescription)")
-                await pause(500)
-                print("stress:   +500 ms: \(controller.debugStateDescription)")
+                print("stress: state changed at \(index) (open=\(open) confirming=\(confirming)): \(controller.debugStateDescription)")
             }
+            model.cancelClean()
             if controller.debugIsSettledOpen { controller.debugToggle() }
             await pause(20)
         }
-        print("stress: 100 space changes done, unsettled after settle time: \(stuck)")
+        print("stress: 100 space changes done, changed or unsettled states: \(stuck)")
     }
 
     /// 15 measured cycles of open / list expand / close, each given time to finish its animation.

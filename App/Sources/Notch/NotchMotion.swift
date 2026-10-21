@@ -10,13 +10,9 @@ enum NotchMotion {
     static let openSpring = Spring.smooth(duration: 0.42, extraBounce: 0.06)
     /// Shape shrinking back into the notch. Shorter and without bounce, so it never overshoots.
     static let closeSpring = Spring.smooth(duration: 0.3)
-    /// Quick close when the user swipes to another Space.
-    static let spaceCloseDuration: TimeInterval = 0.22
-    static let spaceCloseSpring = Spring.smooth(duration: spaceCloseDuration)
 
     static let open = Animation.spring(openSpring)
     static let close = Animation.spring(closeSpring)
-    static let spaceClose = Animation.spring(spaceCloseSpring)
 
     /// Content fades and scales in after the shape has a head start, and leaves before the shape closes.
     static let contentIn = Animation.smooth(duration: 0.3)
@@ -33,8 +29,12 @@ enum NotchMotion {
     static let maxStaggeredRows = 8
     static let rowInOffset: CGFloat = -4
 
-    /// After a Space change, wait this long for the desktop to settle before reopening.
-    static let spaceSettle: TimeInterval = 0.2
+    /// Space switch with the panel open: the panel stays and answers with one soft scale 0.98 → 1.
+    /// Switches closer together than `spaceNudgeDebounce` count as one series (one nudge). None with Reduce Motion.
+    static let spaceNudgeScale: CGFloat = 0.98
+    static let spaceNudgeSpring = Spring.smooth(duration: 0.25, extraBounce: 0.1)
+    static let spaceNudge = Animation.spring(spaceNudgeSpring)
+    static let spaceNudgeDebounce: TimeInterval = 0.3
 
     /// Disk ring fade on hover (appears before the panel's 100 ms open debounce completes).
     static let ringFade = Animation.easeInOut(duration: 0.15)
