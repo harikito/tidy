@@ -61,7 +61,8 @@ private struct CategoryLabel: View {
             Text(category.summary)
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                .lineLimit(2)
+                .lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
