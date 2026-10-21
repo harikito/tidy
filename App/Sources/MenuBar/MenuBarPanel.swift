@@ -6,14 +6,21 @@ struct MenuBarPanel: View {
     let model: CleaningViewModel
     @Bindable var settings: AppSettings
     let haptics: any HapticsProviding
+    let windows: WindowPresenter?
+    let launchAtLogin: LaunchAtLoginModel?
     /// Swipe right on the undo banner, same gesture as in the notch panel.
     @State private var undoSwipe: SwipeCleaner
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(model: CleaningViewModel, settings: AppSettings, haptics: any HapticsProviding) {
+    init(
+        model: CleaningViewModel, settings: AppSettings, haptics: any HapticsProviding,
+        windows: WindowPresenter? = nil, launchAtLogin: LaunchAtLoginModel? = nil
+    ) {
         self.model = model
         self.settings = settings
         self.haptics = haptics
+        self.windows = windows
+        self.launchAtLogin = launchAtLogin
         _undoSwipe = State(initialValue: SwipeCleaner(
             direction: .right, tuning: .standard, haptics: haptics, isEnabled: { model.canUndo }
         ) { await model.undo() })
@@ -48,7 +55,7 @@ struct MenuBarPanel: View {
                 detail: "Папка кеша не найдена. Установите \(model.provider.displayName) и откройте его хотя бы раз."
             )
         case .noAccess:
-            NoAccessView()
+            NoAccessView(isChecking: model.isScanning) { await model.rescan() }
         case .failed(let detail):
             StatusMessage(systemImage: "exclamationmark.triangle", title: "Не удалось прочитать кеш", detail: detail)
         case .empty:
@@ -84,6 +91,20 @@ struct MenuBarPanel: View {
                 .toggleStyle(.checkbox)
                 .font(.caption)
                 .disabled(!settings.showNotchPanel)
+            if let launchAtLogin {
+                Toggle("Запускать при входе в систему", isOn: Binding(
+                    get: { launchAtLogin.isOn }, set: { launchAtLogin.setOn($0) }
+                ))
+                .toggleStyle(.checkbox)
+                .font(.caption)
+                LoginItemNotes(model: launchAtLogin)
+            }
+            HStack {
+                Button("Показать приветствие") { windows?.showWelcome() }
+                Button("О программе") { windows?.showAbout() }
+            }
+            .buttonStyle(.link)
+            .font(.caption)
             footerButtons
         }
     }

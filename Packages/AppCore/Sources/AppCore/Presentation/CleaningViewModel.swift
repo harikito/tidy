@@ -612,18 +612,8 @@ public final class CleaningViewModel {
 
     static func state(for error: Error) -> ScreenState {
         if case CapCutScannerError.cacheDirectoryNotFound = error { return .notFound }
-        if isPermissionError(error as NSError) { return .noAccess }
+        if FileAccessError.isPermissionDenied(error as NSError) { return .noAccess }
         return .failed(error.localizedDescription)
-    }
-
-    private static func isPermissionError(_ error: NSError) -> Bool {
-        if error.domain == NSCocoaErrorDomain,
-           [CocoaError.fileReadNoPermission.rawValue, CocoaError.fileWriteNoPermission.rawValue].contains(error.code) {
-            return true
-        }
-        if error.domain == NSPOSIXErrorDomain, [Int(EPERM), Int(EACCES)].contains(error.code) { return true }
-        if let underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError { return isPermissionError(underlying) }
-        return false
     }
 
     /// Whole seconds, rounded up: 4.2 s → 5.

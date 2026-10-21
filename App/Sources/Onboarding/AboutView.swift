@@ -1,0 +1,28 @@
+import SwiftUI
+
+/// "О программе": icon, name, version, one line on what the app does.
+struct AboutView: View {
+    private var version: String {
+        let info = Bundle.main
+        let short = info.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
+        let build = info.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"
+        return "Версия \(short) (\(build))"
+    }
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Image(nsImage: NSApplication.shared.applicationIconImage)
+                .resizable()
+                .frame(width: 96, height: 96)
+            Text(AppEnvironment.displayName).font(.title2.weight(.semibold))
+            Text(version).font(.caption).foregroundStyle(.secondary)
+            Text("Показывает кеш видеопроектов CapCut и безопасно очищает его, не трогая исходники.")
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 4)
+            Text("Альфа-версия для тестирования").font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(24)
+        .frame(width: 320)
+    }
+}

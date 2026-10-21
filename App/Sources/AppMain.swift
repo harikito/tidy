@@ -7,7 +7,10 @@ struct AppMain: App {
 
     var body: some Scene {
         MenuBarExtra {
-            MenuBarPanel(model: delegate.model, settings: delegate.settings, haptics: delegate.haptics)
+            MenuBarPanel(
+                model: delegate.model, settings: delegate.settings, haptics: delegate.haptics,
+                windows: delegate.windows, launchAtLogin: delegate.launchAtLogin
+            )
         } label: {
             // Debug run on a test copy: the status item itself says so.
             if AppEnvironment.isSandbox {
@@ -27,6 +30,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         userDataURL: AppEnvironment.capCutUserDataOverride, undoWindow: AppEnvironment.debugUndoWindow
     )
     let settings = AppSettings()
+    let welcome = WelcomeModel(store: UserDefaults.standard)
+    let launchAtLogin = LaunchAtLoginModel(controller: SMAppServiceLoginItem())
+    lazy var windows = WindowPresenter(welcome: welcome, access: CapCutAccessModel(), launchAtLogin: launchAtLogin)
     /// Shared by the menu bar and the notch panel, so the 80 ms throttle covers both.
     lazy var haptics: any HapticsProviding = ThrottledHaptics(
         performer: Self.hapticsPerformer, isEnabled: { [settings] in settings.hapticsEnabled }
@@ -50,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let notch = NotchController(model: model, settings: settings, haptics: haptics)
         notch.start()
         self.notch = notch
+        windows.showWelcomeIfFirstLaunch()
         #if DEBUG
         if DebugStress.isEnabled {
             Task { await DebugStress.run(controller: notch, model: model) }

@@ -1,4 +1,5 @@
 import SwiftUI
+import AppCore
 
 /// Debug run on a test copy: impossible to mistake for the real data.
 struct SandboxBanner: View {
@@ -46,9 +47,8 @@ struct StatusMessage: View {
 }
 
 struct NoAccessView: View {
-    private static let privacySettingsURL = URL(
-        string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"
-    )
+    let isChecking: Bool
+    let recheck: () async -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -57,9 +57,11 @@ struct NoAccessView: View {
                 title: "Нет доступа к папке",
                 detail: "Разрешите приложению доступ к файлам в «Конфиденциальность и безопасность» → «Полный доступ к диску»."
             )
-            if let url = Self.privacySettingsURL {
+            if let url = PrivacySettings.fullDiskAccessURL {
                 Button("Открыть настройки конфиденциальности") { NSWorkspace.shared.open(url) }
             }
+            Button("Проверить снова") { Task { await recheck() } }
+                .disabled(isChecking)
         }
     }
 }
