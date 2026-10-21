@@ -6,8 +6,15 @@ struct AppMain: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     var body: some Scene {
-        MenuBarExtra(AppEnvironment.displayName, systemImage: "internaldrive") {
+        MenuBarExtra {
             MenuBarPanel(model: delegate.model, settings: delegate.settings)
+        } label: {
+            // Debug run on a test copy: the status item itself says so.
+            if AppEnvironment.isSandbox {
+                Label("SANDBOX", systemImage: "testtube.2").labelStyle(.titleAndIcon)
+            } else {
+                Label(AppEnvironment.displayName, systemImage: "internaldrive").labelStyle(.iconOnly)
+            }
         }
         .menuBarExtraStyle(.window)
     }
@@ -54,5 +61,15 @@ enum AppEnvironment {
         #else
         return nil
         #endif
+    }
+
+    /// Running on a test copy instead of the real data (Debug builds with the override only).
+    static var isSandbox: Bool { capCutUserDataOverride != nil }
+
+    /// Data folder in use, with the home folder shortened to "~".
+    static var sandboxPathText: String {
+        let path = capCutUserDataOverride?.path ?? ""
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        return path.hasPrefix(home) ? "~" + path.dropFirst(home.count) : path
     }
 }

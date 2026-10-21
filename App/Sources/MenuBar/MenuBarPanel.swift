@@ -8,6 +8,7 @@ struct MenuBarPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            if AppEnvironment.isSandbox { SandboxBanner() }
             DiskHeaderView(diskSpace: model.diskSpace, freedNotice: model.freedNotice)
             Divider()
             if let banner = model.undoBanner {

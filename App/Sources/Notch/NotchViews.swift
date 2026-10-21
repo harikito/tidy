@@ -342,6 +342,7 @@ struct NotchPanelContent: View {
                 .transition(.opacity)
             }
             HStack(spacing: 8) {
+                if AppEnvironment.isSandbox { SandboxTag() }
                 ProgressView(value: fraction)
                     .progressViewStyle(.linear)
                     .tint(DiskRingView.color(for: DiskRingLevel(usedFraction: fraction)))

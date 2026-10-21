@@ -1,5 +1,34 @@
 import SwiftUI
 
+/// Debug run on a test copy: impossible to mistake for the real data.
+struct SandboxBanner: View {
+    var body: some View {
+        HStack(spacing: 8) {
+            SandboxTag()
+            Text("Тестовая копия: \(AppEnvironment.sandboxPathText)")
+                .font(.caption)
+                .lineLimit(1)
+                .truncationMode(.middle)
+        }
+        .padding(8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.orange.opacity(0.18), in: RoundedRectangle(cornerRadius: 6))
+    }
+}
+
+struct SandboxTag: View {
+    var body: some View {
+        Text("SANDBOX")
+            .font(.caption2.weight(.heavy))
+            .foregroundStyle(.black)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(.orange, in: Capsule())
+            .fixedSize()
+            .accessibilityLabel("Песочница, тестовая копия данных")
+    }
+}
+
 struct StatusMessage: View {
     let systemImage: String
     let title: String

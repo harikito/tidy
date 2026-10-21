@@ -65,6 +65,9 @@ enum DebugStress {
     private static func stressSpaceChanges(controller: NotchController, model: CleaningViewModel) async {
         var stuck = 0
         for index in 0..<100 {
+            // Start from closed: a real click or pointer pass during the run may have changed the parity.
+            if controller.debugIsSettledOpen { controller.debugToggle() }
+            await pause(20)
             let open = index % 3 != 0
             if open { controller.debugToggle() }
             let confirming = open && index % 5 == 0

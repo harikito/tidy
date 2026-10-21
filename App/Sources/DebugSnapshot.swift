@@ -142,6 +142,17 @@ enum DebugSnapshot {
         await model.undo()
         print("snapshot: undo message=\(model.message ?? "none")")
         await shooter.capture(notchHost, name: "n10-after-undo", size: canvas)
+        await shooter.capture(menuHost, name: "3-menu-bar-sandbox")
+
+        // Real clean on the test copy: let the 5 s undo window run out and the final deletion finish.
+        let before = model.diskSpace?.shortText ?? "?"
+        let selected = model.selectedBytes
+        model.requestClean()
+        await model.confirmClean()
+        for _ in 0..<200 where model.freedNotice == nil { try? await Task.sleep(for: .milliseconds(50)) }
+        print("snapshot: committed \(selected) bytes, notice=\(model.freedNotice?.text ?? "none"), free \(before) -> \(model.diskSpace?.shortText ?? "?")")
+        await shooter.capture(notchHost, name: "b3-live-freed-after-commit", size: canvas)
+        await shooter.capture(menuHost, name: "4-menu-bar-live-freed")
         NSApplication.shared.terminate(nil)
     }
 
