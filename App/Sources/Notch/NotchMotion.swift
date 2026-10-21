@@ -11,7 +11,8 @@ enum NotchMotion {
     /// Shape shrinking back into the notch. Shorter and without bounce, so it never overshoots.
     static let closeSpring = Spring.smooth(duration: 0.3)
     /// Quick close when the user swipes to another Space.
-    static let spaceCloseSpring = Spring.smooth(duration: 0.22)
+    static let spaceCloseDuration: TimeInterval = 0.22
+    static let spaceCloseSpring = Spring.smooth(duration: spaceCloseDuration)
 
     static let open = Animation.spring(openSpring)
     static let close = Animation.spring(closeSpring)

@@ -50,8 +50,28 @@ enum DebugStress {
             await pause(12)
             if round % 50 == 0 { print("stress: round \(round)") }
         }
+        await stressSpaceChanges(controller: controller)
         print("stress: completed 300 rounds without crashing")
         NSApplication.shared.terminate(nil)
+    }
+
+    /// 100 simulated Space switches (single and in quick bursts), with the panel open, closed or confirming.
+    private static func stressSpaceChanges(controller: NotchController) async {
+        var stuck = 0
+        for index in 0..<100 {
+            if index % 3 != 0 { controller.debugToggle() }
+            await pause(30)
+            controller.debugSpaceChange()
+            if index % 4 == 0 {
+                await pause(60)
+                controller.debugSpaceChange()
+            }
+            await pause(650)
+            if !controller.debugIsSettled { stuck += 1 }
+            if controller.debugIsSettledOpen { controller.debugToggle() }
+            await pause(20)
+        }
+        print("stress: 100 space changes done, unsettled after settle time: \(stuck)")
     }
 
     /// 15 measured cycles of open / list expand / close, each given time to finish its animation.

@@ -18,6 +18,9 @@ final class NotchController {
     private let settings: AppSettings
     let state = NotchState()
     private var intent = HoverIntent()
+    private var space = SpaceChangeCoordinator(
+        closeDuration: NotchMotion.spaceCloseDuration, settleDuration: NotchMotion.spaceSettle
+    )
 
     private var panel: NotchWindow?
     private var layout: NotchLayout?
@@ -43,7 +46,11 @@ final class NotchController {
         settings.onNotchSettingsChange = { [weak self] in self?.applySettings() }
 
         observe(NotificationCenter.default, NSApplication.didChangeScreenParametersNotification)
-        observe(NSWorkspace.shared.notificationCenter, NSWorkspace.activeSpaceDidChangeNotification)
+        let workspace = NSWorkspace.shared.notificationCenter
+        let spaceToken = workspace.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in MainActor.assumeIsolated { self?.spaceDidChange() } }
+        observers.append((workspace, spaceToken))
         observe(NSWorkspace.shared.notificationCenter, NSWorkspace.didActivateApplicationNotification)
         applySettings()
     }
@@ -128,12 +135,18 @@ final class NotchController {
 
     /// Accept clicks only over the open shape; everywhere else the window is transparent to the mouse.
     private func updateMouseCapture() {
-        let capture = openShapeFrame?.contains(NSEvent.mouseLocation) ?? false
+        let capture = state.isExpanded && (openShapeFrame?.contains(NSEvent.mouseLocation) ?? false)
         if panel?.ignoresMouseEvents == capture { panel?.ignoresMouseEvents = !capture }
     }
 
     private func tick() {
         guard isEnabled else { return }
+        if space.isTransitioning {
+            if let action = space.tick(pointerInside: pointerInside, now: now) { applySpace(action) }
+            updateMouseCapture()
+            updateTimer()
+            return
+        }
         if currentMenuBarVisibility() != menuBarVisible { refreshScreen() }
         let allowed = NotchPolicy.isAutoOpenAllowed(
             menuBarVisible: menuBarVisible, openOnHoverInFullScreen: settings.openOnHoverInFullScreen
@@ -143,6 +156,37 @@ final class NotchController {
         }
         updateMouseCapture()
         updateTimer()
+    }
+
+    // MARK: - Space changes
+
+    /// Before: a Space switch only re-ran the layout. The window (on all Spaces) was hidden and re-shown by
+    /// the window server with the panel already open, so it popped back without any transition. Now the
+    /// panel plays a short close, waits for the desktop to settle, and reopens with the normal animation.
+    private func spaceDidChange() {
+        guard isEnabled else { return }
+        refreshScreen()
+        if let action = space.spaceDidChange(panelOpen: intent.isOpen, isBusy: model.isBusy, now: now) {
+            applySpace(action)
+        }
+        updateMouseCapture()
+        updateTimer()
+    }
+
+    private func applySpace(_ action: SpaceChangeCoordinator.Action) {
+        switch action {
+        case .hide:
+            panel?.ignoresMouseEvents = true
+            withAnimation(NotchMotion.choose(NotchMotion.spaceClose, reduceMotion: reduceMotion)) { state.isExpanded = false }
+        case .reopen:
+            // Next run-loop turn, after the window is back on screen: the change animates instead of snapping.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.intent.isOpen, !self.state.isExpanded else { return }
+                withAnimation(NotchMotion.choose(NotchMotion.open, reduceMotion: self.reduceMotion)) { self.state.isExpanded = true }
+            }
+        case .finishClosed:
+            if let close = intent.clickOutside(isBusy: false) { apply(close) }
+        }
     }
 
     private func toggleFromHotKey() {
@@ -242,6 +286,14 @@ extension NotchController {
     func debugToggle() { toggleFromHotKey() }
 
     var debugPanelView: NSView? { panel?.contentView }
+
+    /// Same handler as `NSWorkspace.activeSpaceDidChangeNotification`.
+    func debugSpaceChange() { spaceDidChange() }
+
+    var debugIsSettledOpen: Bool { intent.isOpen }
+
+    /// Not mid-transition, and the visible state matches the logical one.
+    var debugIsSettled: Bool { !space.isTransitioning && intent.isOpen == state.isExpanded }
 
     /// Same animation the "Что удалится" button uses.
     func debugToggleDetails() {

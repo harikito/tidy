@@ -297,3 +297,71 @@ final class NotchContourTests: XCTestCase {
         XCTAssertEqual(path.currentPoint.y, 0, accuracy: 0.001)
     }
 }
+
+final class SpaceChangeCoordinatorTests: XCTestCase {
+    private func settle(_ coordinator: inout SpaceChangeCoordinator, from start: TimeInterval, to end: TimeInterval,
+                        pointerInside: Bool) -> [(TimeInterval, SpaceChangeCoordinator.Action)] {
+        stride(from: start, through: end, by: 1.0 / 60).compactMap { t in
+            coordinator.tick(pointerInside: pointerInside, now: t).map { (t, $0) }
+        }
+    }
+
+    func testOpenPanelHidesThenReopensWhenPointerStays() {
+        var c = SpaceChangeCoordinator()
+        XCTAssertEqual(c.spaceDidChange(panelOpen: true, isBusy: false, now: 0), .hide)
+        let actions = settle(&c, from: 0, to: 1, pointerInside: true)
+        XCTAssertEqual(actions.map(\.1), [.reopen])
+        XCTAssertGreaterThanOrEqual(actions[0].0, 0.42 - 0.001, "close 0.22 s + settle 0.2 s")
+        XCTAssertFalse(c.isTransitioning)
+    }
+
+    func testPointerGoneClosesForReal() {
+        var c = SpaceChangeCoordinator()
+        _ = c.spaceDidChange(panelOpen: true, isBusy: false, now: 0)
+        XCTAssertEqual(settle(&c, from: 0, to: 1, pointerInside: false).map(\.1), [.finishClosed])
+    }
+
+    func testClosedPanelIgnoresSpaceChange() {
+        var c = SpaceChangeCoordinator()
+        XCTAssertNil(c.spaceDidChange(panelOpen: false, isBusy: false, now: 0))
+        XCTAssertFalse(c.isTransitioning)
+        XCTAssertTrue(settle(&c, from: 0, to: 1, pointerInside: true).isEmpty)
+    }
+
+    func testRapidSeriesHidesOnceAndReopensAfterTheLast() {
+        var c = SpaceChangeCoordinator()
+        var actions: [SpaceChangeCoordinator.Action] = []
+        for t in [0.0, 0.1, 0.2, 0.3] {
+            if let a = c.spaceDidChange(panelOpen: true, isBusy: false, now: t) { actions.append(a) }
+            actions += settle(&c, from: t, to: t + 0.09, pointerInside: true).map(\.1)
+        }
+        XCTAssertEqual(actions, [.hide], "one close for the whole series")
+        let rest = settle(&c, from: 0.4, to: 2, pointerInside: true)
+        XCTAssertEqual(rest.map(\.1), [.reopen])
+        XCTAssertGreaterThanOrEqual(rest[0].0, 0.3 + 0.42 - 0.001)
+    }
+
+    func testBusyPanelAlwaysComesBack() {
+        var c = SpaceChangeCoordinator()
+        _ = c.spaceDidChange(panelOpen: true, isBusy: true, now: 0)
+        XCTAssertEqual(settle(&c, from: 0, to: 1, pointerInside: false).map(\.1), [.reopen])
+    }
+
+    func testBusyStartingMidSeriesStillComesBack() {
+        var c = SpaceChangeCoordinator()
+        _ = c.spaceDidChange(panelOpen: true, isBusy: false, now: 0)
+        _ = c.spaceDidChange(panelOpen: true, isBusy: true, now: 0.1)
+        XCTAssertEqual(settle(&c, from: 0.1, to: 1, pointerInside: false).map(\.1), [.reopen])
+    }
+
+    func testNoStuckStateAfterManySeries() {
+        var c = SpaceChangeCoordinator()
+        var now = 0.0
+        for i in 0..<100 {
+            _ = c.spaceDidChange(panelOpen: i % 3 != 0, isBusy: i % 7 == 0, now: now)
+            _ = settle(&c, from: now, to: now + 0.5, pointerInside: i % 2 == 0)
+            now += 0.6
+            XCTAssertFalse(c.isTransitioning, "round \(i)")
+        }
+    }
+}
