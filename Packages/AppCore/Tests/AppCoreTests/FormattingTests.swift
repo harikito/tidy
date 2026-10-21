@@ -38,6 +38,7 @@ final class FormattingTests: XCTestCase {
     func testDiskSpaceTextAndFraction() {
         let disk = DiskSpace(availableBytes: 250_000_000_000, totalBytes: 1_000_000_000_000)
         XCTAssertEqual(disk.text, "Свободно 250 ГБ из 1,0 ТБ")
+        XCTAssertEqual(disk.shortText, "250 ГБ свободно")
         XCTAssertEqual(disk.usedFraction, 0.75, accuracy: 0.0001)
         XCTAssertEqual(DiskSpace(availableBytes: 5, totalBytes: 0).usedFraction, 0)
     }

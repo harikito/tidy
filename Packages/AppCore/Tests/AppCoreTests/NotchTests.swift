@@ -14,7 +14,7 @@ final class NotchGeometryTests: XCTestCase {
         XCTAssertEqual(layout.kind, .hardware)
         XCTAssertEqual(layout.notchRect, CGRect(x: 650, y: 950, width: 212, height: 32))
         XCTAssertEqual(layout.hitZone, CGRect(x: 650, y: 950, width: 212, height: 32), "hit zone is never narrower than the notch")
-        XCTAssertEqual(layout.panelFrame, CGRect(x: 556, y: 620, width: 400, height: 362))
+        XCTAssertEqual(layout.panelFrame, CGRect(x: 566, y: 510, width: 380, height: 472))
         XCTAssertEqual(layout.notchOffsetX, 0)
     }
 
@@ -109,84 +109,191 @@ final class NotchGeometryTests: XCTestCase {
     }
 }
 
-@MainActor
 final class HoverIntentTests: XCTestCase {
-    private func makeIntent(pinned: @escaping () -> Bool = { false }) -> (HoverIntent, Counter) {
-        let intent = HoverIntent(openDelay: .milliseconds(30), closeDelay: .milliseconds(40))
-        let counter = Counter()
-        intent.isPinned = pinned
-        intent.onOpen = { counter.opens += 1 }
-        intent.onClose = { counter.closes += 1 }
-        return (intent, counter)
+    /// Feeds a pointer timeline `(time, inside)` and returns the actions with their times.
+    private func run(
+        _ intent: inout HoverIntent, _ steps: [(TimeInterval, Bool)],
+        allowed: Bool = true, busy: (TimeInterval) -> Bool = { _ in false }
+    ) -> [(TimeInterval, HoverIntent.Action)] {
+        steps.compactMap { time, inside in
+            intent.update(pointerInside: inside, autoOpenAllowed: allowed, isBusy: busy(time), now: time).map { (time, $0) }
+        }
     }
 
-    final class Counter { var opens = 0; var closes = 0 }
-
-    func testOpensAfterDebounce() async {
-        let (intent, counter) = makeIntent()
-        intent.pointerEntered(.hitZone)
-        XCTAssertFalse(intent.isOpen, "not immediately")
-        await intent.pendingTask?.value
-        XCTAssertTrue(intent.isOpen)
-        XCTAssertEqual(counter.opens, 1)
+    private func ticks(from start: TimeInterval, to end: TimeInterval, inside: Bool) -> [(TimeInterval, Bool)] {
+        stride(from: start, through: end, by: 1.0 / 30).map { ($0, inside) }
     }
 
-    func testPassingOverDoesNotOpen() async {
-        let (intent, counter) = makeIntent()
-        intent.pointerEntered(.hitZone)
-        let task = intent.pendingTask
-        intent.pointerExited(.hitZone)
-        await task?.value
-        XCTAssertFalse(intent.isOpen)
-        XCTAssertEqual(counter.opens, 0)
-    }
-
-    func testClosesAfterDelayOnceEveryZoneIsLeft() async {
-        let (intent, counter) = makeIntent()
-        intent.pointerEntered(.hitZone)
-        await intent.pendingTask?.value
-        intent.pointerEntered(.panel)
-        intent.pointerExited(.hitZone)
-        XCTAssertNil(intent.pendingTask, "still inside the panel")
-        intent.pointerExited(.panel)
-        XCTAssertTrue(intent.isOpen, "close is delayed")
-        await intent.pendingTask?.value
-        XCTAssertFalse(intent.isOpen)
-        XCTAssertEqual(counter.closes, 1)
-    }
-
-    func testReenteringCancelsClose() async {
-        let (intent, _) = makeIntent()
-        intent.open()
-        intent.pointerEntered(.panel)
-        intent.pointerExited(.panel)
-        let closeTask = intent.pendingTask
-        intent.pointerEntered(.panel)
-        await closeTask?.value
+    func testOpensAfterDebounceAndStaysOpenWhileMovingFromZoneIntoPanel() {
+        var intent = HoverIntent()
+        // Zone, then the (union) panel area without a gap: inside stays true the whole time.
+        let actions = run(&intent, ticks(from: 0, to: 3, inside: true))
+        XCTAssertEqual(actions.map(\.1), [.open])
+        XCTAssertGreaterThanOrEqual(actions[0].0, 0.1)
+        XCTAssertLessThan(actions[0].0, 0.15)
         XCTAssertTrue(intent.isOpen)
     }
 
-    func testPinnedPanelStaysOpenUntilReleased() async throws {
-        var pinned = true
-        let (intent, _) = makeIntent(pinned: { pinned })
-        intent.open()
-        intent.pointerEntered(.panel)
-        intent.pointerExited(.panel)
-        try await Task.sleep(for: .milliseconds(150))
-        XCTAssertTrue(intent.isOpen, "busy panel must not close")
-
-        pinned = false
-        await intent.pendingTask?.value
+    func testPassingOverDoesNotOpen() {
+        var intent = HoverIntent()
+        let actions = run(&intent, [(0, true), (0.05, true), (0.08, false), (0.3, false), (1, false)])
+        XCTAssertTrue(actions.isEmpty)
         XCTAssertFalse(intent.isOpen)
     }
 
-    func testToggleOpensAndClosesImmediately() {
-        let (intent, counter) = makeIntent()
-        intent.toggle()
-        XCTAssertTrue(intent.isOpen)
-        intent.toggle()
+    func testClosesAboutThreeHundredMillisecondsAfterLeaving() {
+        var intent = HoverIntent()
+        _ = run(&intent, ticks(from: 0, to: 1, inside: true))
+        let actions = run(&intent, ticks(from: 1.0, to: 2, inside: false))
+        XCTAssertEqual(actions.map(\.1), [.close])
+        XCTAssertEqual(actions[0].0, 1.3, accuracy: 0.04)
+    }
+
+    func testReturningWithinCloseDelayKeepsItOpen() {
+        var intent = HoverIntent()
+        _ = run(&intent, ticks(from: 0, to: 1, inside: true))
+        let actions = run(&intent, [(1.0, false), (1.2, false), (1.25, true), (1.3, false), (1.5, false)])
+        XCTAssertTrue(actions.isEmpty, "the close timer restarts after returning")
+        XCTAssertEqual(run(&intent, [(1.61, false)]).map(\.1), [.close])
+    }
+
+    func testStaysOpenForMinimumDurationAfterOpening() {
+        var intent = HoverIntent()
+        let opened = run(&intent, ticks(from: 0, to: 0.12, inside: true))
+        XCTAssertEqual(opened.map(\.1), [.open])
+        let openTime = opened[0].0
+        // Leave right away; 300 ms later it must still be open because 400 ms have not passed.
+        XCTAssertTrue(run(&intent, [(openTime + 0.01, false), (openTime + 0.35, false)]).isEmpty)
+        XCTAssertEqual(run(&intent, [(openTime + 0.41, false)]).map(\.1), [.close])
+    }
+
+    func testBusyKeepsPanelOpenUntilReleased() {
+        var intent = HoverIntent()
+        _ = run(&intent, ticks(from: 0, to: 1, inside: true))
+        let actions = run(&intent, ticks(from: 1, to: 5, inside: false), busy: { $0 < 4 })
+        XCTAssertEqual(actions.map(\.1), [.close])
+        XCTAssertGreaterThanOrEqual(actions[0].0, 4)
+    }
+
+    func testAutoOpenDisallowedNeverOpensByHover() {
+        var intent = HoverIntent()
+        XCTAssertTrue(run(&intent, ticks(from: 0, to: 2, inside: true), allowed: false).isEmpty)
+    }
+
+    func testHotkeyOpensManuallyAndClosesOnLeaveAfterVisit() {
+        var intent = HoverIntent()
+        XCTAssertEqual(intent.toggle(pointerInside: false, now: 0), .open)
+        XCTAssertTrue(intent.openedManually)
+        XCTAssertTrue(run(&intent, ticks(from: 0, to: 5, inside: false)).isEmpty, "pointer never visited: stays open")
+        _ = run(&intent, [(5.1, true)])
+        XCTAssertEqual(run(&intent, ticks(from: 5.2, to: 6, inside: false)).map(\.1), [.close])
+    }
+
+    func testHotkeyAgainCloses() {
+        var intent = HoverIntent()
+        XCTAssertEqual(intent.toggle(pointerInside: false, now: 0), .open)
+        XCTAssertEqual(intent.toggle(pointerInside: false, now: 1), .close)
         XCTAssertFalse(intent.isOpen)
-        XCTAssertEqual(counter.opens, 1)
-        XCTAssertEqual(counter.closes, 1)
+    }
+
+    func testClickOutsideClosesUnlessBusy() {
+        var intent = HoverIntent()
+        _ = intent.toggle(pointerInside: false, now: 0)
+        XCTAssertNil(intent.clickOutside(isBusy: true))
+        XCTAssertTrue(intent.isOpen)
+        XCTAssertEqual(intent.clickOutside(isBusy: false), .close)
+        XCTAssertNil(intent.clickOutside(isBusy: false), "already closed")
+    }
+
+    func testPendingFlagDrivesFastPolling() {
+        var intent = HoverIntent()
+        XCTAssertFalse(intent.isPending)
+        _ = run(&intent, [(0, true)])
+        XCTAssertTrue(intent.isPending)
+        _ = run(&intent, [(0.2, true)])
+        XCTAssertFalse(intent.isPending)
+        _ = run(&intent, [(1, false)])
+        XCTAssertTrue(intent.isPending)
+    }
+}
+
+final class NotchPolicyTests: XCTestCase {
+    func testAutoOpenMatrix() {
+        XCTAssertTrue(NotchPolicy.isAutoOpenAllowed(menuBarVisible: true, openOnHoverInFullScreen: false))
+        XCTAssertTrue(NotchPolicy.isAutoOpenAllowed(menuBarVisible: true, openOnHoverInFullScreen: true))
+        XCTAssertFalse(NotchPolicy.isAutoOpenAllowed(menuBarVisible: false, openOnHoverInFullScreen: false))
+        XCTAssertTrue(NotchPolicy.isAutoOpenAllowed(menuBarVisible: false, openOnHoverInFullScreen: true))
+    }
+
+    func testMenuBarVisibility() {
+        let frame = CGRect(x: 0, y: 0, width: 1728, height: 1117)
+        let normal = CGRect(x: 0, y: 90, width: 1728, height: 994)
+        let fullScreen = CGRect(x: 0, y: 0, width: 1728, height: 1117)
+        XCTAssertTrue(NotchPolicy.isMenuBarVisible(screenFrame: frame, visibleFrame: normal, systemReportsVisible: true))
+        XCTAssertFalse(NotchPolicy.isMenuBarVisible(screenFrame: frame, visibleFrame: fullScreen, systemReportsVisible: true))
+        XCTAssertFalse(NotchPolicy.isMenuBarVisible(screenFrame: frame, visibleFrame: normal, systemReportsVisible: false))
+    }
+
+    func testTopInset() {
+        XCTAssertEqual(NotchPolicy.topInset(menuBarVisible: true, menuBarHeight: 33), 0)
+        XCTAssertEqual(NotchPolicy.topInset(menuBarVisible: false, menuBarHeight: 33), 33)
+        XCTAssertEqual(NotchPolicy.topInset(menuBarVisible: false, menuBarHeight: -5), 0)
+    }
+
+    func testDetachedLayoutSitsBelowHiddenMenuBar() {
+        let screen = ScreenDescriptor(
+            frame: CGRect(x: 0, y: 0, width: 1728, height: 1117), visibleFrame: CGRect(x: 0, y: 0, width: 1728, height: 1117),
+            safeAreaTop: 32, auxiliaryLeftWidth: 771.5, auxiliaryRightWidth: 771.5
+        )
+        let layout = NotchGeometry.layout(for: screen, topInset: 33)
+        XCTAssertFalse(layout.isAttached)
+        XCTAssertEqual(layout.panelFrame.maxY, 1117 - 33)
+        XCTAssertEqual(layout.contentTopPadding, 14)
+        XCTAssertEqual(layout.hitZone.maxY, 1117, "activation zone stays at the screen edge")
+    }
+
+    func testAttachedContentStartsBelowCutout() {
+        let screen = ScreenDescriptor(
+            frame: CGRect(x: 0, y: 0, width: 1728, height: 1117), visibleFrame: CGRect(x: 0, y: 90, width: 1728, height: 994),
+            safeAreaTop: 32, auxiliaryLeftWidth: 771.5, auxiliaryRightWidth: 771.5
+        )
+        let layout = NotchGeometry.layout(for: screen)
+        XCTAssertTrue(layout.isAttached)
+        XCTAssertEqual(layout.notchRect.width, 185)
+        XCTAssertEqual(layout.contentTopPadding, 40)
+        XCTAssertEqual(layout.windowFrame(height: 150), CGRect(x: 674, y: 967, width: 380, height: 150))
+        XCTAssertEqual(layout.windowFrame(height: 10_000).height, layout.panelFrame.height, "never taller than the box")
+    }
+
+    func testPointerInsideUnionOfZoneAndOpenPanel() {
+        let zone = CGRect(x: 760, y: 1085, width: 200, height: 32)
+        let panel = CGRect(x: 674, y: 900, width: 380, height: 217)
+        XCTAssertTrue(NotchGeometry.isPointerInside(CGPoint(x: 860, y: 1117), activationZone: zone, openPanel: nil), "top edge counts")
+        XCTAssertFalse(NotchGeometry.isPointerInside(CGPoint(x: 700, y: 1000), activationZone: zone, openPanel: nil))
+        XCTAssertTrue(NotchGeometry.isPointerInside(CGPoint(x: 700, y: 1000), activationZone: zone, openPanel: panel))
+        XCTAssertTrue(NotchGeometry.isPointerInside(CGPoint(x: 670, y: 895), activationZone: zone, openPanel: panel), "8 pt margin")
+        XCTAssertFalse(NotchGeometry.isPointerInside(CGPoint(x: 660, y: 880), activationZone: zone, openPanel: panel))
+    }
+}
+
+final class NotchContourTests: XCTestCase {
+    func testLengthIsExactSumOfSidesBottomAndArcs() {
+        let contour = NotchContour(width: 185, height: 32, bottomRadius: 10)
+        XCTAssertEqual(contour.length, 2 * 22 + 165 + .pi * 10, accuracy: 0.0001)
+    }
+
+    func testRadiusIsClampedToShape() {
+        XCTAssertEqual(NotchContour(width: 20, height: 50, bottomRadius: 30).bottomRadius, 10)
+        XCTAssertEqual(NotchContour(width: 200, height: 8, bottomRadius: 30).bottomRadius, 8)
+    }
+
+    func testPathStartsTopLeftEndsTopRightAndSpansTheShape() {
+        let contour = NotchContour(width: 185, height: 32, bottomRadius: 10)
+        let path = contour.path(origin: CGPoint(x: 3, y: 0))
+        XCTAssertEqual(path.boundingBoxOfPath.minX, 3, accuracy: 0.001)
+        XCTAssertEqual(path.boundingBoxOfPath.maxX, 188, accuracy: 0.001)
+        XCTAssertEqual(path.boundingBoxOfPath.maxY, 32, accuracy: 0.001)
+        XCTAssertEqual(path.currentPoint.x, 188, accuracy: 0.001)
+        XCTAssertEqual(path.currentPoint.y, 0, accuracy: 0.001)
     }
 }

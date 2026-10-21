@@ -110,6 +110,8 @@ final class CleaningViewModelTests: XCTestCase {
         XCTAssertEqual(model.selectedCategories.map(\.name), ["effect", "prerender"])
         XCTAssertEqual(model.selectedBytes, 400)
         XCTAssertEqual(model.cleanableText, "Можно освободить 400 Б")
+        XCTAssertEqual(model.selectedSizeText, "400 Б")
+        XCTAssertEqual(model.confirmShortText, "Удалить 400 Б?")
         XCTAssertEqual(model.untouchedCategories.map(\.name), ["ressdk_db", "cloudDraft"])
         XCTAssertEqual(model.untouchedTitle, "Не трогаем: 2 · 120 Б")
         XCTAssertEqual(model.hiddenEmptyCount, 1)

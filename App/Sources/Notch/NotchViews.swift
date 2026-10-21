@@ -1,24 +1,6 @@
 import SwiftUI
 import AppCore
 
-/// What the notch window shows; owned by `NotchController`.
-@MainActor
-@Observable
-final class NotchState {
-    var isExpanded = false
-    var kind: NotchKind = .virtual
-    var notchSize = CGSize(width: NotchGeometry.virtualPillWidth, height: NotchGeometry.fallbackPillHeight)
-    var panelSize = NotchGeometry.defaultExpandedSize
-    var notchOffsetX: CGFloat = 0
-
-    func apply(_ layout: NotchLayout) {
-        kind = layout.kind
-        notchSize = layout.notchRect.size
-        panelSize = layout.panelFrame.size
-        notchOffsetX = layout.notchOffsetX
-    }
-}
-
 /// Root view of the notch window. The window never moves or resizes; only this content animates.
 struct NotchRootView: View {
     let state: NotchState

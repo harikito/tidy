@@ -36,23 +36,49 @@ public struct NotchLayout: Sendable, Equatable {
     public let notchRect: CGRect
     /// Small always-on window that detects the pointer while the panel is collapsed.
     public let hitZone: CGRect
-    /// The one big panel window; its frame never changes between collapsed and expanded.
+    /// The largest box the panel may occupy (top-anchored). The window itself is sized to the visible shape.
     public let panelFrame: CGRect
+    /// Gap between the screen top and the panel (non-zero only while the menu bar is hidden).
+    public let topInset: CGFloat
+
+    /// Attached panels grow out of the notch; detached ones float below a hidden menu bar.
+    public var isAttached: Bool { topInset == 0 }
+
+    /// Space above the panel content: below the cutout when attached, a plain margin when detached.
+    public var contentTopPadding: CGFloat { isAttached ? notchRect.height + 8 : 14 }
 
     /// Horizontal offset of the notch centre from the panel centre (non-zero only when clamped to a screen edge).
     public var notchOffsetX: CGFloat { notchRect.midX - panelFrame.midX }
+
+    /// A top-anchored window frame of the given height inside `panelFrame`.
+    public func windowFrame(height: CGFloat) -> CGRect {
+        let clamped = min(max(height, 1), panelFrame.height)
+        return CGRect(x: panelFrame.minX, y: panelFrame.maxY - clamped, width: panelFrame.width, height: clamped)
+    }
 }
 
 public enum NotchGeometry {
     public static let virtualPillWidth: CGFloat = 180
     public static let fallbackPillHeight: CGFloat = 24
-    public static let defaultExpandedSize = CGSize(width: 400, height: 330)
+    /// Panel width and the maximum height of the area below the cutout.
+    public static let defaultExpandedSize = CGSize(width: 380, height: 440)
     public static let defaultHitZoneWidth: CGFloat = 200
+
+    /// Pointer test for the hover logic: inside the activation zone (top edge included) or, while the panel is
+    /// open, inside its frame plus `margin`.
+    public static func isPointerInside(
+        _ point: CGPoint, activationZone: CGRect, openPanel: CGRect?, margin: CGFloat = 8
+    ) -> Bool {
+        if activationZone.insetBy(dx: -1, dy: -1).contains(point) { return true }
+        guard let openPanel else { return false }
+        return openPanel.insetBy(dx: -margin, dy: -margin).contains(point)
+    }
 
     public static func layout(
         for screen: ScreenDescriptor,
         expandedSize: CGSize = defaultExpandedSize,
-        hitZoneWidth: CGFloat = defaultHitZoneWidth
+        hitZoneWidth: CGFloat = defaultHitZoneWidth,
+        topInset: CGFloat = 0
     ) -> NotchLayout {
         let frame = screen.frame
         let kind: NotchKind
@@ -74,11 +100,12 @@ public enum NotchGeometry {
             notch = CGRect(x: frame.midX - width / 2, y: frame.maxY - height, width: width, height: height)
         }
 
+        let inset = max(0, topInset)
         let panelWidth = min(max(expandedSize.width, notch.width + 40), frame.width)
-        let panelHeight = min(expandedSize.height + notch.height, frame.height)
+        let panelHeight = min(expandedSize.height + (inset == 0 ? notch.height : 0), frame.height - inset)
         let panel = CGRect(
             x: clamp(notch.midX - panelWidth / 2, lower: frame.minX, upper: frame.maxX - panelWidth),
-            y: frame.maxY - panelHeight, width: panelWidth, height: panelHeight
+            y: frame.maxY - inset - panelHeight, width: panelWidth, height: panelHeight
         )
 
         let hitWidth = min(max(hitZoneWidth, notch.width), frame.width)
@@ -86,7 +113,7 @@ public enum NotchGeometry {
             x: clamp(notch.midX - hitWidth / 2, lower: frame.minX, upper: frame.maxX - hitWidth),
             y: frame.maxY - notch.height, width: hitWidth, height: notch.height
         )
-        return NotchLayout(kind: kind, notchRect: notch, hitZone: hit, panelFrame: panel)
+        return NotchLayout(kind: kind, notchRect: notch, hitZone: hit, panelFrame: panel, topInset: inset)
     }
 
     private static func clamp(_ value: CGFloat, lower: CGFloat, upper: CGFloat) -> CGFloat {

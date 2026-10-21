@@ -6,18 +6,29 @@ import Observation
 @Observable
 final class AppSettings {
     private static let showNotchPanelKey = "showNotchPanel"
+    private static let openOnHoverInFullScreenKey = "openNotchOnHoverInFullScreen"
 
-    /// Called after `showNotchPanel` changes, so the notch controller can show or hide its windows.
-    @ObservationIgnored var onShowNotchPanelChange: (Bool) -> Void = { _ in }
+    /// Called after a notch setting changes, so the notch controller can react.
+    @ObservationIgnored var onNotchSettingsChange: () -> Void = {}
 
     var showNotchPanel: Bool {
         didSet {
             UserDefaults.standard.set(showNotchPanel, forKey: Self.showNotchPanelKey)
-            onShowNotchPanelChange(showNotchPanel)
+            onNotchSettingsChange()
+        }
+    }
+
+    /// Off by default: with a hidden menu bar macOS shows its own menu bar and window buttons at the top edge.
+    var openOnHoverInFullScreen: Bool {
+        didSet {
+            UserDefaults.standard.set(openOnHoverInFullScreen, forKey: Self.openOnHoverInFullScreenKey)
+            onNotchSettingsChange()
         }
     }
 
     init() {
-        showNotchPanel = UserDefaults.standard.object(forKey: Self.showNotchPanelKey) as? Bool ?? true
+        let defaults = UserDefaults.standard
+        showNotchPanel = defaults.object(forKey: Self.showNotchPanelKey) as? Bool ?? true
+        openOnHoverInFullScreen = defaults.object(forKey: Self.openOnHoverInFullScreenKey) as? Bool ?? false
     }
 }

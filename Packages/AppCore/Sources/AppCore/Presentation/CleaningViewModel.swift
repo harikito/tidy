@@ -114,6 +114,12 @@ public final class CleaningViewModel {
 
     public var appRunningText: String { "Закройте \(provider.displayName), чтобы очистить кеш" }
 
+    /// Big number for the compact notch panel, e.g. "432 МБ".
+    public var selectedSizeText: String { SizeFormatter.string(fromBytes: selectedBytes) }
+
+    /// In-place confirmation title, e.g. "Удалить 432 МБ?".
+    public var confirmShortText: String { "Удалить \(selectedSizeText)?" }
+
     public var untouchedTitle: String {
         let bytes = untouchedCategories.reduce(0) { $0 + $1.allocatedBytes }
         return "Не трогаем: \(untouchedCategories.count) · \(SizeFormatter.string(fromBytes: bytes))"

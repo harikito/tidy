@@ -59,6 +59,10 @@ struct MenuBarPanel: View {
             Toggle("Показывать панель у выреза (⌥⌘K)", isOn: $settings.showNotchPanel)
                 .toggleStyle(.checkbox)
                 .font(.caption)
+            Toggle("Открывать при наведении в полноэкранных приложениях", isOn: $settings.openOnHoverInFullScreen)
+                .toggleStyle(.checkbox)
+                .font(.caption)
+                .disabled(!settings.showNotchPanel)
             footerButtons
         }
     }
