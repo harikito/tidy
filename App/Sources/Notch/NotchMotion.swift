@@ -43,6 +43,24 @@ enum NotchMotion {
     static let counter = Animation.smooth(duration: 0.6)
     static let freedBadge = Animation.smooth(duration: 0.4)
 
+    /// Cleaning stages (card → committing → progress → undo banner → card): exactly one is on screen, so the
+    /// leaving one fades quickly and the next one scales in (0.98 → 1) just after.
+    static let stageOut = Animation.easeOut(duration: 0.1)
+    static let stageIn = Animation.smooth(duration: 0.28)
+    static let stageInDelay: Double = 0.1
+    static let stageScale: CGFloat = 0.98
+    /// Layout follows the stage change (card / banner / bar heights, the list folding away).
+    static let stageLayout = Animation.smooth(duration: 0.34)
+    /// Red zone turns into the accent progress bar.
+    static let zoneToBar = Animation.smooth(duration: 0.3)
+    /// The progress label appears after the zone's label has gone.
+    static let progressLabelIn = Animation.easeOut(duration: 0.15).delay(0.14)
+    static let zoneLabelOut = Animation.easeOut(duration: 0.1)
+    /// The undo banner's check mark is drawn as a stroke.
+    static let checkDraw = Animation.easeOut(duration: 0.3)
+    /// "Вернул N МБ" caption fades in and out.
+    static let restoredCaption = Animation.smooth(duration: 0.25)
+
     /// With Reduce Motion: no springs, scale or pulse, only short fades.
     static let reduced = Animation.easeInOut(duration: 0.15)
 

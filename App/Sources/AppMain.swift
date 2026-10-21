@@ -23,7 +23,9 @@ struct AppMain: App {
 /// Owns the single `CleaningViewModel` shared by the menu bar and the notch panel.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let model = CleaningViewModel.capCut(userDataURL: AppEnvironment.capCutUserDataOverride)
+    let model = CleaningViewModel.capCut(
+        userDataURL: AppEnvironment.capCutUserDataOverride, undoWindow: AppEnvironment.debugUndoWindow
+    )
     let settings = AppSettings()
     /// Shared by the menu bar and the notch panel, so the 80 ms throttle covers both.
     lazy var haptics: any HapticsProviding = ThrottledHaptics(
@@ -74,6 +76,18 @@ enum AppEnvironment {
         #else
         return nil
         #endif
+    }
+
+    /// Debug stress runs on the sandbox shorten the 5 s undo window (`APP_DEBUG_UNDO_WINDOW_MS`); Release and
+    /// normal runs always use 5 s.
+    static var debugUndoWindow: Duration {
+        #if DEBUG
+        if capCutUserDataOverride != nil,
+           let text = ProcessInfo.processInfo.environment["APP_DEBUG_UNDO_WINDOW_MS"], let ms = Int(text), ms >= 300 {
+            return .milliseconds(ms)
+        }
+        #endif
+        return .seconds(5)
     }
 
     /// Running on a test copy instead of the real data (Debug builds with the override only).

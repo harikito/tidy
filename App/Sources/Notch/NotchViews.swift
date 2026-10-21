@@ -138,26 +138,33 @@ extension DiskUsageLevel {
     }
 }
 
-/// Compact panel: big "can free" number with the clean button, an optional list, a thin disk bar.
+/// Compact panel: one cleaning area (card, or exactly one of the stages that replace it), the "Что удалится"
+/// list that folds away while a clean runs, and the free-space row pinned at the bottom.
 struct NotchPanelContent: View {
     let state: NotchState
     let model: CleaningViewModel
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private var stage: CleaningStageModel.Stage { state.stageOverride ?? model.cleaningStage.stage }
+    private var layoutAnimation: Animation { NotchMotion.choose(NotchMotion.stageLayout, reduceMotion: reduceMotion) }
+
+    /// The toggle and the list exist only on the card; they fold away for confirmation, progress and undo,
+    /// and come back after (the user's open/closed choice is remembered in `state.isDetailsExpanded`).
+    private var detailsAllowed: Bool {
+        model.state == .ready && !model.selectedCategories.isEmpty && stage.showsCard && !model.isConfirming
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if let banner = model.undoBanner {
-                UndoBannerView(banner: banner) { Task { await model.undo() } }
-            }
+        VStack(alignment: .leading, spacing: 0) {
             main
-            if model.state == .ready, !model.selectedCategories.isEmpty, progress == nil {
-                detailsToggle
-                if state.isDetailsExpanded { details }
+            if model.state == .ready, !model.selectedCategories.isEmpty {
+                detailsGroup.padding(.top, detailsAllowed ? 10 : 0)
             }
-            diskBar
+            diskBar.padding(.top, 10)
         }
-        .animation(NotchMotion.choose(NotchMotion.progressMorph, reduceMotion: reduceMotion), value: progress == nil)
+        .animation(layoutAnimation, value: stage)
+        .animation(layoutAnimation, value: detailsAllowed)
         .background(
             GeometryReader { proxy in Color.clear.preference(key: ContentHeightKey.self, value: proxy.size.height) }
         )
@@ -169,22 +176,31 @@ struct NotchPanelContent: View {
         switch model.state {
         case .ready:
             VStack(alignment: .leading, spacing: 6) {
-                if let progress {
-                    // The clean button has turned into the indicator.
-                    CleaningProgressView(progress: progress, barHeight: 10)
-                        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .trailing)))
-                } else {
-                    swipeable(card)
-                        .transition(.opacity)
+                ZStack(alignment: .top) {
+                    if stage.showsCard {
+                        swipeable(card)
+                            .transition(cardTransition)
+                    } else if let gestures = state.gestures {
+                        CleaningStatusArea(
+                            model: model, haptics: gestures.haptics, tuning: gestures.tuning, undoSwipe: gestures.undo,
+                            cardHeight: state.cardHeight, stageOverride: state.stageOverride,
+                            progressOverride: state.progressOverride, remainingOverride: state.remainingOverride,
+                            freedBytesOverride: state.freedBytesOverride, reduceMotionOverride: state.reduceMotionOverride
+                        )
+                    }
+                }
+                .animation(layoutAnimation, value: stage.showsCard)
+                if stage.showsCard {
                     if state.gestures?.isHintVisible == true {
                         SwipeHint()
                             .transition(reduceMotion ? .identity : .opacity.combined(with: .offset(x: 8)))
                     }
-                }
-                if let line = statusLine {
-                    Text(line)
-                        .font(.caption)
-                        .foregroundStyle(model.isAppRunning ? Color.orange : Color.secondary)
+                    if let line = statusLine {
+                        Text(line)
+                            .font(.caption)
+                            .foregroundStyle(model.isAppRunning ? Color.orange : Color.secondary)
+                            .transition(.opacity)
+                    }
                 }
             }
         case .loading:
@@ -208,7 +224,15 @@ struct NotchPanelContent: View {
         }
     }
 
-    private var progress: CleaningProgress? { state.progressOverride ?? model.cleaningProgress }
+    /// After an undo the card slides back in from the left with a small spring; otherwise the usual stage fade.
+    private var cardTransition: AnyTransition {
+        guard model.restoredNotice != nil, !reduceMotion else { return .cleaningStage(reduceMotion: reduceMotion) }
+        return .asymmetric(
+            insertion: .opacity.combined(with: .offset(x: -28))
+                .animation(.smooth(duration: 0.38, extraBounce: 0.18).delay(NotchMotion.stageInDelay)),
+            removal: .opacity.animation(NotchMotion.stageOut)
+        )
+    }
 
     /// "432 МБ / можно освободить" with the clean button: the swipe-to-clean card.
     private var card: some View {
@@ -217,7 +241,12 @@ struct NotchPanelContent: View {
                 Text(model.selectedSizeText)
                     .font(.system(size: 30, weight: .semibold))
                     .monospacedDigit()
-                Text("можно освободить").font(.caption).foregroundStyle(.secondary)
+                // One text slot: "можно освободить" turns into "Вернул N МБ" for a moment after an undo.
+                Text(model.restoredNotice?.text ?? "можно освободить")
+                    .font(.caption)
+                    .foregroundStyle(model.restoredNotice == nil ? Color.secondary : Color.green)
+                    .contentTransition(.opacity)
+                    .animation(NotchMotion.choose(NotchMotion.restoredCaption, reduceMotion: reduceMotion), value: model.restoredNotice)
             }
             Spacer()
             actions
@@ -231,11 +260,18 @@ struct NotchPanelContent: View {
 
     @ViewBuilder
     private func swipeable(_ card: some View) -> some View {
+        let measured = card.background(
+            GeometryReader { proxy in
+                Color.clear
+                    .onAppear { state.cardHeight = proxy.size.height }
+                    .onChange(of: proxy.size.height) { _, height in state.cardHeight = height }
+            }
+        )
         if let gestures = state.gestures {
-            SwipeToClean(cleaner: gestures.card, identifier: "swipe.card") { card }
+            SwipeToClean(cleaner: gestures.card, identifier: "swipe.card") { measured }
                 .padding(.horizontal, -Self.cardInset)
         } else {
-            card.padding(.horizontal, -Self.cardInset)
+            measured.padding(.horizontal, -Self.cardInset)
         }
     }
 
@@ -271,6 +307,17 @@ struct NotchPanelContent: View {
         }
     }
 
+    // MARK: Details
+
+    private var detailsGroup: some View {
+        let shown = state.isDetailsExpanded && detailsAllowed
+        return VStack(alignment: .leading, spacing: 0) {
+            if detailsAllowed { detailsToggle.transition(.opacity) }
+            details(shown: shown)
+                .padding(.top, shown ? 6 : 0)
+        }
+    }
+
     private var detailsToggle: some View {
         Button {
             state.gestures?.dismissHint()
@@ -288,19 +335,24 @@ struct NotchPanelContent: View {
         .buttonStyle(.plain)
     }
 
-    private var details: some View {
+    /// Always in the layout with an animated height, so folding it never leaves rows floating over the
+    /// free-space row below.
+    private func details(shown: Bool) -> some View {
         let rows = model.selectedCategories
         return ScrollView {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, category in
                     detailRow(category)
                         .help(category.url.path)
-                        .modifier(CascadeIn(index: index, reduceMotion: reduceMotion))
+                        .modifier(CascadeIn(index: index, active: shown, reduceMotion: reduceMotion))
                 }
             }
         }
-        .frame(height: min(CGFloat(rows.count) * 23, 180))
-        .transition(.opacity)
+        .frame(height: shown ? min(CGFloat(rows.count) * 23, 180) : 0)
+        .clipped()
+        .opacity(shown ? 1 : 0)
+        .allowsHitTesting(shown)
+        .animation(NotchMotion.choose(NotchMotion.details, reduceMotion: reduceMotion), value: shown)
     }
 
     /// Each row can be swiped on its own; it cleans only that category.
@@ -320,6 +372,8 @@ struct NotchPanelContent: View {
             row
         }
     }
+
+    // MARK: Free space (pinned at the bottom)
 
     private var diskBar: some View {
         let fraction = DiskUsageLevel.clampedFraction(model.diskSpace?.usedFraction ?? 0)
@@ -365,9 +419,11 @@ private struct SwipeHint: View {
     }
 }
 
-/// Row appears with a small per-index delay (capped), so a list reads as a cascade.
+/// Row appears with a small per-index delay (capped) when the list opens, so it reads as a cascade, and
+/// leaves at once when the list folds away.
 private struct CascadeIn: ViewModifier {
     let index: Int
+    let active: Bool
     let reduceMotion: Bool
     @State private var shown = false
 
@@ -375,9 +431,13 @@ private struct CascadeIn: ViewModifier {
         content
             .opacity(shown ? 1 : 0)
             .offset(y: shown || reduceMotion ? 0 : NotchMotion.rowInOffset)
-            .onAppear {
-                let delay = Double(min(index, NotchMotion.maxStaggeredRows)) * NotchMotion.rowStagger
-                withAnimation(NotchMotion.choose(NotchMotion.rowIn, reduceMotion: reduceMotion).delay(delay)) { shown = true }
+            .onChange(of: active, initial: true) { _, isActive in
+                if isActive {
+                    let delay = Double(min(index, NotchMotion.maxStaggeredRows)) * NotchMotion.rowStagger
+                    withAnimation(NotchMotion.choose(NotchMotion.rowIn, reduceMotion: reduceMotion).delay(delay)) { shown = true }
+                } else {
+                    withAnimation(NotchMotion.contentOut) { shown = false }
+                }
             }
     }
 }

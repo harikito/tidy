@@ -26,6 +26,8 @@ final class NotchGestures {
     @ObservationIgnored let tuning: GestureTuning
 
     let card: SwipeCleaner
+    /// Swipe right on the undo banner.
+    let undo: SwipeCleaner
     private(set) var rows: [URL: SwipeCleaner] = [:]
     /// Hold-to-confirm in progress on the clean button.
     var isHolding = false {
@@ -48,7 +50,11 @@ final class NotchGestures {
         card = SwipeCleaner(tuning: tuning, haptics: haptics, isEnabled: { model.canCleanByGesture }) {
             await model.cleanFromGesture()
         }
+        undo = SwipeCleaner(direction: .right, tuning: tuning, haptics: haptics, isEnabled: { model.canUndo }) {
+            await model.undo()
+        }
         card.onInteraction = { [weak self] in self?.dismissHint() }
+        card.attachStage(to: model)
     }
 
     // MARK: First-use hint
@@ -88,17 +94,19 @@ final class NotchGestures {
             await model.cleanFromGesture(only: category)
         }
         cleaner.onInteraction = { [weak self] in self?.dismissHint() }
+        cleaner.attachStage(to: model)
         rows[category.url] = cleaner
         return cleaner
     }
 
     /// A swipe or hold is in progress: the panel must not close under the fingers.
-    var isInteracting: Bool { isHolding || card.isActive || rows.values.contains(where: \.isActive) }
+    var isInteracting: Bool { isHolding || card.isActive || undo.isActive || rows.values.contains(where: \.isActive) }
 
     /// Panel closed: drop gestures in progress without firing.
     func cancelAll() {
         dismissHint()
         card.cancel()
+        undo.cancel()
         rows.values.forEach { $0.cancel() }
     }
 }
@@ -119,17 +127,31 @@ final class SwipeCleaner {
     @ObservationIgnored var onInteraction: () -> Void = {}
 
     @ObservationIgnored private var gesture: SwipeGestureModel
+    let direction: SwipeGestureModel.Direction
+    /// The swipe started following the fingers / was given up (before firing): reported as the drag stage.
+    @ObservationIgnored var onDragBegan: () -> Void = {}
+    @ObservationIgnored var onDragEnded: () -> Void = {}
     @ObservationIgnored private let haptics: any HapticsProviding
     @ObservationIgnored private let isEnabled: () -> Bool
     @ObservationIgnored private let fire: () async -> Void
     @ObservationIgnored let tuning: GestureTuning
 
-    init(tuning: GestureTuning, haptics: any HapticsProviding, isEnabled: @escaping () -> Bool, fire: @escaping () async -> Void) {
+    init(
+        direction: SwipeGestureModel.Direction = .left, tuning: GestureTuning, haptics: any HapticsProviding,
+        isEnabled: @escaping () -> Bool, fire: @escaping () async -> Void
+    ) {
+        self.direction = direction
         self.tuning = tuning
         self.haptics = haptics
         self.isEnabled = isEnabled
         self.fire = fire
-        gesture = SwipeGestureModel(width: 300, tuning: tuning)
+        gesture = SwipeGestureModel(width: 300, direction: direction, tuning: tuning)
+    }
+
+    /// The card and rows report their drags to the cleaning stage; the undo banner does not.
+    func attachStage(to model: CleaningViewModel) {
+        onDragBegan = { [weak model] in model?.gestureDragBegan() }
+        onDragEnded = { [weak model] in model?.gestureDragCancelled() }
     }
 
     var isActive: Bool { gesture.isTracking || isFlyingOut }
@@ -142,8 +164,10 @@ final class SwipeCleaner {
     /// Returns true when the event belongs to the swipe and must not scroll anything else.
     @discardableResult
     func handle(_ event: ScrollGestureEvent) -> Bool {
+        let wasTracking = gesture.isTracking
         let update = gesture.handle(event, isEnabled: !isFlyingOut && isEnabled())
         if update.consumed { onInteraction() }
+        if gesture.isTracking, !wasTracking { onDragBegan() }
         if gesture.isTracking {
             offset = CGFloat(gesture.displayOffset)
             progress = gesture.progress
@@ -157,10 +181,11 @@ final class SwipeCleaner {
             haptics.perform(.alignment)
         case .fired?:
             haptics.perform(.levelChange)
-            flyOutAndClean()
+            if direction == .left { flyOutAndClean() } else { springBackAndFire() }
         case .cancelled?:
             haptics.perform(.generic)
             springBack()
+            onDragEnded()
         case nil:
             break
         }
@@ -171,6 +196,13 @@ final class SwipeCleaner {
         guard gesture.isTracking else { return }
         gesture.reset()
         springBack()
+        onDragEnded()
+    }
+
+    /// Undo: the banner is replaced by the stage change, so it just settles while the undo starts.
+    private func springBackAndFire() {
+        springBack()
+        Task { await fire() }
     }
 
     private func springBack() {
@@ -202,7 +234,7 @@ final class SwipeCleaner {
     #if DEBUG
     /// Debug snapshots: draw a given drag state without a gesture.
     func debugShow(offsetFraction: Double, beyond: Bool) {
-        offset = CGFloat(-offsetFraction) * width
+        offset = CGFloat(direction == .left ? -offsetFraction : offsetFraction) * width
         progress = min(1, offsetFraction / (tuning.thresholdFraction * tuning.followRate))
         isBeyondThreshold = beyond
     }

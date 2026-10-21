@@ -1,17 +1,55 @@
 import SwiftUI
 import AppCore
 
-/// Dry-run preview, two-step confirmation and the clean button.
+/// Dry-run preview, the clean button (hold or two-step) and, while a clean runs, the shared status area
+/// (progress, undo banner) that replaces the buttons. Same views and stages as the notch panel.
 struct CleanControlsView: View {
     let model: CleaningViewModel
     let haptics: any HapticsProviding
+    let undoSwipe: SwipeCleaner
     var confirmMode: ConfirmMode = .twoStep
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var stage: CleaningStageModel.Stage { model.cleaningStage.stage }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let plan = model.preview { PreviewList(plan: plan, title: model.previewTitle ?? "") }
+            if stage.showsCard {
+                if let plan = model.preview { PreviewList(plan: plan, title: model.previewTitle ?? "") }
+                controls
+                    .transition(.cleaningStage(reduceMotion: reduceMotion))
+            } else {
+                CleaningStatusArea(model: model, haptics: haptics, undoSwipe: undoSwipe, cardHeight: 36)
+            }
 
-            if model.isConfirming {
+            if let commit = model.commitFraction {
+                HStack(spacing: 8) {
+                    ProgressBar(fraction: commit, tint: .accentColor, height: 3)
+                    Text("Удаляем окончательно").font(.caption2).foregroundStyle(.secondary).fixedSize()
+                }
+            }
+
+            if stage.showsCard {
+                if let restored = model.restoredNotice {
+                    Label(restored.text, systemImage: "arrow.uturn.backward.circle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.green)
+                        .transition(.opacity)
+                }
+                if let message = model.message {
+                    Text(message).font(.caption)
+                }
+            }
+        }
+        .animation(NotchMotion.choose(NotchMotion.stageLayout, reduceMotion: reduceMotion), value: stage)
+        .animation(NotchMotion.choose(NotchMotion.restoredCaption, reduceMotion: reduceMotion), value: model.restoredNotice)
+    }
+
+    @ViewBuilder
+    private var controls: some View {
+        if model.isConfirming {
+            VStack(alignment: .leading, spacing: 8) {
                 Text(model.confirmText).font(.callout)
                 HStack {
                     Button("Отмена") { model.cancelClean() }
@@ -20,7 +58,9 @@ struct CleanControlsView: View {
                     Button("Очистить", role: .destructive) { Task { await model.confirmClean() } }
                         .keyboardShortcut(.defaultAction)
                 }
-            } else {
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     if model.preview == nil {
                         Button("Показать, что удалится") { Task { await model.showPreview() } }
@@ -42,21 +82,6 @@ struct CleanControlsView: View {
                         .font(.caption)
                         .foregroundStyle(model.isAppRunning ? Color.orange : Color.secondary)
                 }
-            }
-
-            if let progress = model.cleaningProgress {
-                CleaningProgressView(progress: progress)
-                    .transition(.opacity)
-            }
-            if let commit = model.commitFraction {
-                HStack(spacing: 8) {
-                    ProgressBar(fraction: commit, tint: .accentColor, height: 3)
-                    Text("Удаляем окончательно").font(.caption2).foregroundStyle(.secondary).fixedSize()
-                }
-            }
-
-            if let message = model.message {
-                Text(message).font(.caption)
             }
         }
     }
@@ -94,21 +119,5 @@ private struct PreviewList: View {
         }
         .padding(8)
         .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
-    }
-}
-
-struct UndoBannerView: View {
-    let banner: UndoBanner
-    let onUndo: () -> Void
-
-    var body: some View {
-        HStack {
-            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-            Text(banner.text)
-            Spacer()
-            Button(banner.undoButtonTitle, action: onUndo)
-        }
-        .padding(8)
-        .background(.green.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
     }
 }

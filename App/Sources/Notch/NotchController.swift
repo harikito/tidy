@@ -178,6 +178,7 @@ final class NotchController {
     /// series of switches, and the usual hover rules keep running (pointer gone → normal close delay).
     private func spaceDidChange() {
         guard isEnabled else { return }
+        model.spaceDidChange()
         refreshScreen()
         if space.spaceDidChange(panelOpen: intent.isOpen, reduceMotion: reduceMotion, now: now) == .nudge {
             nudge()
@@ -241,6 +242,7 @@ final class NotchController {
         case .close:
             panel?.ignoresMouseEvents = true
             gestures.cancelAll()
+            model.panelDidClose()
             if model.isConfirming { model.cancelClean() }
             withAnimation(NotchMotion.choose(NotchMotion.close, reduceMotion: reduceMotion)) {
                 state.isExpanded = false

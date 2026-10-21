@@ -6,16 +6,24 @@ struct MenuBarPanel: View {
     let model: CleaningViewModel
     @Bindable var settings: AppSettings
     let haptics: any HapticsProviding
+    /// Swipe right on the undo banner, same gesture as in the notch panel.
+    @State private var undoSwipe: SwipeCleaner
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(model: CleaningViewModel, settings: AppSettings, haptics: any HapticsProviding) {
+        self.model = model
+        self.settings = settings
+        self.haptics = haptics
+        _undoSwipe = State(initialValue: SwipeCleaner(
+            direction: .right, tuning: .standard, haptics: haptics, isEnabled: { model.canUndo }
+        ) { await model.undo() })
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if AppEnvironment.isSandbox { SandboxBanner() }
             DiskHeaderView(diskSpace: model.diskSpace, freedNotice: model.freedNotice)
             Divider()
-            if let banner = model.undoBanner {
-                UndoBannerView(banner: banner) { Task { await model.undo() } }
-            }
             content
             Divider()
             footer
@@ -54,7 +62,7 @@ struct MenuBarPanel: View {
                 }
             }
             CleanControlsView(
-                model: model, haptics: haptics,
+                model: model, haptics: haptics, undoSwipe: undoSwipe,
                 confirmMode: ConfirmMode.current(twoClicksSetting: settings.confirmWithTwoClicks, reduceMotion: reduceMotion)
             )
         }

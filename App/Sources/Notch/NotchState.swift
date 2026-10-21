@@ -35,6 +35,13 @@ final class NotchState {
     var renderProgress: Double?
     /// Debug snapshots only: content opacity for that frame.
     var renderContentOpacity: Double?
+    /// Height of the card, so the committing zone grows from the same size.
+    var cardHeight: CGFloat = 66
+    /// Debug snapshots only: show this stage / undo countdown instead of the view model's.
+    var stageOverride: CleaningStageModel.Stage?
+    var remainingOverride: TimeInterval?
+    var freedBytesOverride: Int64?
+    var reduceMotionOverride: Bool?
     /// Debug snapshots only: show this cleaning progress instead of the view model's.
     var progressOverride: CleaningProgress?
     /// Debug snapshots only: show this "+N МБ" instead of the view model's.
