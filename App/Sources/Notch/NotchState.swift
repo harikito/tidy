@@ -25,6 +25,9 @@ final class NotchState {
     /// Pointer is over the notch's activation zone (the ring fades in before the panel opens).
     var isPointerNearNotch = false
 
+    /// Swipe and hold state; set by the controller (and by debug snapshots).
+    var gestures: NotchGestures?
+
     /// Space-switch nudge; 1 at rest.
     var nudgeScale: CGFloat = 1
 

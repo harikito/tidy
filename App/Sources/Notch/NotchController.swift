@@ -17,6 +17,7 @@ final class NotchController {
     private let model: CleaningViewModel
     private let settings: AppSettings
     let state = NotchState()
+    private let gestures: NotchGestures
     private var intent = HoverIntent()
     private var space = SpaceChangeCoordinator(debounceInterval: NotchMotion.spaceNudgeDebounce)
 
@@ -38,7 +39,13 @@ final class NotchController {
     init(model: CleaningViewModel, settings: AppSettings) {
         self.model = model
         self.settings = settings
+        let haptics = ThrottledHaptics(performer: SystemHaptics(), isEnabled: { settings.hapticsEnabled })
+        gestures = NotchGestures(model: model, haptics: haptics)
+        state.gestures = gestures
     }
+
+    /// Open panel must stay while a clean, an undo window or a gesture is in progress.
+    private var isBusy: Bool { model.isBusy || gestures.isInteracting }
 
     func start() {
         settings.onNotchSettingsChange = { [weak self] in self?.applySettings() }
@@ -145,7 +152,7 @@ final class NotchController {
         let allowed = NotchPolicy.isAutoOpenAllowed(
             menuBarVisible: menuBarVisible, openOnHoverInFullScreen: settings.openOnHoverInFullScreen
         )
-        if let action = intent.update(pointerInside: pointerInside, autoOpenAllowed: allowed, isBusy: model.isBusy, now: now) {
+        if let action = intent.update(pointerInside: pointerInside, autoOpenAllowed: allowed, isBusy: isBusy, now: now) {
             apply(action)
         }
         updateMouseCapture()
@@ -194,7 +201,7 @@ final class NotchController {
 
     private func clickedOutside() {
         guard intent.isOpen, !pointerInside else { return }
-        if let action = intent.clickOutside(isBusy: model.isBusy) { apply(action) }
+        if let action = intent.clickOutside(isBusy: isBusy) { apply(action) }
         updateTimer()
     }
 
@@ -226,6 +233,7 @@ final class NotchController {
             Task { await model.panelDidAppear() }
         case .close:
             panel?.ignoresMouseEvents = true
+            gestures.cancelAll()
             if model.isConfirming { model.cancelClean() }
             withAnimation(NotchMotion.choose(NotchMotion.close, reduceMotion: reduceMotion)) {
                 state.isExpanded = false
@@ -283,13 +291,15 @@ extension NotchController {
 
     var debugPanelView: NSView? { panel?.contentView }
 
+    var debugGestures: NotchGestures { gestures }
+
     /// Same handler as `NSWorkspace.activeSpaceDidChangeNotification`.
     func debugSpaceChange() { spaceDidChange() }
 
     var debugIsSettledOpen: Bool { intent.isOpen }
 
     var debugStateDescription: String {
-        "intentOpen=\(intent.isOpen) expanded=\(state.isExpanded) busy=\(model.isBusy) pointerInside=\(pointerInside)"
+        "intentOpen=\(intent.isOpen) expanded=\(state.isExpanded) busy=\(isBusy) pointerInside=\(pointerInside)"
     }
 
     /// The visible state matches the logical one and no nudge is left half-way.

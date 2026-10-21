@@ -9,6 +9,7 @@ final class AppSettings {
     private static let showNotchPanelKey = "showNotchPanel"
     private static let openOnHoverInFullScreenKey = "openNotchOnHoverInFullScreen"
     private static let diskRingModeKey = "diskRingMode"
+    private static let hapticsEnabledKey = "hapticsEnabled"
 
     /// Called after a notch setting changes, so the notch controller can react.
     @ObservationIgnored var onNotchSettingsChange: () -> Void = {}
@@ -35,10 +36,16 @@ final class AppSettings {
         }
     }
 
+    /// Trackpad feedback for the clean gestures; on by default.
+    var hapticsEnabled: Bool {
+        didSet { UserDefaults.standard.set(hapticsEnabled, forKey: Self.hapticsEnabledKey) }
+    }
+
     init() {
         let defaults = UserDefaults.standard
         showNotchPanel = defaults.object(forKey: Self.showNotchPanelKey) as? Bool ?? true
         openOnHoverInFullScreen = defaults.object(forKey: Self.openOnHoverInFullScreenKey) as? Bool ?? false
+        hapticsEnabled = defaults.object(forKey: Self.hapticsEnabledKey) as? Bool ?? true
         diskRingMode = defaults.string(forKey: Self.diskRingModeKey).flatMap(DiskRingMode.init(rawValue:)) ?? .hoverOrLowSpace
     }
 }

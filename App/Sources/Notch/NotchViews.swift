@@ -227,17 +227,8 @@ struct NotchPanelContent: View {
                     CleaningProgressView(progress: progress, barHeight: 10)
                         .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .trailing)))
                 } else {
-                    HStack(alignment: .center) {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(model.selectedSizeText)
-                                .font(.system(size: 30, weight: .semibold))
-                                .monospacedDigit()
-                            Text("можно освободить").font(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        actions
-                    }
-                    .transition(.opacity)
+                    swipeable(card)
+                        .transition(.opacity)
                 }
                 if let line = statusLine {
                     Text(line)
@@ -267,6 +258,30 @@ struct NotchPanelContent: View {
     }
 
     private var progress: CleaningProgress? { state.progressOverride ?? model.cleaningProgress }
+
+    /// "432 МБ / можно освободить" with the clean button: the swipe-to-clean card.
+    private var card: some View {
+        HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(model.selectedSizeText)
+                    .font(.system(size: 30, weight: .semibold))
+                    .monospacedDigit()
+                Text("можно освободить").font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            actions
+        }
+        .padding(.vertical, 2)
+    }
+
+    @ViewBuilder
+    private func swipeable(_ card: some View) -> some View {
+        if let gestures = state.gestures {
+            SwipeToClean(cleaner: gestures.card, identifier: "swipe.card") { card }
+        } else {
+            card
+        }
+    }
 
     /// Running app, transient messages; the "nothing selected" hint is left to the disabled button.
     private var statusLine: String? {
@@ -315,19 +330,32 @@ struct NotchPanelContent: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, category in
-                    HStack {
-                        Text(category.name)
-                        Spacer()
-                        Text(SizeFormatter.string(fromBytes: category.allocatedBytes)).monospacedDigit()
-                    }
-                    .font(.callout)
-                    .help(category.url.path)
-                    .modifier(CascadeIn(index: index, reduceMotion: reduceMotion))
+                    detailRow(category)
+                        .help(category.url.path)
+                        .modifier(CascadeIn(index: index, reduceMotion: reduceMotion))
                 }
             }
         }
-        .frame(height: min(CGFloat(rows.count) * 21, 170))
+        .frame(height: min(CGFloat(rows.count) * 23, 180))
         .transition(.opacity)
+    }
+
+    /// Each row can be swiped on its own; it cleans only that category.
+    @ViewBuilder
+    private func detailRow(_ category: CacheCategory) -> some View {
+        let row = HStack {
+            Text(category.name)
+            Spacer()
+            Text(SizeFormatter.string(fromBytes: category.allocatedBytes)).monospacedDigit()
+        }
+        .font(.callout)
+        .padding(.horizontal, 4)
+        .padding(.vertical, 1)
+        if let gestures = state.gestures {
+            SwipeToClean(cleaner: gestures.row(for: category), cornerRadius: 6, compact: true, identifier: "swipe.row.\(category.name)") { row }
+        } else {
+            row
+        }
     }
 
     private var diskBar: some View {

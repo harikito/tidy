@@ -64,6 +64,10 @@ struct MenuBarPanel: View {
                 .toggleStyle(.checkbox)
                 .font(.caption)
                 .disabled(!settings.showNotchPanel)
+            Toggle("Тактильный отклик при жестах", isOn: $settings.hapticsEnabled)
+                .toggleStyle(.checkbox)
+                .font(.caption)
+                .disabled(!settings.showNotchPanel)
             Picker("Кольцо диска у выреза", selection: $settings.diskRingMode) {
                 ForEach(DiskRingMode.allCases) { Text($0.title).tag($0) }
             }
