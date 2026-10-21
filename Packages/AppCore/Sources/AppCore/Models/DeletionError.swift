@@ -1,0 +1,21 @@
+import Foundation
+
+public enum DeletionError: Error, Equatable, Sendable {
+    /// The plan has no items.
+    case nothingToDelete
+    /// The cache root is missing, not a directory, or too broad to be trusted (filesystem root, home folder).
+    case invalidLocation(URL)
+    /// An item failed validation at stage time (the plan was stale or forged).
+    case planRejected(URL, RejectionReason)
+    /// The item is on a different volume than `.pending`, so a move would not be an atomic rename.
+    case crossVolume(URL)
+    case stageFailed(URL, String)
+    case unknownReceipt(UUID)
+    case invalidState(UUID, DeletionReceipt.Status)
+    /// Something already exists at the original location, undo refuses to overwrite it.
+    case restoreConflict(URL)
+    case restoreFailed(URL, String)
+    /// The pending folder is not where `SafeDeleter` created it.
+    case unsafePendingLocation(URL)
+    case commitFailed(URL, String)
+}
