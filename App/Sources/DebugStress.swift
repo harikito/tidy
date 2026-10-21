@@ -40,6 +40,7 @@ enum DebugStress {
             }
             controller.debugToggle()
             await pause(12)
+            await gestureSeries(round: round, controller: controller, model: model, allowClean: allowClean)
             controller.debugToggleDetails()
             await pause(12)
             model.requestClean()
@@ -58,6 +59,28 @@ enum DebugStress {
         await stressSpaceChanges(controller: controller, model: model)
         print("stress: completed 300 rounds without crashing")
         NSApplication.shared.terminate(nil)
+    }
+
+    /// Swipes on the open panel each round: a short one (springs back), a vertical scroll and a cancelled
+    /// one; with a test copy, a full swipe plus undo every 100 rounds.
+    private static func gestureSeries(round: Int, controller: NotchController, model: CleaningViewModel, allowClean: Bool) async {
+        let gestures = controller.debugGestures
+        guard let card = DebugGestureSim.captureView("swipe.card", in: controller) else { return }
+        await DebugGestureSim.swipe(card, steps: 6, dx: -5)
+        await DebugGestureSim.swipe(card, steps: 6, dx: 0, dy: -8)
+        if let began = DebugGestureSim.scrollEvent(phase: 1, dx: 0, dy: 0) { card.scrollWheel(with: began) }
+        if let changed = DebugGestureSim.scrollEvent(phase: 2, dx: -40, dy: 0) { card.scrollWheel(with: changed) }
+        if let cancelled = DebugGestureSim.scrollEvent(phase: 8, dx: 0, dy: 0) { card.scrollWheel(with: cancelled) }
+        if allowClean, round % 100 == 75 {
+            await DebugGestureSim.swipe(card, steps: 30, dx: -12)
+            for _ in 0..<100 where model.undoBanner == nil { await pause(20) }
+            let started = model.undoBanner?.text
+            await model.undo()
+            print("stress: swipe clean at \(round): \(started ?? "not started (\(model.cleanDisabledReason ?? "?"))"), undo: \(model.message ?? "-")")
+        }
+        // The swipe finishes once the clean call returns; give it a moment before calling it stuck.
+        for _ in 0..<100 where gestures.isInteracting { await pause(20) }
+        if gestures.isInteracting { print("stress: gesture still active after round \(round)") }
     }
 
     /// 100 simulated Space switches (single and in quick bursts) with the panel open, closed or confirming.

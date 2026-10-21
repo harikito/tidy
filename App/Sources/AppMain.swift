@@ -27,8 +27,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let settings = AppSettings()
     /// Shared by the menu bar and the notch panel, so the 80 ms throttle covers both.
     lazy var haptics: any HapticsProviding = ThrottledHaptics(
-        performer: SystemHaptics(), isEnabled: { [settings] in settings.hapticsEnabled }
+        performer: Self.hapticsPerformer, isEnabled: { [settings] in settings.hapticsEnabled }
     )
+
+    private static var hapticsPerformer: any HapticsProviding {
+        #if DEBUG
+        if DebugGestureSim.isEnabled || DebugStress.isEnabled { return HapticsLog(name: "panel", base: SystemHaptics()) }
+        #endif
+        return SystemHaptics()
+    }
     private var notch: NotchController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -44,6 +51,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #if DEBUG
         if DebugStress.isEnabled {
             Task { await DebugStress.run(controller: notch, model: model) }
+        } else if DebugGestureSim.isEnabled {
+            Task { await DebugGestureSim.run(controller: notch, model: model) }
         }
         #endif
     }

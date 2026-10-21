@@ -38,6 +38,10 @@ enum DebugSnapshot {
         await shooter.capture(menuHost, name: "1-menu-bar")
 
         let state = NotchState()
+        let gestures = NotchGestures(
+            model: model, haptics: HapticsLog(name: "snapshot"), defaults: UserDefaults(suiteName: "debug-gesture-runs") ?? .standard
+        )
+        state.gestures = gestures
         let notchHost = PanelHostingView(rootView: NotchRootView(state: state, model: model).background(Color(white: 0.55)))
         hold(notchHost, size: CGSize(width: 440, height: 520))
         let canvas = CGSize(width: 440, height: 300)
@@ -72,6 +76,30 @@ enum DebugSnapshot {
 
         state.isExpanded = true
         await shooter.capture(notchHost, name: "n2-compact", size: canvas)
+
+        // Swipe-to-clean: card dragged ~20 %, past the threshold, gone; then one row of the list.
+        for (fraction, beyond, name) in [(0.2, false, "g1-swipe-20"), (0.52, true, "g2-swipe-beyond-threshold"), (1.1, true, "g3-swipe-gone")] {
+            gestures.card.debugShow(offsetFraction: fraction, beyond: beyond)
+            await shooter.capture(notchHost, name: name, size: canvas)
+        }
+        gestures.card.debugShow(offsetFraction: 0, beyond: false)
+        if let row = model.selectedCategories.first {
+            state.isDetailsExpanded = true
+            await shooter.capture(notchHost, name: "g4-details-before-row-swipe", size: CGSize(width: 440, height: 400))
+            gestures.row(for: row).debugShow(offsetFraction: 0.5, beyond: true)
+            await shooter.capture(notchHost, name: "g5-row-swipe-\(row.name)", size: CGSize(width: 440, height: 400))
+            gestures.row(for: row).debugShow(offsetFraction: 0, beyond: false)
+            state.isDetailsExpanded = false
+        }
+        // Hold-to-confirm ring at 0, 50 and 100 %.
+        for fill in [0.0, 0.5, 1.0] {
+            state.holdRingOverride = fill
+            await shooter.capture(notchHost, name: "h-hold-\(Int(fill * 100))", size: canvas)
+        }
+        state.holdRingOverride = nil
+        gestures.debugShowHint(true)
+        await shooter.capture(notchHost, name: "i-first-use-hint", size: canvas)
+        gestures.debugShowHint(false)
 
         // After the final deletion: "+432 МБ" next to the free space (shown with tenths).
         state.freedNoticeOverride = FreedNotice(bytes: 432_000_000)
