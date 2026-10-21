@@ -1,60 +1,160 @@
 import SwiftUI
 import AppCore
 
-/// Root view of the notch window. The window never moves or resizes; only this content animates.
+/// Root view of the notch window. The window never animates; this view morphs one black shape from the
+/// cutout size into the panel size and fades the content in slightly after it.
 struct NotchRootView: View {
     let state: NotchState
     let model: CleaningViewModel
 
-    private var collapsedRadius: CGFloat {
-        state.kind == .virtual ? state.notchSize.height / 2 : 9
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    static let expandedBottomRadius: CGFloat = 24
+    static let collapsedEar: CGFloat = 6
+    static let expandedEar: CGFloat = 10
+
+    /// Bottom radius of the cutout / pill itself.
+    private var collapsedBottomRadius: CGFloat {
+        state.kind == .virtual ? state.notchSize.height / 2 : min(10, state.notchSize.height / 2)
     }
 
-    var body: some View {
-        let size = state.isExpanded ? state.panelSize : state.notchSize
-        let radius = state.isExpanded ? 22 : collapsedRadius
-        ZStack(alignment: .top) {
-            UnevenRoundedRectangle(bottomLeadingRadius: radius, bottomTrailingRadius: radius)
-                .fill(.black)
-                .frame(width: size.width, height: size.height)
-                .offset(x: state.isExpanded ? 0 : state.notchOffsetX)
+    private var progress: CGFloat { CGFloat(state.renderProgress ?? (state.isExpanded ? 1 : 0)) }
 
-            if state.isExpanded {
-                NotchPanelContent(model: model)
-                    .padding(.top, state.notchSize.height + 8)
-                    .padding([.horizontal, .bottom], 16)
-                    .frame(width: state.panelSize.width, height: state.panelSize.height, alignment: .top)
-                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
-            } else {
-                DiskRingView(usedFraction: model.diskSpace?.usedFraction ?? 0, notchSize: state.notchSize, radius: collapsedRadius)
-                    .offset(x: state.notchOffsetX)
-                    .transition(.opacity)
+    var body: some View {
+        let p = progress
+        let ear = state.isAttached ? lerp(Self.collapsedEar, Self.expandedEar, p) : 0
+        let collapsedWidth = state.notchSize.width + 2 * Self.collapsedEar
+        let collapsedHeight = state.isAttached ? state.notchSize.height : 0
+        let width = lerp(collapsedWidth, state.panelWidth, p)
+        let height = lerp(collapsedHeight, state.expandedHeight, p)
+        let bottomRadius = lerp(collapsedBottomRadius, Self.expandedBottomRadius, p)
+        let shapeOpacity: Double = state.isAttached && state.showsCollapsedNotch ? 1 : (p > 0.001 ? 1 : 0)
+
+        ZStack(alignment: .top) {
+            // Content lives inside the shape and is clipped by it, so it never spills out mid-animation.
+            Color.black
+                .frame(width: width, height: height)
+                .overlay(alignment: .top) {
+                    if let rendered = state.renderProgress {
+                        content.opacity(contentOpacity(at: rendered))
+                            .scaleEffect(0.96 + 0.04 * contentOpacity(at: rendered), anchor: .top)
+                    } else if state.isExpanded {
+                        content.transition(contentTransition)
+                    }
+                }
+                .clipShape(PanelShape(attached: state.isAttached, ear: ear, bottomRadius: bottomRadius))
+                .offset(x: lerp(state.notchOffsetX, 0, p))
+                .opacity(shapeOpacity)
+                .animation(NotchAnimation.open(reduceMotion: reduceMotion), value: state.contentHeight)
+
+            if state.isAttached {
+                DiskRingView(
+                    usedFraction: state.ringFractionOverride ?? model.diskSpace?.usedFraction ?? 0,
+                    notchSize: state.notchSize,
+                    radius: collapsedBottomRadius
+                )
+                .offset(x: state.notchOffsetX)
+                .opacity(state.showsCollapsedNotch ? Double(1 - min(1, p * 3)) : 0)
             }
         }
-        .frame(width: state.panelSize.width, height: state.panelSize.height, alignment: .top)
-        .animation(.spring(response: 0.36, dampingFraction: 0.82), value: state.isExpanded)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .ignoresSafeArea()
         .environment(\.colorScheme, .dark)
+    }
+
+    private var content: some View {
+        NotchPanelContent(state: state, model: model)
+            .padding(.top, state.contentTopPadding)
+            .padding(.horizontal, 18 + (state.isAttached ? Self.expandedEar : 0))
+            .frame(width: state.panelWidth, alignment: .top)
+    }
+
+    /// Content appears a little after the shape and leaves before it.
+    private var contentTransition: AnyTransition {
+        if reduceMotion { return .opacity }
+        return .asymmetric(
+            insertion: .opacity.combined(with: .scale(scale: 0.96, anchor: .top))
+                .animation(.spring(response: 0.38, dampingFraction: 0.82).delay(0.08)),
+            removal: .opacity.animation(.easeOut(duration: 0.1))
+        )
+    }
+
+    /// Debug frames: same timing as `contentTransition` (0.08 s delay, then fade in).
+    private func contentOpacity(at progress: Double) -> Double {
+        state.renderContentOpacity ?? (progress >= 1 ? 1 : 0)
+    }
+
+    private func lerp(_ a: CGFloat, _ b: CGFloat, _ t: CGFloat) -> CGFloat { a + (b - a) * t }
+}
+
+/// Attached: the drop with ears. Detached (menu bar hidden): a plain continuous rounded rectangle.
+struct PanelShape: Shape {
+    var attached: Bool
+    var ear: CGFloat
+    var bottomRadius: CGFloat
+
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(ear, bottomRadius) }
+        set { ear = newValue.first; bottomRadius = newValue.second }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        attached
+            ? NotchBlobShape(ear: ear, bottomRadius: bottomRadius).path(in: rect)
+            : RoundedRectangle(cornerRadius: NotchRootView.expandedBottomRadius, style: .continuous).path(in: rect)
     }
 }
 
-/// Thin disk-usage indicator along the sides and bottom of the notch / pill.
+/// One black drop hanging from the screen edge: concave "ears" at the top, continuous-looking rounded bottom.
+struct NotchBlobShape: Shape {
+    var ear: CGFloat
+    var bottomRadius: CGFloat
+
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(ear, bottomRadius) }
+        set { ear = newValue.first; bottomRadius = newValue.second }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width, h = rect.height
+        let e = max(0, min(ear, w / 4, h / 2))
+        let r = max(0, min(bottomRadius, (w - 2 * e) / 2, h - e))
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addQuadCurve(to: CGPoint(x: rect.minX + e, y: rect.minY + e), control: CGPoint(x: rect.minX + e, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.minX + e, y: rect.maxY - r))
+        path.addArc(tangent1End: CGPoint(x: rect.minX + e, y: rect.maxY), tangent2End: CGPoint(x: rect.minX + e + r, y: rect.maxY), radius: r)
+        path.addLine(to: CGPoint(x: rect.maxX - e - r, y: rect.maxY))
+        path.addArc(tangent1End: CGPoint(x: rect.maxX - e, y: rect.maxY), tangent2End: CGPoint(x: rect.maxX - e, y: rect.maxY - r), radius: r)
+        path.addLine(to: CGPoint(x: rect.maxX - e, y: rect.minY + e))
+        path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY), control: CGPoint(x: rect.maxX - e, y: rect.minY))
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// Disk usage drawn along the real outline of the cutout: down the left side, around the bottom, up the right.
 struct DiskRingView: View {
     let usedFraction: Double
     let notchSize: CGSize
     let radius: CGFloat
 
-    private static let gap: CGFloat = 2.5
-    private static let lineWidth: CGFloat = 2
+    static let gap: CGFloat = 2.5
+    static let lineWidth: CGFloat = 2
 
     var body: some View {
         let fraction = DiskRingLevel.clampedFraction(usedFraction)
-        let outline = NotchOutline(radius: radius + Self.gap)
+        let contour = NotchContour(
+            width: notchSize.width + Self.gap * 2, height: notchSize.height + Self.gap, bottomRadius: radius + Self.gap
+        )
+        let path = Path(contour.path())
+        let style = StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round)
         ZStack {
-            outline.stroke(.white.opacity(0.12), style: StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round))
-            outline.trim(from: 0, to: fraction)
-                .stroke(Self.color(for: DiskRingLevel(usedFraction: fraction)), style: StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round))
+            path.stroke(Color(white: 0.22), style: style)
+            path.trim(from: 0, to: fraction)
+                .stroke(Self.color(for: DiskRingLevel(usedFraction: fraction)), style: style)
         }
-        .frame(width: notchSize.width + Self.gap * 2, height: notchSize.height + Self.gap)
+        .frame(width: contour.width, height: contour.height + Self.lineWidth)
         .allowsHitTesting(false)
     }
 
@@ -67,53 +167,165 @@ struct DiskRingView: View {
     }
 }
 
-/// Open "U" path: down the left side, along the bottom, up the right side.
-struct NotchOutline: Shape {
-    var radius: CGFloat
-
-    func path(in rect: CGRect) -> Path {
-        let r = min(radius, rect.width / 2, rect.height)
-        var path = Path()
-        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY - r))
-        path.addQuadCurve(to: CGPoint(x: rect.minX + r, y: rect.maxY), control: CGPoint(x: rect.minX, y: rect.maxY))
-        path.addLine(to: CGPoint(x: rect.maxX - r, y: rect.maxY))
-        path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.maxY - r), control: CGPoint(x: rect.maxX, y: rect.maxY))
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
-        return path
-    }
-}
-
-/// Same data and actions as the menu bar, on the shared `CleaningViewModel`.
+/// Compact panel: big "can free" number with the clean button, an optional list, a thin disk bar.
 struct NotchPanelContent: View {
+    let state: NotchState
     let model: CleaningViewModel
 
     var body: some View {
-        let fraction = model.diskSpace?.usedFraction ?? 0
         VStack(alignment: .leading, spacing: 10) {
-            Text(model.diskSpace?.text ?? "Свободное место неизвестно").font(.headline)
-            ProgressView(value: DiskRingLevel.clampedFraction(fraction))
-                .tint(DiskRingView.color(for: DiskRingLevel(usedFraction: fraction)))
-
             if let banner = model.undoBanner {
                 UndoBannerView(banner: banner) { Task { await model.undo() } }
             }
-
-            switch model.state {
-            case .loading:
-                ProgressView().controlSize(.small)
-            case .ready:
-                Text(model.cleanableText).font(.subheadline)
-                ScrollView { CleanControlsView(model: model) }
-            case .empty:
-                Text("Кеш пуст, очищать нечего.").font(.subheadline).foregroundStyle(.secondary)
-            case .notFound:
-                Text("\(model.provider.displayName) не найден.").font(.subheadline).foregroundStyle(.secondary)
-            case .noAccess:
-                Text("Нет доступа к папке. Откройте меню в строке меню.").font(.subheadline).foregroundStyle(.secondary)
-            case .failed(let detail):
-                Text(detail).font(.caption).foregroundStyle(.secondary)
+            main
+            if model.state == .ready, !model.selectedCategories.isEmpty {
+                detailsToggle
+                if state.isDetailsExpanded { details }
             }
+            diskBar
+        }
+        .background(
+            GeometryReader { proxy in Color.clear.preference(key: ContentHeightKey.self, value: proxy.size.height) }
+        )
+        .onPreferenceChange(ContentHeightKey.self) { height in Task { @MainActor in state.contentHeight = height } }
+    }
+
+    @ViewBuilder
+    private var main: some View {
+        switch model.state {
+        case .ready:
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .center) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(model.selectedSizeText)
+                            .font(.system(size: 30, weight: .semibold))
+                            .monospacedDigit()
+                        Text("можно освободить").font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    actions
+                }
+                if let line = statusLine {
+                    Text(line)
+                        .font(.caption)
+                        .foregroundStyle(model.isAppRunning ? Color.orange : Color.secondary)
+                }
+            }
+        case .loading:
+            HStack {
+                VStack(alignment: .leading, spacing: 6) {
+                    RoundedRectangle(cornerRadius: 4).frame(width: 120, height: 26)
+                    RoundedRectangle(cornerRadius: 3).frame(width: 90, height: 10)
+                }
+                Spacer()
+                Capsule().frame(width: 92, height: 30)
+            }
+            .foregroundStyle(.white.opacity(0.12))
+        case .empty:
+            CompactStatus(systemImage: "checkmark.circle", title: "Кеш пуст", detail: "Очищать нечего")
+        case .notFound:
+            CompactStatus(systemImage: "questionmark.folder", title: "\(model.provider.displayName) не найден", detail: "Откройте его хотя бы раз")
+        case .noAccess:
+            CompactStatus(systemImage: "lock.fill", title: "Нет доступа к папке", detail: "Подробности в меню в строке меню")
+        case .failed(let detail):
+            CompactStatus(systemImage: "exclamationmark.triangle", title: "Не удалось прочитать кеш", detail: detail)
         }
     }
+
+    /// Running app, transient messages; the "nothing selected" hint is left to the disabled button.
+    private var statusLine: String? {
+        if model.isAppRunning { return model.appRunningText }
+        return model.message
+    }
+
+    @ViewBuilder
+    private var actions: some View {
+        if model.isConfirming {
+            VStack(alignment: .trailing, spacing: 4) {
+                Button(model.confirmShortText, role: .destructive) { Task { await model.confirmClean() } }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.red)
+                Button("Отмена") { model.cancelClean() }
+                    .buttonStyle(.plain)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        } else {
+            Button("Очистить") { model.requestClean() }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .disabled(!model.canClean)
+        }
+    }
+
+    private var detailsToggle: some View {
+        Button {
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { state.isDetailsExpanded.toggle() }
+        } label: {
+            HStack(spacing: 4) {
+                Text("Что удалится")
+                Image(systemName: "chevron.down")
+                    .rotationEffect(.degrees(state.isDetailsExpanded ? 180 : 0))
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var details: some View {
+        let rows = model.selectedCategories
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(rows) { category in
+                    HStack {
+                        Text(category.name)
+                        Spacer()
+                        Text(SizeFormatter.string(fromBytes: category.allocatedBytes)).monospacedDigit()
+                    }
+                    .font(.callout)
+                    .help(category.url.path)
+                }
+            }
+        }
+        .frame(height: min(CGFloat(rows.count) * 21, 170))
+        .transition(.opacity)
+    }
+
+    private var diskBar: some View {
+        let fraction = DiskRingLevel.clampedFraction(model.diskSpace?.usedFraction ?? 0)
+        return HStack(spacing: 8) {
+            ProgressView(value: fraction)
+                .progressViewStyle(.linear)
+                .tint(DiskRingView.color(for: DiskRingLevel(usedFraction: fraction)))
+            Text(model.diskSpace?.shortText ?? "")
+                .font(.caption2)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .fixedSize()
+        }
+    }
+}
+
+private struct CompactStatus: View {
+    let systemImage: String
+    let title: String
+    let detail: String
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: systemImage).font(.title2).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.headline)
+                Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+private struct ContentHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }

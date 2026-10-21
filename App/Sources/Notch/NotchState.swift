@@ -26,6 +26,8 @@ final class NotchState {
 
     /// Debug snapshots only: render the open animation at a given spring progress (0 = collapsed, 1 = open).
     var renderProgress: Double?
+    /// Debug snapshots only: content opacity for that frame.
+    var renderContentOpacity: Double?
     /// Debug snapshots only: draw the ring at this fill instead of the real disk usage.
     var ringFractionOverride: Double?
 
