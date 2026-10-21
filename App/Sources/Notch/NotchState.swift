@@ -20,11 +20,6 @@ final class NotchState {
     /// Measured height of the panel content; drives the height of the expanded shape (never the window).
     var contentHeight: CGFloat = 110
 
-    /// Copied from the settings; decides when the disk ring is drawn.
-    var diskRingMode: DiskRingMode = .hoverOrLowSpace
-    /// Pointer is over the notch's activation zone (the ring fades in before the panel opens).
-    var isPointerNearNotch = false
-
     /// Copied from the settings: classic two-click confirmation instead of hold.
     var confirmWithTwoClicks = false
     /// Debug snapshots only: draw the hold ring at this fill.
@@ -44,8 +39,6 @@ final class NotchState {
     var progressOverride: CleaningProgress?
     /// Debug snapshots only: show this "+N МБ" instead of the view model's.
     var freedNoticeOverride: FreedNotice?
-    /// Debug snapshots only: draw the ring at this fill instead of the real disk usage.
-    var ringFractionOverride: Double?
 
     static let bottomPadding: CGFloat = 16
 

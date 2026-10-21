@@ -75,7 +75,6 @@ final class NotchController {
     // MARK: - Enabling
 
     private func applySettings() {
-        state.diskRingMode = settings.diskRingMode
         state.confirmWithTwoClicks = settings.confirmWithTwoClicks
         let enabled = settings.showNotchPanel
         if enabled != isEnabled {
@@ -160,7 +159,6 @@ final class NotchController {
 
     private func tick() {
         guard isEnabled else { return }
-        updatePointerNearNotch()
         if currentMenuBarVisibility() != menuBarVisible { refreshScreen() }
         let allowed = NotchPolicy.isAutoOpenAllowed(
             menuBarVisible: menuBarVisible, openOnHoverInFullScreen: settings.openOnHoverInFullScreen
@@ -170,13 +168,6 @@ final class NotchController {
         }
         updateMouseCapture()
         updateTimer()
-    }
-
-    private func updatePointerNearNotch() {
-        guard let layout else { return }
-        let near = NotchGeometry.isPointerInside(NSEvent.mouseLocation, activationZone: layout.hitZone, openPanel: nil)
-        guard near != state.isPointerNearNotch else { return }
-        withAnimation(NotchMotion.ringFade) { state.isPointerNearNotch = near }
     }
 
     // MARK: - Space changes

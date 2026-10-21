@@ -121,8 +121,8 @@ public enum NotchGeometry {
     }
 }
 
-/// Colour band of the disk-usage ring around the notch.
-public enum DiskRingLevel: Sendable, Equatable {
+/// Colour band of the disk-usage bar inside the panel.
+public enum DiskUsageLevel: Sendable, Equatable {
     /// Under 80 % used.
     case normal
     /// 80 % to under 90 %.
@@ -134,17 +134,17 @@ public enum DiskRingLevel: Sendable, Equatable {
     public static let criticalThreshold = 0.9
 
     public init(usedFraction: Double) {
-        let fraction = DiskRingLevel.clampedFraction(usedFraction)
-        if fraction >= DiskRingLevel.criticalThreshold {
+        let fraction = DiskUsageLevel.clampedFraction(usedFraction)
+        if fraction >= DiskUsageLevel.criticalThreshold {
             self = .critical
-        } else if fraction >= DiskRingLevel.warningThreshold {
+        } else if fraction >= DiskUsageLevel.warningThreshold {
             self = .warning
         } else {
             self = .normal
         }
     }
 
-    /// 0...1, with NaN treated as 0. Used as the ring's trim amount.
+    /// 0...1, with NaN treated as 0. Used as the bar's fill.
     public static func clampedFraction(_ value: Double) -> Double {
         value.isNaN ? 0 : min(1, max(0, value))
     }

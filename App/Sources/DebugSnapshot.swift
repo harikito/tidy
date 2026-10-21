@@ -47,21 +47,11 @@ enum DebugSnapshot {
         let canvas = CGSize(width: 440, height: 300)
 
         state.apply(NotchGeometry.layout(for: macBook))
-        let ringCases: [(DiskRingMode, Bool, Double, String)] = [
-            (.hoverOrLowSpace, false, 0.69, "r1-ring-hidden-default-69"),
-            (.hoverOrLowSpace, true, 0.69, "r2-ring-hover-69"),
-            (.hoverOrLowSpace, false, 0.95, "r3-ring-low-space-95"),
-            (.always, false, 0.0, "r4-ring-always-0"),
-        ]
-        for (mode, near, fraction, name) in ringCases {
-            state.diskRingMode = mode
-            state.isPointerNearNotch = near
-            state.ringFractionOverride = fraction
-            await shooter.capture(notchHost, name: name, size: CGSize(width: 440, height: 80))
-        }
-        state.diskRingMode = .hoverOrLowSpace
-        state.isPointerNearNotch = false
-        state.ringFractionOverride = nil
+        // Collapsed: nothing is drawn over the cutout; the virtual pill (no cutout) has no ring either.
+        await shooter.capture(notchHost, name: "c1-collapsed-notch-mac", size: CGSize(width: 440, height: 80))
+        state.apply(NotchGeometry.layout(for: external))
+        await shooter.capture(notchHost, name: "c2-collapsed-virtual-pill", size: CGSize(width: 440, height: 80))
+        state.apply(NotchGeometry.layout(for: macBook))
 
         // Opening animation frames, using the same spring and content delay as the live transition.
         let spring = NotchMotion.openSpring

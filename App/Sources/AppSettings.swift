@@ -8,7 +8,6 @@ import AppCore
 final class AppSettings {
     private static let showNotchPanelKey = "showNotchPanel"
     private static let openOnHoverInFullScreenKey = "openNotchOnHoverInFullScreen"
-    private static let diskRingModeKey = "diskRingMode"
     private static let hapticsEnabledKey = "hapticsEnabled"
     private static let confirmWithTwoClicksKey = "confirmWithTwoClicks"
 
@@ -26,13 +25,6 @@ final class AppSettings {
     var openOnHoverInFullScreen: Bool {
         didSet {
             UserDefaults.standard.set(openOnHoverInFullScreen, forKey: Self.openOnHoverInFullScreenKey)
-            onNotchSettingsChange()
-        }
-    }
-
-    var diskRingMode: DiskRingMode {
-        didSet {
-            UserDefaults.standard.set(diskRingMode.rawValue, forKey: Self.diskRingModeKey)
             onNotchSettingsChange()
         }
     }
@@ -56,6 +48,5 @@ final class AppSettings {
         openOnHoverInFullScreen = defaults.object(forKey: Self.openOnHoverInFullScreenKey) as? Bool ?? false
         confirmWithTwoClicks = defaults.object(forKey: Self.confirmWithTwoClicksKey) as? Bool ?? false
         hapticsEnabled = defaults.object(forKey: Self.hapticsEnabledKey) as? Bool ?? true
-        diskRingMode = defaults.string(forKey: Self.diskRingModeKey).flatMap(DiskRingMode.init(rawValue:)) ?? .hoverOrLowSpace
     }
 }

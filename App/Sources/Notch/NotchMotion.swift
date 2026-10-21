@@ -36,12 +36,6 @@ enum NotchMotion {
     static let spaceNudge = Animation.spring(spaceNudgeSpring)
     static let spaceNudgeDebounce: TimeInterval = 0.3
 
-    /// Disk ring fade on hover (appears before the panel's 100 ms open debounce completes).
-    static let ringFade = Animation.easeInOut(duration: 0.15)
-    /// Low-space pulse: one slow breath every ~4 s, dimming to `ringPulseOpacity`.
-    static let ringPulse = Animation.easeInOut(duration: 2).repeatForever(autoreverses: true)
-    static let ringPulseOpacity = 0.5
-
     /// Cleaning progress: button-to-bar morph and the minimum time the progress stays visible.
     static let progressMorph = Animation.smooth(duration: 0.3)
     static let progressMinimumDuration: TimeInterval = 0.7

@@ -28,7 +28,9 @@ struct NotchRootView: View {
         let width = lerp(collapsedWidth, state.panelWidth, p)
         let height = lerp(collapsedHeight, state.expandedHeight, p)
         let bottomRadius = lerp(collapsedBottomRadius, Self.expandedBottomRadius, p)
-        let shapeOpacity: Double = state.isAttached && state.showsCollapsedNotch ? 1 : (p > 0.001 ? 1 : 0)
+        // Collapsed: nothing is drawn over the physical cutout; only the virtual pill (no cutout) shows.
+        let collapsedVisible = state.kind == .virtual && state.isAttached && state.showsCollapsedNotch
+        let shapeOpacity: Double = collapsedVisible || p > 0.001 ? 1 : 0
 
         ZStack(alignment: .top) {
             // Content lives inside the shape and is clipped by it, so it never spills out mid-animation.
@@ -47,26 +49,6 @@ struct NotchRootView: View {
                 .scaleEffect(state.nudgeScale, anchor: .top)
                 .opacity(shapeOpacity)
                 .animation(NotchMotion.choose(NotchMotion.details, reduceMotion: reduceMotion), value: state.contentHeight)
-
-            if state.isAttached {
-                let used = state.ringFractionOverride ?? model.diskSpace?.usedFraction ?? 0
-                let ringVisible = DiskRingVisibility.isVisible(
-                    mode: state.diskRingMode, pointerNearNotch: state.isPointerNearNotch,
-                    panelExpanded: state.isExpanded, usedFraction: used
-                )
-                DiskRingView(
-                    usedFraction: used,
-                    notchSize: state.notchSize,
-                    radius: collapsedBottomRadius,
-                    pulses: DiskRingVisibility.shouldPulse(
-                        mode: state.diskRingMode, pointerNearNotch: state.isPointerNearNotch,
-                        panelExpanded: state.isExpanded, usedFraction: used, reduceMotion: reduceMotion
-                    )
-                )
-                .offset(x: state.notchOffsetX)
-                .opacity(state.showsCollapsedNotch && ringVisible ? Double(1 - min(1, p * 3)) : 0)
-                .animation(NotchMotion.ringFade, value: ringVisible)
-            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .ignoresSafeArea()
@@ -145,45 +127,10 @@ struct NotchBlobShape: Shape {
     }
 }
 
-/// Disk usage drawn along the real outline of the cutout: down the left side, around the bottom, up the right.
-struct DiskRingView: View {
-    let usedFraction: Double
-    let notchSize: CGSize
-    let radius: CGFloat
-    var pulses = false
-
-    @State private var dimmed = false
-
-    static let gap: CGFloat = 2.5
-    static let lineWidth: CGFloat = 2
-
-    var body: some View {
-        let fraction = DiskRingLevel.clampedFraction(usedFraction)
-        let contour = NotchContour(
-            width: notchSize.width + Self.gap * 2, height: notchSize.height + Self.gap, bottomRadius: radius + Self.gap
-        )
-        let path = Path(contour.path())
-        let style = StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round)
-        ZStack {
-            path.stroke(Color(white: 0.22), style: style)
-            path.trim(from: 0, to: fraction)
-                .stroke(Self.color(for: DiskRingLevel(usedFraction: fraction)), style: style)
-        }
-        .frame(width: contour.width, height: contour.height + Self.lineWidth)
-        .opacity(pulses && dimmed ? NotchMotion.ringPulseOpacity : 1)
-        .onAppear { if pulses { startPulse() } }
-        .onChange(of: pulses) { _, pulsing in
-            if pulsing { startPulse() } else { withAnimation(NotchMotion.ringFade) { dimmed = false } }
-        }
-        .allowsHitTesting(false)
-    }
-
-    private func startPulse() {
-        withAnimation(NotchMotion.ringPulse) { dimmed = true }
-    }
-
-    static func color(for level: DiskRingLevel) -> Color {
-        switch level {
+extension DiskUsageLevel {
+    /// Bar colour: green under 80 %, yellow to 90 %, red above.
+    var color: Color {
+        switch self {
         case .normal: .green
         case .warning: .yellow
         case .critical: .red
@@ -375,7 +322,7 @@ struct NotchPanelContent: View {
     }
 
     private var diskBar: some View {
-        let fraction = DiskRingLevel.clampedFraction(model.diskSpace?.usedFraction ?? 0)
+        let fraction = DiskUsageLevel.clampedFraction(model.diskSpace?.usedFraction ?? 0)
         return VStack(alignment: .leading, spacing: 6) {
             if let commit = model.commitFraction {
                 // Final delete after the undo window, only while the panel is open.
@@ -389,7 +336,7 @@ struct NotchPanelContent: View {
                 if AppEnvironment.isSandbox { SandboxTag() }
                 ProgressView(value: fraction)
                     .progressViewStyle(.linear)
-                    .tint(DiskRingView.color(for: DiskRingLevel(usedFraction: fraction)))
+                    .tint(DiskUsageLevel(usedFraction: fraction).color)
                 FreedBadge(notice: state.freedNoticeOverride ?? model.freedNotice)
                 Text(model.diskSpace?.shortText ?? "")
                     .font(.caption2)

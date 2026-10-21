@@ -73,30 +73,30 @@ final class NotchGeometryTests: XCTestCase {
         XCTAssertTrue(screen.frame.contains(layout.notchRect))
     }
 
-    // MARK: Disk ring
+    // MARK: Disk usage bar
 
-    func testRingThresholds() {
-        XCTAssertEqual(DiskRingLevel(usedFraction: 0.79), .normal)
-        XCTAssertEqual(DiskRingLevel(usedFraction: 0.80), .warning)
-        XCTAssertEqual(DiskRingLevel(usedFraction: 0.89), .warning)
-        XCTAssertEqual(DiskRingLevel(usedFraction: 0.90), .critical)
+    func testUsageThresholds() {
+        XCTAssertEqual(DiskUsageLevel(usedFraction: 0.79), .normal)
+        XCTAssertEqual(DiskUsageLevel(usedFraction: 0.80), .warning)
+        XCTAssertEqual(DiskUsageLevel(usedFraction: 0.89), .warning)
+        XCTAssertEqual(DiskUsageLevel(usedFraction: 0.90), .critical)
     }
 
-    func testRingBoundaries() {
-        XCTAssertEqual(DiskRingLevel(usedFraction: 0), .normal)
-        XCTAssertEqual(DiskRingLevel(usedFraction: 1), .critical)
-        XCTAssertEqual(DiskRingLevel(usedFraction: -0.5), .normal)
-        XCTAssertEqual(DiskRingLevel(usedFraction: 1.7), .critical)
-        XCTAssertEqual(DiskRingLevel(usedFraction: .nan), .normal)
-        XCTAssertEqual(DiskRingLevel.clampedFraction(-0.5), 0)
-        XCTAssertEqual(DiskRingLevel.clampedFraction(1.7), 1)
-        XCTAssertEqual(DiskRingLevel.clampedFraction(.nan), 0)
-        XCTAssertEqual(DiskRingLevel.clampedFraction(0.42), 0.42)
+    func testUsageBoundaries() {
+        XCTAssertEqual(DiskUsageLevel(usedFraction: 0), .normal)
+        XCTAssertEqual(DiskUsageLevel(usedFraction: 1), .critical)
+        XCTAssertEqual(DiskUsageLevel(usedFraction: -0.5), .normal)
+        XCTAssertEqual(DiskUsageLevel(usedFraction: 1.7), .critical)
+        XCTAssertEqual(DiskUsageLevel(usedFraction: .nan), .normal)
+        XCTAssertEqual(DiskUsageLevel.clampedFraction(-0.5), 0)
+        XCTAssertEqual(DiskUsageLevel.clampedFraction(1.7), 1)
+        XCTAssertEqual(DiskUsageLevel.clampedFraction(.nan), 0)
+        XCTAssertEqual(DiskUsageLevel.clampedFraction(0.42), 0.42)
     }
 
-    func testRingFollowsDiskSpace() {
+    func testUsageFollowsDiskSpace() {
         let disk = DiskSpace(availableBytes: 100, totalBytes: 1_000)
-        XCTAssertEqual(DiskRingLevel(usedFraction: disk.usedFraction), .critical)
+        XCTAssertEqual(DiskUsageLevel(usedFraction: disk.usedFraction), .critical)
     }
 
     // MARK: Scroll hint
@@ -276,28 +276,6 @@ final class NotchPolicyTests: XCTestCase {
     }
 }
 
-final class NotchContourTests: XCTestCase {
-    func testLengthIsExactSumOfSidesBottomAndArcs() {
-        let contour = NotchContour(width: 185, height: 32, bottomRadius: 10)
-        XCTAssertEqual(contour.length, 2 * 22 + 165 + .pi * 10, accuracy: 0.0001)
-    }
-
-    func testRadiusIsClampedToShape() {
-        XCTAssertEqual(NotchContour(width: 20, height: 50, bottomRadius: 30).bottomRadius, 10)
-        XCTAssertEqual(NotchContour(width: 200, height: 8, bottomRadius: 30).bottomRadius, 8)
-    }
-
-    func testPathStartsTopLeftEndsTopRightAndSpansTheShape() {
-        let contour = NotchContour(width: 185, height: 32, bottomRadius: 10)
-        let path = contour.path(origin: CGPoint(x: 3, y: 0))
-        XCTAssertEqual(path.boundingBoxOfPath.minX, 3, accuracy: 0.001)
-        XCTAssertEqual(path.boundingBoxOfPath.maxX, 188, accuracy: 0.001)
-        XCTAssertEqual(path.boundingBoxOfPath.maxY, 32, accuracy: 0.001)
-        XCTAssertEqual(path.currentPoint.x, 188, accuracy: 0.001)
-        XCTAssertEqual(path.currentPoint.y, 0, accuracy: 0.001)
-    }
-}
-
 final class SpaceChangeCoordinatorTests: XCTestCase {
     /// Runs the same loop as the controller: hover ticks at 60 Hz, a Space switch at each time in `switches`.
     private func simulate(
@@ -400,47 +378,3 @@ final class SpaceChangeCoordinatorTests: XCTestCase {
     }
 }
 
-final class DiskRingVisibilityTests: XCTestCase {
-    private func visible(_ mode: DiskRingMode, near: Bool, expanded: Bool = false, used: Double) -> Bool {
-        DiskRingVisibility.isVisible(mode: mode, pointerNearNotch: near, panelExpanded: expanded, usedFraction: used)
-    }
-
-    func testDefaultModeHiddenUntilHover() {
-        XCTAssertFalse(visible(.hoverOrLowSpace, near: false, used: 0.5))
-        XCTAssertTrue(visible(.hoverOrLowSpace, near: true, used: 0.5))
-    }
-
-    func testDefaultModeShowsOnLowSpaceAtNinetyPercent() {
-        XCTAssertFalse(visible(.hoverOrLowSpace, near: false, used: 0.89))
-        XCTAssertTrue(visible(.hoverOrLowSpace, near: false, used: 0.90))
-        XCTAssertTrue(visible(.hoverOrLowSpace, near: false, used: 1.0))
-    }
-
-    func testAlwaysAndNever() {
-        XCTAssertTrue(visible(.always, near: false, used: 0))
-        XCTAssertFalse(visible(.never, near: true, used: 0.95))
-    }
-
-    func testHiddenWhileExpanded() {
-        for mode in DiskRingMode.allCases {
-            XCTAssertFalse(visible(mode, near: true, expanded: true, used: 0.95), "\(mode)")
-        }
-    }
-
-    func testPulseOnlyForLowSpaceWithoutHoverOrReduceMotion() {
-        func pulse(_ mode: DiskRingMode, near: Bool, used: Double, reduce: Bool = false) -> Bool {
-            DiskRingVisibility.shouldPulse(mode: mode, pointerNearNotch: near, panelExpanded: false, usedFraction: used, reduceMotion: reduce)
-        }
-        XCTAssertTrue(pulse(.hoverOrLowSpace, near: false, used: 0.95))
-        XCTAssertFalse(pulse(.hoverOrLowSpace, near: false, used: 0.89))
-        XCTAssertFalse(pulse(.hoverOrLowSpace, near: true, used: 0.95), "hover shows it steadily")
-        XCTAssertFalse(pulse(.hoverOrLowSpace, near: false, used: 0.95, reduce: true))
-        XCTAssertTrue(pulse(.always, near: false, used: 0.95))
-        XCTAssertFalse(pulse(.never, near: false, used: 0.95))
-    }
-
-    func testModeRawValuesAreStable() {
-        XCTAssertEqual(DiskRingMode(rawValue: "hoverOrLowSpace"), .hoverOrLowSpace)
-        XCTAssertEqual(DiskRingMode.allCases.map(\.rawValue), ["hoverOrLowSpace", "always", "never"])
-    }
-}

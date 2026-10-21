@@ -76,12 +76,6 @@ struct MenuBarPanel: View {
                 .toggleStyle(.checkbox)
                 .font(.caption)
                 .disabled(!settings.showNotchPanel)
-            Picker("Кольцо диска у выреза", selection: $settings.diskRingMode) {
-                ForEach(DiskRingMode.allCases) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.menu)
-            .font(.caption)
-            .disabled(!settings.showNotchPanel)
             footerButtons
         }
     }
