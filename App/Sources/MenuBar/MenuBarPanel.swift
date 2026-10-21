@@ -10,6 +10,7 @@ struct MenuBarPanel: View {
     let launchAtLogin: LaunchAtLoginModel?
     /// Swipe right on the undo banner, same gesture as in the notch panel.
     @State private var undoSwipe: SwipeCleaner
+    @State private var diagnosticsNotice: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(
@@ -105,7 +106,26 @@ struct MenuBarPanel: View {
             }
             .buttonStyle(.link)
             .font(.caption)
+            diagnosticsSection
             footerButtons
+        }
+    }
+
+    private var diagnosticsSection: some View {
+        let actions = DiagnosticsActions(model: model, settings: settings)
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Button("Сообщить об ошибке…") { diagnosticsNotice = actions.reportBug() }
+                Button("Сохранить диагностику на рабочий стол") { diagnosticsNotice = actions.saveToDesktop() }
+            }
+            .buttonStyle(.link)
+            .font(.caption)
+            if let diagnosticsNotice {
+                Text(diagnosticsNotice)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 

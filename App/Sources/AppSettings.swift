@@ -42,6 +42,16 @@ final class AppSettings {
         }
     }
 
+    /// Preferences for the bug report. Values are on/off only; there are no paths in the settings.
+    var diagnosticEntries: [String: String] {
+        [
+            Self.showNotchPanelKey: String(showNotchPanel),
+            Self.openOnHoverInFullScreenKey: String(openOnHoverInFullScreen),
+            Self.hapticsEnabledKey: String(hapticsEnabled),
+            Self.confirmWithTwoClicksKey: String(confirmWithTwoClicks),
+        ]
+    }
+
     init() {
         let defaults = UserDefaults.standard
         showNotchPanel = defaults.object(forKey: Self.showNotchPanelKey) as? Bool ?? true

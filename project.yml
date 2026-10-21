@@ -10,6 +10,8 @@ settings:
   base:
     APP_DISPLAY_NAME: "Untitled App"
     APP_BUNDLE_ID: "dev.placeholder.app"
+    # Where "Сообщить об ошибке…" sends the user: a mailto: or https:// address. Placeholder until the real one exists.
+    FEEDBACK_URL: "mailto:feedback@example.invalid"
     SWIFT_VERSION: "5.0"
     SWIFT_STRICT_CONCURRENCY: complete
     MACOSX_DEPLOYMENT_TARGET: "14.0"

@@ -75,6 +75,11 @@ enum AppEnvironment {
             ?? ProcessInfo.processInfo.processName
     }
 
+    /// Address for bug reports (`FEEDBACK_URL` in project.yml via Info.plist); empty when not configured.
+    static var feedbackURL: String {
+        Bundle.main.object(forInfoDictionaryKey: "FeedbackURL") as? String ?? ""
+    }
+
     /// Debug builds only: `APP_CAPCUT_USER_DATA=/path/to/User Data` points the app at a test copy of the data.
     static var capCutUserDataOverride: URL? {
         #if DEBUG
