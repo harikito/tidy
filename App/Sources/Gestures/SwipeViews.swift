@@ -14,14 +14,12 @@ struct SwipeToClean<Content: View>: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        ZStack(alignment: .trailing) {
-            zone
-                .opacity(min(1, cleaner.progress * 2.5))
-            content
-                .background(Color.black, in: shape)
-                .offset(x: cleaner.offset)
-        }
-        .clipShape(shape)
+        // The zone is a background, so it takes exactly the content's size (a gradient alone would grow).
+        content
+            .background(Color.black, in: shape)
+            .offset(x: cleaner.offset)
+            .background { zone.opacity(min(1, cleaner.progress * 2.5)) }
+            .clipShape(shape)
         .overlay { ScrollCapture(identifier: identifier, onScroll: cleaner.handle) }
         .background {
             GeometryReader { proxy in

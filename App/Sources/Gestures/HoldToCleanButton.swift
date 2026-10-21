@@ -33,7 +33,7 @@ struct HoldToCleanButton: View {
             .background(Color.accentColor.opacity(isEnabled ? 1 : 0.35), in: Capsule())
             .scaleEffect(hold.isHolding ? 0.97 : 1)
             .overlay {
-                Capsule()
+                CapsuleOutline()
                     .trim(from: 0, to: ringOverride ?? ring)
                     .stroke(.white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                     .padding(-4)
@@ -98,6 +98,23 @@ struct HoldToCleanButton: View {
             onHoldingChange(false)
         }
         ring = 0
+    }
+}
+
+/// Capsule outline that starts at the top center and runs clockwise, so the hold ring fills like a clock.
+struct CapsuleOutline: Shape {
+    func path(in rect: CGRect) -> Path {
+        let r = rect.height / 2
+        var path = Path()
+        path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX - r, y: rect.minY))
+        path.addArc(center: CGPoint(x: rect.maxX - r, y: rect.midY), radius: r,
+                    startAngle: .degrees(-90), endAngle: .degrees(90), clockwise: false)
+        path.addLine(to: CGPoint(x: rect.minX + r, y: rect.maxY))
+        path.addArc(center: CGPoint(x: rect.minX + r, y: rect.midY), radius: r,
+                    startAngle: .degrees(90), endAngle: .degrees(270), clockwise: false)
+        path.closeSubpath()
+        return path
     }
 }
 

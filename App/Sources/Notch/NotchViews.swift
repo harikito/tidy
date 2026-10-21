@@ -275,15 +275,20 @@ struct NotchPanelContent: View {
             Spacer()
             actions
         }
-        .padding(.vertical, 2)
+        // Inset inside the card so its rounded corners never clip the text; undone outside in `swipeable`.
+        .padding(.horizontal, Self.cardInset)
+        .padding(.vertical, 4)
     }
+
+    private static let cardInset: CGFloat = 8
 
     @ViewBuilder
     private func swipeable(_ card: some View) -> some View {
         if let gestures = state.gestures {
             SwipeToClean(cleaner: gestures.card, identifier: "swipe.card") { card }
+                .padding(.horizontal, -Self.cardInset)
         } else {
-            card
+            card.padding(.horizontal, -Self.cardInset)
         }
     }
 
