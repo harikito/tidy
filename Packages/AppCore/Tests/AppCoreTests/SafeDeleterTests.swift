@@ -320,6 +320,30 @@ final class SafeDeleterTests: XCTestCase {
         XCTAssertTrue(sandbox.pendingFolders().isEmpty)
     }
 
+    /// Documented alpha behaviour: a cache folder the user cannot write to is left exactly as it was.
+    func testReadOnlyCacheFailsToStageAndLeavesEverythingInPlace() async throws {
+        let sandbox = try makeSandbox()
+        let file = try sandbox.write("keep", at: "one/a.bin")
+        let deleter = sandbox.deleter()
+        let plan = await deleter.plan(entries: [sandbox.entry(file.deletingLastPathComponent())], in: sandbox.location)
+        let before = sandbox.snapshot(sandbox.cache)
+
+        // A folder without write permission cannot have entries renamed out of it.
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: sandbox.cache.path)
+        addTeardownBlock { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: sandbox.cache.path) }
+
+        do {
+            _ = try await deleter.stage(plan)
+            XCTFail("stage must fail on a read-only cache")
+        } catch let error as DeletionError {
+            guard case .stageFailed = error else { return XCTFail("unexpected \(error)") }
+        }
+        XCTAssertEqual(sandbox.snapshot(sandbox.cache), before, "nothing may be lost or moved")
+        XCTAssertTrue(sandbox.pendingFolders().isEmpty, "no empty .pending folder left behind")
+        let errors = DeletionJournal(fileURL: sandbox.journalURL).readEvents().filter { $0.operation == .error }
+        XCTAssertEqual(errors.count, 1)
+    }
+
     func testNestedAndDuplicateEntriesCollapseToOutermost() async throws {
         let sandbox = try makeSandbox()
         let inner = try sandbox.write("x", at: "outer/inner/x.bin")
