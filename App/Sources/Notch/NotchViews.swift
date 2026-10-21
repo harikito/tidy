@@ -229,6 +229,10 @@ struct NotchPanelContent: View {
                 } else {
                     swipeable(card)
                         .transition(.opacity)
+                    if state.gestures?.isHintVisible == true {
+                        SwipeHint()
+                            .transition(reduceMotion ? .identity : .opacity.combined(with: .offset(x: 8)))
+                    }
                 }
                 if let line = statusLine {
                     Text(line)
@@ -317,6 +321,7 @@ struct NotchPanelContent: View {
 
     private var detailsToggle: some View {
         Button {
+            state.gestures?.dismissHint()
             withAnimation(NotchMotion.choose(NotchMotion.details, reduceMotion: reduceMotion)) { state.isDetailsExpanded.toggle() }
         } label: {
             HStack(spacing: 4) {
@@ -391,6 +396,20 @@ struct NotchPanelContent: View {
             }
         }
         .animation(NotchMotion.contentOut, value: model.commitFraction == nil)
+    }
+}
+
+/// One-time "swipe left to clean" hint under the card.
+private struct SwipeHint: View {
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "hand.draw")
+            Text("Смахни влево, чтобы очистить")
+            Image(systemName: "arrow.left")
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .accessibilityElement(children: .combine)
     }
 }
 

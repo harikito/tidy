@@ -28,16 +28,55 @@ final class NotchGestures {
     let card: SwipeCleaner
     private(set) var rows: [URL: SwipeCleaner] = [:]
     /// Hold-to-confirm in progress on the clean button.
-    var isHolding = false
+    var isHolding = false {
+        didSet { if isHolding { dismissHint() } }
+    }
+    /// One-time "Смахни влево, чтобы очистить" under the card.
+    private(set) var isHintVisible = false
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private var hintTask: Task<Void, Never>?
+    static let hintShownKey = "gestureHintShown"
 
-    init(model: CleaningViewModel, haptics: any HapticsProviding, tuning: GestureTuning = .standard) {
+    init(
+        model: CleaningViewModel, haptics: any HapticsProviding, tuning: GestureTuning = .standard,
+        defaults: UserDefaults = .standard
+    ) {
         self.model = model
         self.haptics = haptics
         self.tuning = tuning
+        self.defaults = defaults
         card = SwipeCleaner(tuning: tuning, haptics: haptics, isEnabled: { model.canCleanByGesture }) {
             await model.cleanFromGesture()
         }
+        card.onInteraction = { [weak self] in self?.dismissHint() }
     }
+
+    // MARK: First-use hint
+
+    /// Call once the open panel has its scan: shows the hint the very first time there is something to clean.
+    func showHintIfNeeded(panelOpen: Bool, reduceMotion: Bool) {
+        let alreadyShown = defaults.bool(forKey: Self.hintShownKey)
+        guard FirstUseHint.shouldShow(alreadyShown: alreadyShown, panelOpen: panelOpen, canClean: model.canCleanByGesture) else { return }
+        defaults.set(true, forKey: Self.hintShownKey)
+        withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) { isHintVisible = true }
+        let duration = tuning.hintDuration
+        hintTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(duration))
+            self?.dismissHint(reduceMotion: reduceMotion)
+        }
+    }
+
+    /// Any interaction (swipe, hold, list, closing) hides it for good.
+    func dismissHint(reduceMotion: Bool = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion) {
+        hintTask?.cancel()
+        hintTask = nil
+        guard isHintVisible else { return }
+        withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) { isHintVisible = false }
+    }
+
+    #if DEBUG
+    func debugShowHint(_ visible: Bool) { isHintVisible = visible }
+    #endif
 
     /// One swipe per row of "Что удалится"; it cleans only that category.
     func row(for category: CacheCategory) -> SwipeCleaner {
@@ -48,6 +87,7 @@ final class NotchGestures {
         }) {
             await model.cleanFromGesture(only: category)
         }
+        cleaner.onInteraction = { [weak self] in self?.dismissHint() }
         rows[category.url] = cleaner
         return cleaner
     }
@@ -57,6 +97,7 @@ final class NotchGestures {
 
     /// Panel closed: drop gestures in progress without firing.
     func cancelAll() {
+        dismissHint()
         card.cancel()
         rows.values.forEach { $0.cancel() }
     }
@@ -74,6 +115,8 @@ final class SwipeCleaner {
     var isBeyondThreshold = false
     /// Sliding out after firing, until the clean has started.
     private(set) var isFlyingOut = false
+    /// The user started a swipe here (hides the first-use hint).
+    @ObservationIgnored var onInteraction: () -> Void = {}
 
     @ObservationIgnored private var gesture: SwipeGestureModel
     @ObservationIgnored private let haptics: any HapticsProviding
@@ -100,6 +143,7 @@ final class SwipeCleaner {
     @discardableResult
     func handle(_ event: ScrollGestureEvent) -> Bool {
         let update = gesture.handle(event, isEnabled: !isFlyingOut && isEnabled())
+        if update.consumed { onInteraction() }
         if gesture.isTracking {
             offset = CGFloat(gesture.displayOffset)
             progress = gesture.progress

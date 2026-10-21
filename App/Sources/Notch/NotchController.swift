@@ -39,8 +39,21 @@ final class NotchController {
     init(model: CleaningViewModel, settings: AppSettings, haptics: any HapticsProviding) {
         self.model = model
         self.settings = settings
-        gestures = NotchGestures(model: model, haptics: haptics)
+        gestures = NotchGestures(model: model, haptics: haptics, defaults: Self.hintDefaults)
         state.gestures = gestures
+    }
+
+    /// Debug stress and gesture runs keep the one-time hint flag apart, so they never use up the real one.
+    private static var hintDefaults: UserDefaults {
+        #if DEBUG
+        let env = ProcessInfo.processInfo.environment
+        if env["APP_DEBUG_STRESS_NOTCH"] != nil || env["APP_DEBUG_GESTURE_SIM"] != nil,
+           let scratch = UserDefaults(suiteName: "debug-gesture-runs") {
+            scratch.removeObject(forKey: NotchGestures.hintShownKey)
+            return scratch
+        }
+        #endif
+        return .standard
     }
 
     /// Open panel must stay while a clean, an undo window or a gesture is in progress.
@@ -230,7 +243,10 @@ final class NotchController {
         switch action {
         case .open:
             withAnimation(NotchMotion.choose(NotchMotion.open, reduceMotion: reduceMotion)) { state.isExpanded = true }
-            Task { await model.panelDidAppear() }
+            Task {
+                await model.panelDidAppear()
+                gestures.showHintIfNeeded(panelOpen: intent.isOpen, reduceMotion: reduceMotion)
+            }
         case .close:
             panel?.ignoresMouseEvents = true
             gestures.cancelAll()
