@@ -324,6 +324,32 @@ public final class CleaningViewModel {
     public func confirmClean() async {
         guard isConfirming else { return }
         isConfirming = false
+        await clean(selectedCategories)
+    }
+
+    /// Gesture path (swipe or hold): the same plan → stage → undo window → commit as the button, without
+    /// the separate confirmation step. `only` limits it to one category, which must be selected and
+    /// `.safeToClear`; anything else is refused. Never cleans while the app is running or busy.
+    public func cleanFromGesture(only category: CacheCategory? = nil) async {
+        guard !isBusy || isConfirming else { return }
+        isConfirming = false
+        if let category {
+            guard category.safety == .safeToClear,
+                  let selected = selectedCategories.first(where: { $0.url == category.url })
+            else {
+                message = "Эту папку очистить нельзя"
+                return
+            }
+            await clean([selected])
+        } else {
+            await clean(selectedCategories)
+        }
+    }
+
+    /// Gestures are available exactly when the clean button is.
+    public var canCleanByGesture: Bool { canClean && !isBusy }
+
+    private func clean(_ categories: [CacheCategory]) async {
         refreshEnvironment()
         guard canClean else {
             message = cleanDisabledReason
@@ -332,7 +358,7 @@ public final class CleaningViewModel {
 
         isWorking = true
         defer { isWorking = false }
-        let plan = await service.plan(categories: selectedCategories, provider: provider)
+        let plan = await service.plan(categories: categories, provider: provider)
         guard !plan.items.isEmpty else {
             message = plan.rejected.first?.reason.explanation ?? "Нечего очищать"
             return

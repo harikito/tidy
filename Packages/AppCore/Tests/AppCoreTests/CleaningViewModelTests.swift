@@ -385,6 +385,60 @@ final class CleaningViewModelTests: XCTestCase {
         return try XCTUnwrap(value())
     }
 
+    // MARK: Gesture path
+
+    func testGestureCleanStillGoesThroughUndoWindow() async throws {
+        let f = try makeFixture(undoWindow: .seconds(5))
+        await f.model.panelDidAppear()
+        XCTAssertTrue(f.model.canCleanByGesture)
+        await f.model.cleanFromGesture()
+        XCTAssertNotNil(f.model.undoBanner, "staged, not deleted: the undo window is open")
+        XCTAssertEqual(f.pendingFolders().count, 1)
+        XCTAssertFalse(f.model.canCleanByGesture, "no second gesture during the undo window")
+        await f.model.undo()
+        XCTAssertTrue(f.exists("prerender/a.bin") && f.exists("effect/pack/e.bin"))
+        XCTAssertTrue(f.pendingFolders().isEmpty)
+    }
+
+    func testRowGestureCleansOnlyThatCategory() async throws {
+        let f = try makeFixture(undoWindow: .seconds(5))
+        await f.model.panelDidAppear()
+        let prerender = try XCTUnwrap(f.model.selectedCategories.first { $0.name == "prerender" })
+        await f.model.cleanFromGesture(only: prerender)
+        XCTAssertFalse(f.exists("prerender"))
+        XCTAssertTrue(f.exists("effect/pack/e.bin"), "other selected categories stay")
+        XCTAssertEqual(f.model.undoBanner?.freedBytes, prerender.allocatedBytes)
+        await f.model.undo()
+        XCTAssertTrue(f.exists("prerender/a.bin"))
+    }
+
+    func testRowGestureRefusesProtectedAndUnselectedCategories() async throws {
+        let f = try makeFixture(undoWindow: .seconds(5))
+        await f.model.panelDidAppear()
+        let cloudDraft = try XCTUnwrap(f.model.untouchedCategories.first { $0.name == "cloudDraft" })
+        await f.model.cleanFromGesture(only: cloudDraft)
+        XCTAssertNil(f.model.undoBanner)
+        XCTAssertTrue(f.exists("cloudDraft/c.json"))
+
+        let effect = try XCTUnwrap(f.model.selectedCategories.first { $0.name == "effect" })
+        f.model.toggle(effect)
+        await f.model.cleanFromGesture(only: effect)
+        XCTAssertNil(f.model.undoBanner, "unchecked categories are not cleaned by a gesture either")
+        XCTAssertTrue(f.exists("effect/pack/e.bin"))
+        XCTAssertTrue(f.pendingFolders().isEmpty)
+    }
+
+    func testGestureBlockedWhileAppRunning() async throws {
+        let f = try makeFixture(undoWindow: .seconds(5))
+        f.app.setRunning(true)
+        await f.model.panelDidAppear()
+        XCTAssertFalse(f.model.canCleanByGesture)
+        await f.model.cleanFromGesture()
+        XCTAssertNil(f.model.undoBanner)
+        XCTAssertEqual(f.model.message, "Закройте CapCut, чтобы очистить кеш")
+        XCTAssertTrue(f.exists("prerender/a.bin"))
+    }
+
     func testUndoRefusedWhileAppRunning() async throws {
         let f = try makeFixture(undoWindow: .seconds(30))
         await f.model.panelDidAppear()
