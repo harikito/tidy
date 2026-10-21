@@ -4,6 +4,8 @@ import AppCore
 /// Dry-run preview, two-step confirmation and the clean button.
 struct CleanControlsView: View {
     let model: CleaningViewModel
+    let haptics: any HapticsProviding
+    var confirmMode: ConfirmMode = .twoStep
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -27,9 +29,13 @@ struct CleanControlsView: View {
                         Button("Скрыть список") { model.hidePreview() }
                     }
                     Spacer()
-                    Button("Очистить") { model.requestClean() }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(!model.canClean)
+                    if confirmMode == .hold {
+                        HoldToCleanButton(model: model, haptics: haptics, isLarge: false)
+                    } else {
+                        Button("Очистить") { model.requestClean() }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(!model.canClean)
+                    }
                 }
                 if let reason = model.cleanDisabledReason {
                     Text(reason)

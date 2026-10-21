@@ -7,7 +7,7 @@ struct AppMain: App {
 
     var body: some Scene {
         MenuBarExtra {
-            MenuBarPanel(model: delegate.model, settings: delegate.settings)
+            MenuBarPanel(model: delegate.model, settings: delegate.settings, haptics: delegate.haptics)
         } label: {
             // Debug run on a test copy: the status item itself says so.
             if AppEnvironment.isSandbox {
@@ -25,6 +25,10 @@ struct AppMain: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = CleaningViewModel.capCut(userDataURL: AppEnvironment.capCutUserDataOverride)
     let settings = AppSettings()
+    /// Shared by the menu bar and the notch panel, so the 80 ms throttle covers both.
+    lazy var haptics: any HapticsProviding = ThrottledHaptics(
+        performer: SystemHaptics(), isEnabled: { [settings] in settings.hapticsEnabled }
+    )
     private var notch: NotchController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -34,7 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         #endif
-        let notch = NotchController(model: model, settings: settings)
+        let notch = NotchController(model: model, settings: settings, haptics: haptics)
         notch.start()
         self.notch = notch
         #if DEBUG

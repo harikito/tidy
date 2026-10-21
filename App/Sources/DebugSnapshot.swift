@@ -31,7 +31,7 @@ enum DebugSnapshot {
         let shooter = Shooter(directory: directory)
 
         let menuHost = NSHostingView(
-            rootView: MenuBarPanel(model: model, settings: settings).background(Color(nsColor: .windowBackgroundColor))
+            rootView: MenuBarPanel(model: model, settings: settings, haptics: SystemHaptics()).background(Color(nsColor: .windowBackgroundColor))
         )
         hold(menuHost, size: CGSize(width: 340, height: 700))
         await model.panelDidAppear()

@@ -36,10 +36,9 @@ final class NotchController {
         id: 1, keyCode: GlobalHotKey.optionCommandK.keyCode, modifiers: GlobalHotKey.optionCommandK.modifiers
     ) { [weak self] in self?.toggleFromHotKey() }
 
-    init(model: CleaningViewModel, settings: AppSettings) {
+    init(model: CleaningViewModel, settings: AppSettings, haptics: any HapticsProviding) {
         self.model = model
         self.settings = settings
-        let haptics = ThrottledHaptics(performer: SystemHaptics(), isEnabled: { settings.hapticsEnabled })
         gestures = NotchGestures(model: model, haptics: haptics)
         state.gestures = gestures
     }
@@ -64,6 +63,7 @@ final class NotchController {
 
     private func applySettings() {
         state.diskRingMode = settings.diskRingMode
+        state.confirmWithTwoClicks = settings.confirmWithTwoClicks
         let enabled = settings.showNotchPanel
         if enabled != isEnabled {
             isEnabled = enabled

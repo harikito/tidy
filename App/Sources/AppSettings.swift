@@ -10,6 +10,7 @@ final class AppSettings {
     private static let openOnHoverInFullScreenKey = "openNotchOnHoverInFullScreen"
     private static let diskRingModeKey = "diskRingMode"
     private static let hapticsEnabledKey = "hapticsEnabled"
+    private static let confirmWithTwoClicksKey = "confirmWithTwoClicks"
 
     /// Called after a notch setting changes, so the notch controller can react.
     @ObservationIgnored var onNotchSettingsChange: () -> Void = {}
@@ -41,10 +42,19 @@ final class AppSettings {
         didSet { UserDefaults.standard.set(hapticsEnabled, forKey: Self.hapticsEnabledKey) }
     }
 
+    /// Classic "Очистить → Удалить X?" instead of press-and-hold.
+    var confirmWithTwoClicks: Bool {
+        didSet {
+            UserDefaults.standard.set(confirmWithTwoClicks, forKey: Self.confirmWithTwoClicksKey)
+            onNotchSettingsChange()
+        }
+    }
+
     init() {
         let defaults = UserDefaults.standard
         showNotchPanel = defaults.object(forKey: Self.showNotchPanelKey) as? Bool ?? true
         openOnHoverInFullScreen = defaults.object(forKey: Self.openOnHoverInFullScreenKey) as? Bool ?? false
+        confirmWithTwoClicks = defaults.object(forKey: Self.confirmWithTwoClicksKey) as? Bool ?? false
         hapticsEnabled = defaults.object(forKey: Self.hapticsEnabledKey) as? Bool ?? true
         diskRingMode = defaults.string(forKey: Self.diskRingModeKey).flatMap(DiskRingMode.init(rawValue:)) ?? .hoverOrLowSpace
     }

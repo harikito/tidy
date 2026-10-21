@@ -5,6 +5,8 @@ import AppCore
 struct MenuBarPanel: View {
     let model: CleaningViewModel
     @Bindable var settings: AppSettings
+    let haptics: any HapticsProviding
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -51,7 +53,10 @@ struct MenuBarPanel: View {
                     ProjectsSectionView(rows: model.projectRows)
                 }
             }
-            CleanControlsView(model: model)
+            CleanControlsView(
+                model: model, haptics: haptics,
+                confirmMode: ConfirmMode.current(twoClicksSetting: settings.confirmWithTwoClicks, reduceMotion: reduceMotion)
+            )
         }
     }
 
@@ -64,6 +69,9 @@ struct MenuBarPanel: View {
                 .toggleStyle(.checkbox)
                 .font(.caption)
                 .disabled(!settings.showNotchPanel)
+            Toggle("Подтверждать двумя нажатиями вместо удержания", isOn: $settings.confirmWithTwoClicks)
+                .toggleStyle(.checkbox)
+                .font(.caption)
             Toggle("Тактильный отклик при жестах", isOn: $settings.hapticsEnabled)
                 .toggleStyle(.checkbox)
                 .font(.caption)

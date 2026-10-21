@@ -25,6 +25,11 @@ final class NotchState {
     /// Pointer is over the notch's activation zone (the ring fades in before the panel opens).
     var isPointerNearNotch = false
 
+    /// Copied from the settings: classic two-click confirmation instead of hold.
+    var confirmWithTwoClicks = false
+    /// Debug snapshots only: draw the hold ring at this fill.
+    var holdRingOverride: Double?
+
     /// Swipe and hold state; set by the controller (and by debug snapshots).
     var gestures: NotchGestures?
 

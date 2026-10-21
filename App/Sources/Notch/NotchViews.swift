@@ -301,6 +301,12 @@ struct NotchPanelContent: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+        } else if let gestures = state.gestures,
+                  ConfirmMode.current(twoClicksSetting: state.confirmWithTwoClicks, reduceMotion: reduceMotion) == .hold {
+            HoldToCleanButton(
+                model: model, haptics: gestures.haptics, tuning: gestures.tuning,
+                onHoldingChange: { gestures.isHolding = $0 }, ringOverride: state.holdRingOverride
+            )
         } else {
             Button("Очистить") { model.requestClean() }
                 .buttonStyle(.borderedProminent)
