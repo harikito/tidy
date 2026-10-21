@@ -11,6 +11,12 @@ public actor SafeDeleter {
     private let journal: DeletionJournal
     private var receipts: [UUID: DeletionReceipt] = [:]
     private var scheduledCommits: [UUID: Task<Void, Never>] = [:]
+    private var stagingPendingURL: URL?
+    private var stagingCancelled = false
+
+    /// Progress of every stage / commit / undo, for a single consumer (the UI). Never blocks the deleter.
+    public nonisolated let progressUpdates: AsyncStream<DeletionProgress>
+    private let progressContinuation: AsyncStream<DeletionProgress>.Continuation
 
     private static let pendingPrefix = ".pending-"
 
@@ -20,6 +26,7 @@ public actor SafeDeleter {
     ) {
         self.runningChecker = runningChecker
         self.journal = journal
+        (progressUpdates, progressContinuation) = AsyncStream.makeStream(of: DeletionProgress.self)
     }
 
     // MARK: - Dry run
@@ -69,9 +76,13 @@ public actor SafeDeleter {
     // MARK: - Staging
 
     /// Moves the planned items into `.pending-<uuid>` (a rename on the same volume — nothing is deleted).
+    ///
+    /// Reports progress after every item and yields between items, so `cancelStaging()` can stop it; a
+    /// cancelled or failed stage moves every item back before throwing.
     public func stage(_ plan: DeletionPlan) async throws -> DeletionReceipt {
         let location = plan.location
         guard !plan.items.isEmpty else { throw DeletionError.nothingToDelete }
+        guard stagingPendingURL == nil else { throw DeletionError.stagingInProgress }
         guard let root = PathValidator.resolvedRoot(location.rootURL) else {
             throw DeletionError.invalidLocation(location.rootURL)
         }
@@ -102,6 +113,14 @@ public actor SafeDeleter {
         } catch {
             throw DeletionError.stageFailed(pendingURL, error.localizedDescription)
         }
+        stagingPendingURL = pendingURL
+        stagingCancelled = false
+        defer { stagingPendingURL = nil }
+
+        var tracker = DeletionProgressTracker(
+            receiptID: id, phase: .staging, totalItems: plan.items.count, totalBytes: plan.totalBytes
+        )
+        progressContinuation.yield(tracker.progress)
 
         var staged: [StagedItem] = []
         do {
@@ -114,17 +133,24 @@ public actor SafeDeleter {
                     throw DeletionError.stageFailed(item.url, error.localizedDescription)
                 }
                 staged.append(StagedItem(originalURL: item.url, stagedURL: destination, allocatedBytes: item.allocatedBytes))
+                progressContinuation.yield(tracker.advance(bytes: item.allocatedBytes))
+                await Task.yield()
+                if stagingCancelled { throw DeletionError.cancelled }
             }
         } catch {
             for item in staged.reversed() {
                 try? fileManager.moveItem(at: item.stagedURL, to: PathValidator.candidateURL(for: item.originalURL))
             }
             Self.removeIfEmpty(pendingURL)
+            let cancelled = (error as? DeletionError) == .cancelled
+            progressContinuation.yield(tracker.finish(cancelled ? .cancelled : .failed("\(error)")))
             journal.record(.init(
-                operation: .error, location: location.displayName, detail: "stage failed: \(error)"
+                operation: .error, location: location.displayName,
+                detail: cancelled ? "stage cancelled, items restored" : "stage failed: \(error)"
             ))
             throw error
         }
+        progressContinuation.yield(tracker.finish(.staged))
 
         let receipt = DeletionReceipt(
             id: id, date: Date(), location: location, items: staged, pendingURL: pendingURL, status: .pending
@@ -142,12 +168,23 @@ public actor SafeDeleter {
         plan: DeletionPlan, undoWindow: Duration = .seconds(5)
     ) async throws -> DeletionReceipt {
         let receipt = try await stage(plan)
-        let id = receipt.id
+        try scheduleCommit(of: receipt, after: undoWindow)
+        return receipt
+    }
+
+    /// Starts the undo window of an already staged receipt: commits after `undoWindow` unless undone first.
+    public func scheduleCommit(of receipt: DeletionReceipt, after undoWindow: Duration) throws {
+        let id = try pendingReceipt(receipt.id).id
+        scheduledCommits[id]?.cancel()
         scheduledCommits[id] = Task { [weak self] in
             do { try await Task.sleep(for: undoWindow) } catch { return }
             await self?.runScheduledCommit(id)
         }
-        return receipt
+    }
+
+    /// Stops a `stage` that is still moving items; it puts everything back and throws `.cancelled`.
+    public func cancelStaging() {
+        if stagingPendingURL != nil { stagingCancelled = true }
     }
 
     /// Suspends until the scheduled auto-commit of `receipt` has finished or been cancelled.
@@ -199,6 +236,10 @@ public actor SafeDeleter {
         Self.removeIfEmpty(stored.pendingURL)
         stored.status = .restored
         receipts[stored.id] = stored
+        var restoredProgress = DeletionProgressTracker(
+            receiptID: stored.id, phase: .restored, totalItems: stored.items.count, totalBytes: stored.totalBytes
+        )
+        progressContinuation.yield(restoredProgress.finish(.restored))
         journal.record(.init(
             operation: .undo, location: stored.location.displayName, receiptID: stored.id,
             paths: stored.items.map(\.originalURL.path), bytes: stored.totalBytes
@@ -218,7 +259,8 @@ public actor SafeDeleter {
     /// Finds `.pending-*` folders left behind by an earlier run. Reports only; never deletes or restores.
     public func recoverPending(in locations: [CacheLocation]) async -> [OrphanedPending] {
         let fileManager = FileManager.default
-        let tracked = Set(receipts.values.filter { $0.status == .pending }.map { $0.pendingURL.standardizedFileURL.path })
+        var tracked = Set(receipts.values.filter { $0.status == .pending }.map { $0.pendingURL.standardizedFileURL.path })
+        if let stagingPendingURL { tracked.insert(stagingPendingURL.standardizedFileURL.path) }
         var orphans: [OrphanedPending] = []
 
         for location in locations {
@@ -279,9 +321,22 @@ public actor SafeDeleter {
               Self.isRealDirectory(pending)
         else { throw DeletionError.unsafePendingLocation(stored.pendingURL) }
 
+        var tracker = DeletionProgressTracker(
+            receiptID: id, phase: .committing, totalItems: stored.items.count, totalBytes: stored.totalBytes
+        )
+        progressContinuation.yield(tracker.progress)
         do {
+            // Item by item (each one checked to live directly inside the pending folder) so progress is real.
+            for item in stored.items {
+                guard item.stagedURL.deletingLastPathComponent().standardizedFileURL.path == pending.path else {
+                    throw DeletionError.unsafePendingLocation(item.stagedURL)
+                }
+                if PathValidator.exists(item.stagedURL) { try FileManager.default.removeItem(at: item.stagedURL) }
+                progressContinuation.yield(tracker.advance(bytes: item.allocatedBytes))
+            }
             try FileManager.default.removeItem(at: pending)
         } catch {
+            progressContinuation.yield(tracker.finish(.failed("\(error)")))
             stored.status = .failed
             receipts[id] = stored
             journal.record(.init(
@@ -292,6 +347,7 @@ public actor SafeDeleter {
         }
         stored.status = .committed
         receipts[id] = stored
+        progressContinuation.yield(tracker.finish(.committed))
         journal.record(.init(
             operation: .commit, location: stored.location.displayName, receiptID: id,
             paths: stored.items.map(\.originalURL.path), bytes: stored.totalBytes

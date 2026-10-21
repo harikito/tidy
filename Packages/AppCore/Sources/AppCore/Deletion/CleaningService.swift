@@ -15,6 +15,9 @@ public actor CleaningService {
         self.deleter = deleter
     }
 
+    /// Progress of stage / commit / undo, straight from `SafeDeleter`. Single consumer.
+    public nonisolated var progressUpdates: AsyncStream<DeletionProgress> { deleter.progressUpdates }
+
     public func scan(_ provider: any CacheProvider) async throws -> ProviderScan {
         try await provider.scan()
     }
@@ -42,6 +45,14 @@ public actor CleaningService {
 
     /// Stages the plan and commits automatically after `undoWindow` unless `undo` is called first.
     public func clean(plan: DeletionPlan, undoWindow: Duration = .seconds(5)) async throws -> DeletionReceipt {
+        let receipt = try await stage(plan: plan)
+        try await deleter.scheduleCommit(of: receipt, after: undoWindow)
+        return receipt
+    }
+
+    /// Moves the plan into `.pending` only (after the same safety checks as `clean`); start the undo window
+    /// with `scheduleCommit` once the UI has shown the result.
+    public func stage(plan: DeletionPlan) async throws -> DeletionReceipt {
         guard let provider = providers[plan.location] else {
             throw DeletionError.invalidLocation(plan.location.rootURL)
         }
@@ -50,7 +61,16 @@ public actor CleaningService {
                 throw DeletionError.planRejected(item.url, reason)
             }
         }
-        return try await deleter.stageAndScheduleCommit(plan: plan, undoWindow: undoWindow)
+        return try await deleter.stage(plan)
+    }
+
+    public func scheduleCommit(of receipt: DeletionReceipt, after undoWindow: Duration) async throws {
+        try await deleter.scheduleCommit(of: receipt, after: undoWindow)
+    }
+
+    /// Stops a stage in progress; the stage puts every item back and throws `DeletionError.cancelled`.
+    public func cancelStaging() async {
+        await deleter.cancelStaging()
     }
 
     /// Restores a staged cleaning. Refused while the app is running.

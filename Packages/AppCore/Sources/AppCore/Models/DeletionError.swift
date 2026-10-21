@@ -12,6 +12,10 @@ public enum DeletionError: Error, Equatable, Sendable {
     /// The owning application is running; restoring files into a running app is refused.
     case appRunning
     case stageFailed(URL, String)
+    /// `cancelStaging()` stopped a stage in progress; every moved item was put back.
+    case cancelled
+    /// Another stage is still running on this deleter.
+    case stagingInProgress
     case unknownReceipt(UUID)
     case invalidState(UUID, DeletionReceipt.Status)
     /// Something already exists at the original location, undo refuses to overwrite it.
