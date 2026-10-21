@@ -8,8 +8,8 @@ options:
 # Rename the product here only: visible name and bundle ID live in these two variables.
 settings:
   base:
-    APP_DISPLAY_NAME: "Untitled App"
-    APP_BUNDLE_ID: "dev.placeholder.app"
+    APP_DISPLAY_NAME: "Tidy"
+    APP_BUNDLE_ID: "dev.tidy.app"
     # Where "Сообщить об ошибке…" sends the user: a mailto: or https:// address. Placeholder until the real one exists.
     FEEDBACK_URL: "mailto:harikito.dev@gmail.com"
     # Release version; Scripts/package-alpha.sh reads MARKETING_VERSION and overrides the build number with the git commit count.
