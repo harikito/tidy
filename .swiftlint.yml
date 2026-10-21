@@ -1,0 +1,54 @@
+included:
+  - App/Sources
+  - Packages/AppCore/Sources
+  - Packages/AppCore/Tests
+excluded:
+  - .build
+  - build
+  - Packages/AppCore/.build
+
+disabled_rules:
+  - trailing_comma
+  - todo
+
+opt_in_rules:
+  - closure_spacing
+  - contains_over_first_not_nil
+  - sorted_first_last
+
+force_unwrapping: error
+force_cast: error
+force_try: error
+
+line_length:
+  warning: 140
+  error: 200
+  ignores_comments: true
+  ignores_urls: true
+
+file_length:
+  warning: 600
+  error: 1000
+
+type_body_length:
+  warning: 400
+  error: 700
+
+function_body_length:
+  warning: 60
+  error: 150
+
+identifier_name:
+  min_length: 1
+  excluded: [id, x, y, i, dx, dy]
+
+cyclomatic_complexity:
+  warning: 15
+  error: 25
+
+custom_rules:
+  no_rm_rf:
+    name: "No rm -rf"
+    regex: 'rm\s+-[a-zA-Z]*r[a-zA-Z]*f|rm\s+-[a-zA-Z]*f[a-zA-Z]*r'
+    message: "rm -rf запрещён: удаление только через SafeDeleter."
+    severity: error
