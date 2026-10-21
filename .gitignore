@@ -12,3 +12,6 @@ build/
 
 # Crash reports (contain local user paths)
 docs/research/*.ips
+
+# Alpha packages (Scripts/package-alpha.sh)
+dist/
