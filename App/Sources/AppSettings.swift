@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import AppCore
 
 /// User preferences, persisted in `UserDefaults`.
 @MainActor
@@ -7,6 +8,7 @@ import Observation
 final class AppSettings {
     private static let showNotchPanelKey = "showNotchPanel"
     private static let openOnHoverInFullScreenKey = "openNotchOnHoverInFullScreen"
+    private static let diskRingModeKey = "diskRingMode"
 
     /// Called after a notch setting changes, so the notch controller can react.
     @ObservationIgnored var onNotchSettingsChange: () -> Void = {}
@@ -26,9 +28,17 @@ final class AppSettings {
         }
     }
 
+    var diskRingMode: DiskRingMode {
+        didSet {
+            UserDefaults.standard.set(diskRingMode.rawValue, forKey: Self.diskRingModeKey)
+            onNotchSettingsChange()
+        }
+    }
+
     init() {
         let defaults = UserDefaults.standard
         showNotchPanel = defaults.object(forKey: Self.showNotchPanelKey) as? Bool ?? true
         openOnHoverInFullScreen = defaults.object(forKey: Self.openOnHoverInFullScreenKey) as? Bool ?? false
+        diskRingMode = defaults.string(forKey: Self.diskRingModeKey).flatMap(DiskRingMode.init(rawValue:)) ?? .hoverOrLowSpace
     }
 }

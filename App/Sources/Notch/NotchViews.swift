@@ -48,13 +48,23 @@ struct NotchRootView: View {
                 .animation(NotchMotion.choose(NotchMotion.details, reduceMotion: reduceMotion), value: state.contentHeight)
 
             if state.isAttached {
+                let used = state.ringFractionOverride ?? model.diskSpace?.usedFraction ?? 0
+                let ringVisible = DiskRingVisibility.isVisible(
+                    mode: state.diskRingMode, pointerNearNotch: state.isPointerNearNotch,
+                    panelExpanded: state.isExpanded, usedFraction: used
+                )
                 DiskRingView(
-                    usedFraction: state.ringFractionOverride ?? model.diskSpace?.usedFraction ?? 0,
+                    usedFraction: used,
                     notchSize: state.notchSize,
-                    radius: collapsedBottomRadius
+                    radius: collapsedBottomRadius,
+                    pulses: DiskRingVisibility.shouldPulse(
+                        mode: state.diskRingMode, pointerNearNotch: state.isPointerNearNotch,
+                        panelExpanded: state.isExpanded, usedFraction: used, reduceMotion: reduceMotion
+                    )
                 )
                 .offset(x: state.notchOffsetX)
-                .opacity(state.showsCollapsedNotch ? Double(1 - min(1, p * 3)) : 0)
+                .opacity(state.showsCollapsedNotch && ringVisible ? Double(1 - min(1, p * 3)) : 0)
+                .animation(NotchMotion.ringFade, value: ringVisible)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -139,6 +149,9 @@ struct DiskRingView: View {
     let usedFraction: Double
     let notchSize: CGSize
     let radius: CGFloat
+    var pulses = false
+
+    @State private var dimmed = false
 
     static let gap: CGFloat = 2.5
     static let lineWidth: CGFloat = 2
@@ -156,7 +169,16 @@ struct DiskRingView: View {
                 .stroke(Self.color(for: DiskRingLevel(usedFraction: fraction)), style: style)
         }
         .frame(width: contour.width, height: contour.height + Self.lineWidth)
+        .opacity(pulses && dimmed ? NotchMotion.ringPulseOpacity : 1)
+        .onAppear { if pulses { startPulse() } }
+        .onChange(of: pulses) { _, pulsing in
+            if pulsing { startPulse() } else { withAnimation(NotchMotion.ringFade) { dimmed = false } }
+        }
         .allowsHitTesting(false)
+    }
+
+    private func startPulse() {
+        withAnimation(NotchMotion.ringPulse) { dimmed = true }
     }
 
     static func color(for level: DiskRingLevel) -> Color {

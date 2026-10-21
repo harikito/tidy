@@ -365,3 +365,48 @@ final class SpaceChangeCoordinatorTests: XCTestCase {
         }
     }
 }
+
+final class DiskRingVisibilityTests: XCTestCase {
+    private func visible(_ mode: DiskRingMode, near: Bool, expanded: Bool = false, used: Double) -> Bool {
+        DiskRingVisibility.isVisible(mode: mode, pointerNearNotch: near, panelExpanded: expanded, usedFraction: used)
+    }
+
+    func testDefaultModeHiddenUntilHover() {
+        XCTAssertFalse(visible(.hoverOrLowSpace, near: false, used: 0.5))
+        XCTAssertTrue(visible(.hoverOrLowSpace, near: true, used: 0.5))
+    }
+
+    func testDefaultModeShowsOnLowSpaceAtNinetyPercent() {
+        XCTAssertFalse(visible(.hoverOrLowSpace, near: false, used: 0.89))
+        XCTAssertTrue(visible(.hoverOrLowSpace, near: false, used: 0.90))
+        XCTAssertTrue(visible(.hoverOrLowSpace, near: false, used: 1.0))
+    }
+
+    func testAlwaysAndNever() {
+        XCTAssertTrue(visible(.always, near: false, used: 0))
+        XCTAssertFalse(visible(.never, near: true, used: 0.95))
+    }
+
+    func testHiddenWhileExpanded() {
+        for mode in DiskRingMode.allCases {
+            XCTAssertFalse(visible(mode, near: true, expanded: true, used: 0.95), "\(mode)")
+        }
+    }
+
+    func testPulseOnlyForLowSpaceWithoutHoverOrReduceMotion() {
+        func pulse(_ mode: DiskRingMode, near: Bool, used: Double, reduce: Bool = false) -> Bool {
+            DiskRingVisibility.shouldPulse(mode: mode, pointerNearNotch: near, panelExpanded: false, usedFraction: used, reduceMotion: reduce)
+        }
+        XCTAssertTrue(pulse(.hoverOrLowSpace, near: false, used: 0.95))
+        XCTAssertFalse(pulse(.hoverOrLowSpace, near: false, used: 0.89))
+        XCTAssertFalse(pulse(.hoverOrLowSpace, near: true, used: 0.95), "hover shows it steadily")
+        XCTAssertFalse(pulse(.hoverOrLowSpace, near: false, used: 0.95, reduce: true))
+        XCTAssertTrue(pulse(.always, near: false, used: 0.95))
+        XCTAssertFalse(pulse(.never, near: false, used: 0.95))
+    }
+
+    func testModeRawValuesAreStable() {
+        XCTAssertEqual(DiskRingMode(rawValue: "hoverOrLowSpace"), .hoverOrLowSpace)
+        XCTAssertEqual(DiskRingMode.allCases.map(\.rawValue), ["hoverOrLowSpace", "always", "never"])
+    }
+}

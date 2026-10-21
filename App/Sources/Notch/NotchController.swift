@@ -58,6 +58,7 @@ final class NotchController {
     // MARK: - Enabling
 
     private func applySettings() {
+        state.diskRingMode = settings.diskRingMode
         let enabled = settings.showNotchPanel
         if enabled != isEnabled {
             isEnabled = enabled
@@ -141,6 +142,7 @@ final class NotchController {
 
     private func tick() {
         guard isEnabled else { return }
+        updatePointerNearNotch()
         if space.isTransitioning {
             if let action = space.tick(pointerInside: pointerInside, now: now) { applySpace(action) }
             updateMouseCapture()
@@ -156,6 +158,13 @@ final class NotchController {
         }
         updateMouseCapture()
         updateTimer()
+    }
+
+    private func updatePointerNearNotch() {
+        guard let layout else { return }
+        let near = NotchGeometry.isPointerInside(NSEvent.mouseLocation, activationZone: layout.hitZone, openPanel: nil)
+        guard near != state.isPointerNearNotch else { return }
+        withAnimation(NotchMotion.ringFade) { state.isPointerNearNotch = near }
     }
 
     // MARK: - Space changes

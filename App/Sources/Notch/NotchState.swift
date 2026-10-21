@@ -20,6 +20,11 @@ final class NotchState {
     /// Measured height of the panel content; drives the height of the expanded shape (never the window).
     var contentHeight: CGFloat = 110
 
+    /// Copied from the settings; decides when the disk ring is drawn.
+    var diskRingMode: DiskRingMode = .hoverOrLowSpace
+    /// Pointer is over the notch's activation zone (the ring fades in before the panel opens).
+    var isPointerNearNotch = false
+
     /// Debug snapshots only: render the open animation at a given spring progress (0 = collapsed, 1 = open).
     var renderProgress: Double?
     /// Debug snapshots only: content opacity for that frame.
