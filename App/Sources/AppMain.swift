@@ -30,6 +30,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let notch = NotchController(model: model, settings: settings)
         notch.start()
         self.notch = notch
+        #if DEBUG
+        if DebugStress.isEnabled {
+            Task { await DebugStress.run(controller: notch, model: model) }
+        }
+        #endif
     }
 }
 

@@ -7,9 +7,11 @@ import AppCore
 /// There is no hit-zone window: hovering is detected from `NSEvent.mouseLocation`, fed by global/local
 /// mouse-move monitors (mouse monitors need no permission; keyboard events are never observed) plus a
 /// fallback timer that runs only while a decision is pending (30 Hz) or the panel is open (60 Hz).
-/// While collapsed the single panel window ignores the mouse, so clicks at the top of the screen always
-/// reach the menu bar, window buttons and other apps. The window is created once, never activates the
-/// app and never becomes key; only its SwiftUI content animates.
+/// The single panel window is created once at its maximum size and only re-framed when the screen geometry
+/// changes, never while the content animates: an earlier version resized it with the content, and AppKit
+/// and SwiftUI then re-ran constraint passes until AppKit aborted. Mouse events are accepted only while the
+/// panel is open and the pointer is over the visible shape, so clicks anywhere else (menu bar, window
+/// buttons, other apps) always reach the system. The window never activates the app or becomes key.
 @MainActor
 final class NotchController {
     private let model: CleaningViewModel
@@ -27,7 +29,6 @@ final class NotchController {
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
     private var timer: Timer?
     private var timerInterval: TimeInterval = 0
-    private var shrinkTask: Task<Void, Never>?
 
     private lazy var hotKey = GlobalHotKey(
         id: 1, keyCode: GlobalHotKey.optionCommandK.keyCode, modifiers: GlobalHotKey.optionCommandK.modifiers
@@ -40,7 +41,6 @@ final class NotchController {
 
     func start() {
         settings.onNotchSettingsChange = { [weak self] in self?.applySettings() }
-        state.onExpandedHeightChange = { [weak self] height in self?.fitWindow(toExpandedHeight: height) }
 
         observe(NotificationCenter.default, NSApplication.didChangeScreenParametersNotification)
         observe(NSWorkspace.shared.notificationCenter, NSWorkspace.activeSpaceDidChangeNotification)
@@ -77,8 +77,13 @@ final class NotchController {
 
     private func makePanelIfNeeded() {
         guard panel == nil else { return }
+        // The hosting view sits inside a plain container so SwiftUI never drives the window's size.
         let host = PanelHostingView(rootView: NotchRootView(state: state, model: model))
-        let panel = NotchWindow(contentView: host)
+        host.autoresizingMask = [.width, .height]
+        let container = NSView()
+        container.autoresizesSubviews = true
+        container.addSubview(host)
+        let panel = NotchWindow(contentView: container)
         panel.ignoresMouseEvents = true
         self.panel = panel
     }
@@ -108,11 +113,23 @@ final class NotchController {
 
     private var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
 
+    /// The visible black shape while open, in screen coordinates (the window itself is larger).
+    private var openShapeFrame: CGRect? {
+        guard intent.isOpen, let layout else { return nil }
+        return layout.windowFrame(height: state.expandedHeight)
+    }
+
     private var pointerInside: Bool {
         guard let layout else { return false }
         return NotchGeometry.isPointerInside(
-            NSEvent.mouseLocation, activationZone: layout.hitZone, openPanel: intent.isOpen ? panel?.frame : nil
+            NSEvent.mouseLocation, activationZone: layout.hitZone, openPanel: openShapeFrame
         )
+    }
+
+    /// Accept clicks only over the open shape; everywhere else the window is transparent to the mouse.
+    private func updateMouseCapture() {
+        let capture = openShapeFrame?.contains(NSEvent.mouseLocation) ?? false
+        if panel?.ignoresMouseEvents == capture { panel?.ignoresMouseEvents = !capture }
     }
 
     private func tick() {
@@ -124,12 +141,14 @@ final class NotchController {
         if let action = intent.update(pointerInside: pointerInside, autoOpenAllowed: allowed, isBusy: model.isBusy, now: now) {
             apply(action)
         }
+        updateMouseCapture()
         updateTimer()
     }
 
     private func toggleFromHotKey() {
         guard isEnabled else { return }
         apply(intent.toggle(pointerInside: pointerInside, now: now))
+        updateMouseCapture()
         updateTimer()
     }
 
@@ -161,44 +180,17 @@ final class NotchController {
     private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     private func apply(_ action: HoverIntent.Action) {
-        guard let panel, let layout else { return }
-        shrinkTask?.cancel()
         switch action {
         case .open:
-            panel.setFrame(layout.windowFrame(height: state.expandedHeight), display: false)
-            panel.ignoresMouseEvents = false
             withAnimation(NotchAnimation.open(reduceMotion: reduceMotion)) { state.isExpanded = true }
             Task { await model.panelDidAppear() }
         case .close:
-            panel.ignoresMouseEvents = true
+            panel?.ignoresMouseEvents = true
             if model.isConfirming { model.cancelClean() }
             withAnimation(NotchAnimation.close(reduceMotion: reduceMotion)) {
                 state.isExpanded = false
                 state.isDetailsExpanded = false
             }
-            scheduleShrink(to: state.collapsedWindowHeight)
-        }
-    }
-
-    /// Grows the window at once (content is top-anchored, so nothing moves); shrinks only after the
-    /// shape animation has finished, so the animation is never clipped.
-    private func fitWindow(toExpandedHeight height: CGFloat) {
-        guard intent.isOpen, let panel, let layout else { return }
-        if height > panel.frame.height {
-            shrinkTask?.cancel()
-            panel.setFrame(layout.windowFrame(height: height), display: true)
-        } else {
-            scheduleShrink(to: height)
-        }
-    }
-
-    private func scheduleShrink(to height: CGFloat) {
-        shrinkTask?.cancel()
-        shrinkTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(450))
-            guard !Task.isCancelled, let self, let panel = self.panel, let layout = self.layout else { return }
-            let target = self.intent.isOpen ? self.state.expandedHeight : self.state.collapsedWindowHeight
-            if target < panel.frame.height { panel.setFrame(layout.windowFrame(height: target), display: true) }
         }
     }
 
@@ -226,16 +218,38 @@ final class NotchController {
         menuBarVisible = currentMenuBarVisibility()
         if menuBarVisible { lastMenuBarHeight = screen.frame.maxY - screen.visibleFrame.maxY }
         let shownMenuBarHeight = max(lastMenuBarHeight, screen.safeAreaInsets.top, NSStatusBar.system.thickness)
-        let layout = NotchGeometry.layout(
+        applyLayout(NotchGeometry.layout(
             for: ScreenDescriptor(screen),
             topInset: NotchPolicy.topInset(menuBarVisible: menuBarVisible, menuBarHeight: shownMenuBarHeight)
-        )
+        ))
+    }
+
+    /// The only place the window frame changes: once per geometry change, deferred out of any layout pass.
+    private func applyLayout(_ layout: NotchLayout) {
+        guard layout != self.layout else { return }
         self.layout = layout
         state.apply(layout, menuBarVisible: menuBarVisible)
-        let height = intent.isOpen ? state.expandedHeight : state.collapsedWindowHeight
-        panel?.setFrame(layout.windowFrame(height: height), display: true)
+        let frame = layout.panelFrame
+        DispatchQueue.main.async { [weak self] in
+            guard let panel = self?.panel, panel.frame != frame else { return }
+            panel.setFrame(frame, display: false)
+        }
     }
 }
+
+#if DEBUG
+extension NotchController {
+    func debugToggle() { toggleFromHotKey() }
+
+    /// Simulates a screen / Space change without touching real displays.
+    func debugRelayout(screen: ScreenDescriptor, menuBarVisible visible: Bool) {
+        menuBarVisible = visible
+        applyLayout(NotchGeometry.layout(
+            for: screen, topInset: NotchPolicy.topInset(menuBarVisible: visible, menuBarHeight: 33)
+        ))
+    }
+}
+#endif
 
 enum NotchAnimation {
     static func open(reduceMotion: Bool) -> Animation {

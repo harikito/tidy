@@ -17,12 +17,8 @@ final class NotchState {
     var maxPanelHeight = NotchGeometry.defaultExpandedSize.height
     var contentTopPadding: CGFloat = 32
     var notchOffsetX: CGFloat = 0
-    /// Measured height of the panel content; drives the expanded shape and the window height.
-    var contentHeight: CGFloat = 110 {
-        didSet {
-            if abs(contentHeight - oldValue) > 0.5 { onExpandedHeightChange(expandedHeight) }
-        }
-    }
+    /// Measured height of the panel content; drives the height of the expanded shape (never the window).
+    var contentHeight: CGFloat = 110
 
     /// Debug snapshots only: render the open animation at a given spring progress (0 = collapsed, 1 = open).
     var renderProgress: Double?
@@ -31,14 +27,9 @@ final class NotchState {
     /// Debug snapshots only: draw the ring at this fill instead of the real disk usage.
     var ringFractionOverride: Double?
 
-    @ObservationIgnored var onExpandedHeightChange: (CGFloat) -> Void = { _ in }
-
     static let bottomPadding: CGFloat = 16
 
     var expandedHeight: CGFloat { min(contentTopPadding + contentHeight + Self.bottomPadding, maxPanelHeight) }
-
-    /// Window height while collapsed: the notch plus room for the ring below it.
-    var collapsedWindowHeight: CGFloat { (isAttached ? notchSize.height : 0) + 8 }
 
     var panelSize: CGSize { CGSize(width: panelWidth, height: maxPanelHeight) }
 

@@ -9,3 +9,6 @@ DerivedData/
 .swiftpm/
 # Build output
 build/
+
+# Crash reports (contain local user paths)
+docs/research/*.ips
