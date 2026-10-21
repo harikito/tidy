@@ -6,17 +6,34 @@ public enum SizeFormatter {
 
     public static func string(fromBytes bytes: Int64) -> String {
         guard bytes >= 1000 else { return "\(max(bytes, 0)) Б" }
+        let (value, unitIndex) = scaled(bytes)
+        // One decimal below 10 (except for KB), whole numbers above.
+        let number = value < 9.95 && unitIndex > 0 ? oneDecimal(value) : String(Int(value.rounded()))
+        return "\(number) \(units[unitIndex])"
+    }
+
+    /// Free disk space: from 10 ГБ up always one decimal ("153,4 ГБ"), so freeing a few hundred MB shows.
+    public static func freeSpaceString(fromBytes bytes: Int64) -> String {
+        guard bytes >= 10_000_000_000 else { return string(fromBytes: bytes) }
+        let (value, unitIndex) = scaled(bytes)
+        return "\(oneDecimal(value)) \(units[unitIndex])"
+    }
+
+    /// Amount just freed, e.g. "+432 МБ".
+    public static func freedString(fromBytes bytes: Int64) -> String { "+\(string(fromBytes: bytes))" }
+
+    private static func scaled(_ bytes: Int64) -> (value: Double, unitIndex: Int) {
         var value = Double(bytes) / 1000
         var unitIndex = 0
         while value >= 999.5, unitIndex < units.count - 1 {
             value /= 1000
             unitIndex += 1
         }
-        // One decimal below 10 (except for KB), whole numbers above.
-        let number = value < 9.95 && unitIndex > 0
-            ? String(format: "%.1f", value).replacingOccurrences(of: ".", with: ",")
-            : String(Int(value.rounded()))
-        return "\(number) \(units[unitIndex])"
+        return (value, unitIndex)
+    }
+
+    private static func oneDecimal(_ value: Double) -> String {
+        String(format: "%.1f", value).replacingOccurrences(of: ".", with: ",")
     }
 }
 

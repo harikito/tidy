@@ -345,6 +345,7 @@ struct NotchPanelContent: View {
                 ProgressView(value: fraction)
                     .progressViewStyle(.linear)
                     .tint(DiskRingView.color(for: DiskRingLevel(usedFraction: fraction)))
+                FreedBadge(notice: state.freedNoticeOverride ?? model.freedNotice)
                 Text(model.diskSpace?.shortText ?? "")
                     .font(.caption2)
                     .monospacedDigit()

@@ -37,10 +37,40 @@ final class FormattingTests: XCTestCase {
 
     func testDiskSpaceTextAndFraction() {
         let disk = DiskSpace(availableBytes: 250_000_000_000, totalBytes: 1_000_000_000_000)
-        XCTAssertEqual(disk.text, "Свободно 250 ГБ из 1,0 ТБ")
-        XCTAssertEqual(disk.shortText, "250 ГБ свободно")
+        XCTAssertEqual(disk.text, "Свободно 250,0 ГБ из 1,0 ТБ")
+        XCTAssertEqual(disk.shortText, "250,0 ГБ свободно")
         XCTAssertEqual(disk.usedFraction, 0.75, accuracy: 0.0001)
         XCTAssertEqual(DiskSpace(availableBytes: 5, totalBytes: 0).usedFraction, 0)
+    }
+
+    func testFreeSpaceHasTenthsFrom10GB() {
+        let cases: [(Int64, String)] = [
+            (153_400_000_000, "153,4 ГБ"),
+            (153_832_000_000, "153,8 ГБ"),
+            (10_000_000_000, "10,0 ГБ"),
+            (9_960_000_000, "10 ГБ"),
+            (5_240_000_000, "5,2 ГБ"),
+            (412_300_000, "412 МБ"),
+            (999_960_000_000, "1,0 ТБ"),
+            (1_234_000_000_000, "1,2 ТБ"),
+            (-1, "0 Б"),
+        ]
+        for (bytes, expected) in cases {
+            XCTAssertEqual(SizeFormatter.freeSpaceString(fromBytes: bytes), expected, "\(bytes)")
+        }
+    }
+
+    func testFreeingAFewHundredMBChangesTheFreeSpaceText() {
+        let before = SizeFormatter.freeSpaceString(fromBytes: 153_400_000_000)
+        let after = SizeFormatter.freeSpaceString(fromBytes: 153_400_000_000 + 432_000_000)
+        XCTAssertEqual(after, "153,8 ГБ")
+        XCTAssertNotEqual(before, after)
+    }
+
+    func testFreedAmountText() {
+        XCTAssertEqual(SizeFormatter.freedString(fromBytes: 432_000_000), "+432 МБ")
+        XCTAssertEqual(SizeFormatter.freedString(fromBytes: 1_500_000_000), "+1,5 ГБ")
+        XCTAssertEqual(FreedNotice(bytes: 2_400_000).text, "+2,4 МБ")
     }
 
     func testUndoBannerTexts() {

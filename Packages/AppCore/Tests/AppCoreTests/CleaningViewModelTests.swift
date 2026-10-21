@@ -215,7 +215,7 @@ final class CleaningViewModelTests: XCTestCase {
     func testDiskSpaceAndProjectRows() async throws {
         let (model, _) = try makeStubModel { Scans.standard(root: $0) }
         await model.panelDidAppear()
-        XCTAssertEqual(model.diskSpace?.text, "Свободно 250 ГБ из 1,0 ТБ")
+        XCTAssertEqual(model.diskSpace?.text, "Свободно 250,0 ГБ из 1,0 ТБ")
         XCTAssertEqual(model.projectRows.map(\.name), ["0726"])
         XCTAssertEqual(model.projectRows.first?.ageText, "не открывался 10 дн.")
         XCTAssertEqual(model.projectRows.first?.sizeText, "1,6 МБ")
@@ -239,7 +239,9 @@ final class CleaningViewModelTests: XCTestCase {
         }
     }
 
-    private func makeFixture(undoWindow: Duration, tick: Duration = .milliseconds(100)) throws -> Fixture {
+    private func makeFixture(
+        undoWindow: Duration, tick: Duration = .milliseconds(100), freedNotice: Duration = .seconds(4)
+    ) throws -> Fixture {
         let base = try tempFolder()
         let userData = base.appendingPathComponent("User Data", isDirectory: true)
         let cache = userData.appendingPathComponent("Cache", isDirectory: true)
@@ -261,7 +263,8 @@ final class CleaningViewModelTests: XCTestCase {
             diskSpaceProvider: FakeDisk(),
             undoWindow: undoWindow,
             tickInterval: tick,
-            progressMinimumDuration: 0.05
+            progressMinimumDuration: 0.05,
+            freedNoticeDuration: freedNotice
         )
         return Fixture(model: model, deleter: deleter, app: app, cache: cache, userData: userData)
     }
@@ -342,6 +345,44 @@ final class CleaningViewModelTests: XCTestCase {
         XCTAssertTrue(f.pendingFolders().isEmpty)
         XCTAssertFalse(f.exists("prerender") || f.exists("effect"))
         XCTAssertTrue(f.exists("cloudDraft/c.json"))
+    }
+
+    func testFreedAmountShownAfterFinalDeletionThenHidden() async throws {
+        let f = try makeFixture(undoWindow: .milliseconds(200), freedNotice: .milliseconds(300))
+        await f.model.panelDidAppear()
+        let selected = f.model.selectedBytes
+        f.model.requestClean()
+        await f.model.confirmClean()
+        XCTAssertNil(f.model.freedNotice, "nothing shown during the undo window")
+        let receipt = try XCTUnwrap(f.model.activeReceipt)
+        await f.model.undoTask?.value
+        await f.deleter.awaitScheduledCommit(of: receipt)
+
+        let notice = try await waitFor { f.model.freedNotice }
+        XCTAssertEqual(notice.bytes, selected)
+        XCTAssertEqual(notice.text, SizeFormatter.freedString(fromBytes: selected))
+        try await Task.sleep(for: .milliseconds(500))
+        XCTAssertNil(f.model.freedNotice, "hidden again after a few seconds")
+    }
+
+    func testUndoneCleanShowsNoFreedAmount() async throws {
+        let f = try makeFixture(undoWindow: .seconds(5), freedNotice: .milliseconds(300))
+        await f.model.panelDidAppear()
+        f.model.requestClean()
+        await f.model.confirmClean()
+        await f.model.undo()
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertNil(f.model.freedNotice)
+    }
+
+    /// Polls the main actor until `value` is non-nil (events arrive through an async stream).
+    private func waitFor<T>(_ value: () -> T?, timeout: Duration = .seconds(2)) async throws -> T {
+        let deadline = ContinuousClock.now.advanced(by: timeout)
+        while ContinuousClock.now < deadline {
+            if let found = value() { return found }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        return try XCTUnwrap(value())
     }
 
     func testUndoRefusedWhileAppRunning() async throws {

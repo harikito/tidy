@@ -73,6 +73,17 @@ enum DebugSnapshot {
         state.isExpanded = true
         await shooter.capture(notchHost, name: "n2-compact", size: canvas)
 
+        // After the final deletion: "+432 МБ" next to the free space (shown with tenths).
+        state.freedNoticeOverride = FreedNotice(bytes: 432_000_000)
+        await shooter.capture(notchHost, name: "b1-freed-432", size: canvas)
+        state.freedNoticeOverride = nil
+        let header = NSHostingView(rootView: DiskHeaderView(
+            diskSpace: DiskSpace(availableBytes: 153_832_000_000, totalBytes: 494_000_000_000),
+            freedNotice: FreedNotice(bytes: 432_000_000)
+        ).padding(12).frame(width: 340).background(Color(nsColor: .windowBackgroundColor)))
+        hold(header, size: CGSize(width: 340, height: 80))
+        await shooter.capture(header, name: "b2-menu-bar-freed-432")
+
         let total = model.selectedBytes
         let progressCases: [(CleaningProgress, String)] = [
             (CleaningProgress(stage: .freeing, fraction: 0, totalBytes: total), "p1-progress-0"),

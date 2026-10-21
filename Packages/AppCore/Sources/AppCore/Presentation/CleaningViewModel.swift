@@ -9,6 +9,14 @@ public struct UndoBanner: Sendable, Equatable {
     public var undoButtonTitle: String { "Отменить (\(secondsRemaining) с)" }
 }
 
+/// "+432 МБ" next to the free space for a few seconds after the final deletion.
+public struct FreedNotice: Sendable, Equatable {
+    public let bytes: Int64
+    public var text: String { SizeFormatter.freedString(fromBytes: bytes) }
+
+    public init(bytes: Int64) { self.bytes = bytes }
+}
+
 /// What the cleaning indicator shows: real deleter progress, smoothed for display.
 public struct CleaningProgress: Sendable, Equatable {
     public enum Stage: Sendable, Equatable {
@@ -82,6 +90,7 @@ public final class CleaningViewModel {
     @ObservationIgnored private let diskSpaceProvider: any DiskSpaceProviding
     @ObservationIgnored private let undoWindow: Duration
     @ObservationIgnored private let tickInterval: Duration
+    @ObservationIgnored private let freedNoticeDuration: Duration
     @ObservationIgnored private let now: @Sendable () -> Date
 
     public private(set) var state: ScreenState = .loading
@@ -101,6 +110,9 @@ public final class CleaningViewModel {
     public private(set) var cleaningProgress: CleaningProgress?
     /// Final deletion after the undo window, 0...1; `nil` when nothing is being deleted.
     public private(set) var commitFraction: Double?
+    /// Shown for `freedNoticeDuration` after the final deletion; `nil` otherwise.
+    public private(set) var freedNotice: FreedNotice?
+    @ObservationIgnored private var freedNoticeTask: Task<Void, Never>?
     @ObservationIgnored private let progressMinimumDuration: TimeInterval
     @ObservationIgnored private var realStagingFraction: Double = 0
     @ObservationIgnored private var progressListener: Task<Void, Never>?
@@ -116,6 +128,7 @@ public final class CleaningViewModel {
         undoWindow: Duration = .seconds(5),
         tickInterval: Duration = .seconds(1),
         progressMinimumDuration: TimeInterval = 0.7,
+        freedNoticeDuration: Duration = .seconds(4),
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.provider = provider
@@ -126,6 +139,7 @@ public final class CleaningViewModel {
         self.tickInterval = tickInterval
         self.now = now
         self.progressMinimumDuration = progressMinimumDuration
+        self.freedNoticeDuration = freedNoticeDuration
         listenToProgress()
     }
 
@@ -373,7 +387,10 @@ public final class CleaningViewModel {
             commitFraction = event.fraction
         case .committed:
             commitFraction = nil
-            Task { await refreshEnvironmentInBackground() }
+            Task {
+                await refreshEnvironmentInBackground()
+                showFreedNotice(bytes: event.completedBytes)
+            }
         case .failed:
             if commitFraction != nil {
                 commitFraction = nil
@@ -404,6 +421,18 @@ public final class CleaningViewModel {
     }
 
     // MARK: - Private
+
+    /// Shown together with the recounted free space, then hidden again.
+    private func showFreedNotice(bytes: Int64) {
+        guard bytes > 0 else { return }
+        freedNoticeTask?.cancel()
+        freedNotice = FreedNotice(bytes: bytes)
+        let duration = freedNoticeDuration
+        freedNoticeTask = Task { [weak self] in
+            do { try await Task.sleep(for: duration) } catch { return }
+            self?.freedNotice = nil
+        }
+    }
 
     private func startUndoCountdown(for receipt: DeletionReceipt) {
         let clock = ContinuousClock()

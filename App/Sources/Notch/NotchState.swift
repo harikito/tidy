@@ -34,6 +34,8 @@ final class NotchState {
     var renderContentOpacity: Double?
     /// Debug snapshots only: show this cleaning progress instead of the view model's.
     var progressOverride: CleaningProgress?
+    /// Debug snapshots only: show this "+N МБ" instead of the view model's.
+    var freedNoticeOverride: FreedNotice?
     /// Debug snapshots only: draw the ring at this fill instead of the real disk usage.
     var ringFractionOverride: Double?
 

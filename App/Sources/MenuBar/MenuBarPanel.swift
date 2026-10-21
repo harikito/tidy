@@ -8,7 +8,7 @@ struct MenuBarPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            DiskHeaderView(diskSpace: model.diskSpace)
+            DiskHeaderView(diskSpace: model.diskSpace, freedNotice: model.freedNotice)
             Divider()
             if let banner = model.undoBanner {
                 UndoBannerView(banner: banner) { Task { await model.undo() } }

@@ -15,11 +15,11 @@ public struct DiskSpace: Sendable, Equatable {
         return min(1, max(0, 1 - Double(availableBytes) / Double(totalBytes)))
     }
 
-    /// Short form for compact layouts, e.g. "154 ГБ свободно".
-    public var shortText: String { "\(SizeFormatter.string(fromBytes: availableBytes)) свободно" }
+    /// Short form for compact layouts, e.g. "153,4 ГБ свободно".
+    public var shortText: String { "\(SizeFormatter.freeSpaceString(fromBytes: availableBytes)) свободно" }
 
     public var text: String {
-        "Свободно \(SizeFormatter.string(fromBytes: availableBytes)) из \(SizeFormatter.string(fromBytes: totalBytes))"
+        "Свободно \(SizeFormatter.freeSpaceString(fromBytes: availableBytes)) из \(SizeFormatter.string(fromBytes: totalBytes))"
     }
 }
 

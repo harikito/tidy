@@ -45,8 +45,9 @@ enum NotchMotion {
     /// Cleaning progress: button-to-bar morph and the minimum time the progress stays visible.
     static let progressMorph = Animation.smooth(duration: 0.3)
     static let progressMinimumDuration: TimeInterval = 0.7
-    /// Free-space counter after cleaning.
+    /// Free-space counter after cleaning, and the "+N МБ" next to it.
     static let counter = Animation.smooth(duration: 0.6)
+    static let freedBadge = Animation.smooth(duration: 0.4)
 
     /// With Reduce Motion: no springs, scale or pulse, only short fades.
     static let reduced = Animation.easeInOut(duration: 0.15)
