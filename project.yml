@@ -1,0 +1,52 @@
+name: App
+options:
+  bundleIdPrefix: dev.placeholder
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+
+# Rename the product here only: visible name and bundle ID live in these two variables.
+settings:
+  base:
+    APP_DISPLAY_NAME: "Untitled App"
+    APP_BUNDLE_ID: "dev.placeholder.app"
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    ARCHS: "arm64 x86_64"
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+
+packages:
+  AppCore:
+    path: Packages/AppCore
+
+targets:
+  App:
+    type: application
+    platform: macOS
+    sources:
+      - App/Sources
+      - App/Resources
+    dependencies:
+      - package: AppCore
+    settings:
+      base:
+        PRODUCT_NAME: "$(APP_DISPLAY_NAME)"
+        PRODUCT_BUNDLE_IDENTIFIER: "$(APP_BUNDLE_ID)"
+        INFOPLIST_FILE: App/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: App/App.entitlements
+        ENABLE_APP_SANDBOX: NO
+        ENABLE_HARDENED_RUNTIME: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+
+schemes:
+  App:
+    build:
+      targets:
+        App: all
+    run:
+      config: Debug
+    archive:
+      config: Release
