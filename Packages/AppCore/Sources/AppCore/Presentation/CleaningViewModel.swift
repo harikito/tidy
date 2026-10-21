@@ -115,6 +115,7 @@ public final class CleaningViewModel {
     @ObservationIgnored private var freedNoticeTask: Task<Void, Never>?
     @ObservationIgnored private let progressMinimumDuration: TimeInterval
     @ObservationIgnored private var realStagingFraction: Double = 0
+    @ObservationIgnored private var rescanRequested = false
     @ObservationIgnored private var progressListener: Task<Void, Never>?
 
     @ObservationIgnored var undoTask: Task<Void, Never>?
@@ -260,24 +261,32 @@ public final class CleaningViewModel {
     }
 
     /// Scans in the background; previous results stay on screen until the new ones arrive.
+    /// A request that arrives while a scan runs (e.g. undo right after a clean) scans again afterwards,
+    /// so the result never reflects files that have since moved back.
     public func rescan() async {
-        guard !isScanning else { return }
+        guard !isScanning else {
+            rescanRequested = true
+            return
+        }
         isScanning = true
         defer { isScanning = false }
         if scanResult == nil { state = .loading }
         preview = nil
         isConfirming = false
 
-        do {
-            let result = try await service.scan(provider)
-            scanResult = result
-            selection = Set(result.categories.filter { $0.safety == .safeToClear && $0.allocatedBytes > 0 }.map(\.url))
-            state = result.categories.allSatisfy { $0.allocatedBytes == 0 } ? .empty : .ready
-        } catch {
-            scanResult = nil
-            selection = []
-            state = Self.state(for: error)
-        }
+        repeat {
+            rescanRequested = false
+            do {
+                let result = try await service.scan(provider)
+                scanResult = result
+                selection = Set(result.categories.filter { $0.safety == .safeToClear && $0.allocatedBytes > 0 }.map(\.url))
+                state = result.categories.allSatisfy { $0.allocatedBytes == 0 } ? .empty : .ready
+            } catch {
+                scanResult = nil
+                selection = []
+                state = Self.state(for: error)
+            }
+        } while rescanRequested
         refreshEnvironment()
     }
 

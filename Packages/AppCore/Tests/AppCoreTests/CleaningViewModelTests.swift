@@ -179,6 +179,21 @@ final class CleaningViewModelTests: XCTestCase {
         XCTAssertEqual(provider.counter.count, 2)
     }
 
+    func testRescanRequestedDuringScanRunsAgain() async throws {
+        // Undo right after a clean: its rescan arrives while the post-clean scan is still running.
+        let (model, provider) = try makeStubModel { root in
+            Thread.sleep(forTimeInterval: 0.1)
+            return Scans.standard(root: root)
+        }
+        async let first: Void = model.rescan()
+        try await Task.sleep(for: .milliseconds(30))
+        XCTAssertTrue(model.isScanning)
+        await model.rescan()
+        await first
+        XCTAssertEqual(provider.counter.count, 2, "the late request is not dropped")
+        XCTAssertFalse(model.isScanning)
+    }
+
     func testPermissionErrorsShowNoAccess() async throws {
         let errors: [Error] = [
             CocoaError(.fileReadNoPermission),
