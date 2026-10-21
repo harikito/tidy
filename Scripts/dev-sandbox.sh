@@ -2,17 +2,19 @@
 # Sandbox for testing cleaning safely: an APFS clone of the real CapCut data that the Debug build points at.
 #
 #   Scripts/dev-sandbox.sh setup    clone the real data into ~/capcut-sandbox-data (replaces an older sandbox)
-#   Scripts/dev-sandbox.sh reset    same as setup: throw the sandbox away and clone again
+#   Scripts/dev-sandbox.sh reset    same as setup: throw the sandbox away (fake files too) and clone again
+#   Scripts/dev-sandbox.sh fill     add ~700 MB of fake cache (random 5 MB files) inside the sandbox's Cache
 #   Scripts/dev-sandbox.sh run      build Debug and run it on the sandbox (marked "SANDBOX" in the UI)
 #   Scripts/dev-sandbox.sh status   sizes of the sandbox and of the real data; changes nothing
 #
 # The real data is only ever read (cp is its source). The only thing this script deletes is the sandbox
 # folder, and only after it is checked to be exactly ~/capcut-sandbox-data, a real folder (not a symlink),
-# owned by you and created by this script. No paths are taken from arguments or the environment.
+# owned by you and created by this script; `fill` writes only inside its Cache folder. No paths are taken
+# from arguments or the environment.
 set -euo pipefail
 
 usage() {
-    sed -n '4,7p' "$0" | sed 's/^# //'
+    sed -n '4,8p' "$0" | sed 's/^# //'
     exit 2
 }
 
@@ -48,15 +50,21 @@ check_sandbox_path() {
     [ ! -L "$SANDBOX" ] || fail "$SANDBOX is a symlink, refusing to touch it"
 }
 
-remove_old_sandbox() {
+# The sandbox exists and is ours: a real folder, owned by this user, with the marker, resolving to itself.
+require_own_sandbox() {
     check_sandbox_path
-    [ -e "$SANDBOX" ] || return 0
     [ -d "$SANDBOX" ] || fail "$SANDBOX exists but is not a folder, refusing to touch it"
     [ -O "$SANDBOX" ] || fail "$SANDBOX is not owned by $USER_NAME, refusing to touch it"
     [ -f "$SANDBOX/$MARKER" ] || fail "$SANDBOX was not created by this script (no $MARKER inside); remove it yourself if it is junk"
     local resolved
     resolved="$(cd "$SANDBOX" && pwd -P)"
     [ "$resolved" = "$EXPECTED_SANDBOX" ] || fail "$SANDBOX resolves to $resolved, refusing"
+}
+
+remove_old_sandbox() {
+    check_sandbox_path
+    [ -e "$SANDBOX" ] || return 0
+    require_own_sandbox
     echo "Removing old sandbox $EXPECTED_SANDBOX"
     rm -rf -- "$EXPECTED_SANDBOX"
 }
@@ -74,6 +82,41 @@ setup() {
     # -c: clonefile(2). Fails instead of making a full copy when cloning is not possible.
     cp -c -R "$REAL_DATA" "$SANDBOX" || fail "APFS clone failed (is the home folder on APFS?)"
     date "+created %Y-%m-%d %H:%M:%S by Scripts/dev-sandbox.sh" > "$SANDBOX/$MARKER"
+    status
+}
+
+# Fake cache: folder name and size in MB (5 MB random files). All are folders CapCut lets us clean.
+readonly FAKE_CACHE="effect:200 prerender:150 segmentPrerenderCache:120 image:80 VENetworkPlayer:60 RemuxCache:40 frameThumbnail:20 music:15 audioWave:10"
+
+fill() {
+    [ -e "$SANDBOX" ] || fail "no sandbox yet, run: Scripts/dev-sandbox.sh setup"
+    require_own_sandbox
+    local cache="$EXPECTED_SANDBOX/Cache"
+    [ ! -L "$cache" ] || fail "$cache is a symlink, refusing"
+    mkdir -p "$cache"
+    [ "$(cd "$cache" && pwd -P)" = "$cache" ] || fail "$cache does not resolve to itself, refusing"
+    local entry name megabytes folder index file total=0
+    for entry in $FAKE_CACHE; do
+        name="${entry%%:*}"
+        megabytes="${entry##*:}"
+        case "$name" in
+            *[!A-Za-z]*) fail "bad folder name '$name'" ;;
+        esac
+        folder="$cache/$name"
+        [ ! -L "$folder" ] || fail "$folder is a symlink, refusing"
+        mkdir -p "$folder"
+        [ "$(cd "$folder" && pwd -P)" = "$folder" ] || fail "$folder does not resolve to itself, refusing"
+        index=1
+        while [ $((index * 5)) -le "$megabytes" ]; do
+            file="$folder/dev-sandbox-fake-$index.bin"
+            [ ! -L "$file" ] || fail "$file is a symlink, refusing"
+            dd if=/dev/urandom of="$file" bs=1048576 count=5 2>/dev/null
+            index=$((index + 1))
+        done
+        total=$((total + megabytes))
+        echo "  $name: $megabytes MB"
+    done
+    echo "Fake cache: $total MB in $cache"
     status
 }
 
@@ -119,6 +162,7 @@ run() {
 
 case "$COMMAND" in
     setup | reset) setup ;;
+    fill) fill ;;
     run) run ;;
     status) status ;;
     *) usage ;;
