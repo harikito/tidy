@@ -9,3 +9,9 @@
 - Внешние зависимости пока не добавляем.
 - Временный bundle ID `dev.placeholder.app`, видимое имя `Untitled App`.
 - Название: TBD, переименование = правка `project.yml`.
+
+## 2026-10-21 — CapCut scanner
+- Сканируется только `User Data/Cache` (по замеру ~678 MB: effect/, template/ и др.); `User Data/Projects` не читается вообще.
+- Размер = `totalFileAllocatedSizeKey` (→ `fileAllocatedSizeKey` → `fileSize`). Симлинки не разворачиваются и не считаются.
+- `Cache`, ведущий через симлинк в `Projects` или за пределы `User Data`, отклоняется (`unsafeCacheLocation`).
+- Кеш CapCut общий (effect/template), а не по проектам: привязка «кеш → проект» в этой задаче не делается, сканер отдаёт записи верхнего уровня. Известное ограничение: hardlink'и/APFS-клоны могут слегка завышать сумму.
