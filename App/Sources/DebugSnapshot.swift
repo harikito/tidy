@@ -43,10 +43,20 @@ enum DebugSnapshot {
         let canvas = CGSize(width: 440, height: 300)
 
         state.apply(NotchGeometry.layout(for: macBook))
-        for (fraction, name) in [(0.0, "n1-ring-0"), (0.69, "n1-ring-69"), (0.95, "n1-ring-95")] {
+        let ringCases: [(DiskRingMode, Bool, Double, String)] = [
+            (.hoverOrLowSpace, false, 0.69, "r1-ring-hidden-default-69"),
+            (.hoverOrLowSpace, true, 0.69, "r2-ring-hover-69"),
+            (.hoverOrLowSpace, false, 0.95, "r3-ring-low-space-95"),
+            (.always, false, 0.0, "r4-ring-always-0"),
+        ]
+        for (mode, near, fraction, name) in ringCases {
+            state.diskRingMode = mode
+            state.isPointerNearNotch = near
             state.ringFractionOverride = fraction
             await shooter.capture(notchHost, name: name, size: CGSize(width: 440, height: 80))
         }
+        state.diskRingMode = .hoverOrLowSpace
+        state.isPointerNearNotch = false
         state.ringFractionOverride = nil
 
         // Opening animation frames, using the same spring and content delay as the live transition.
@@ -62,6 +72,35 @@ enum DebugSnapshot {
 
         state.isExpanded = true
         await shooter.capture(notchHost, name: "n2-compact", size: canvas)
+
+        let total = model.selectedBytes
+        let progressCases: [(CleaningProgress, String)] = [
+            (CleaningProgress(stage: .freeing, fraction: 0, totalBytes: total), "p1-progress-0"),
+            (CleaningProgress(stage: .freeing, fraction: 0.35, totalBytes: total), "p2-progress-35"),
+            (CleaningProgress(stage: .freeing, fraction: 0.7, totalBytes: total), "p3-progress-70"),
+            (CleaningProgress(stage: .done, fraction: 1, totalBytes: total), "p4-progress-100-done"),
+            (CleaningProgress(stage: .failed("Закройте CapCut, чтобы очистить кеш"), fraction: 0.4, totalBytes: total), "p5-progress-error"),
+        ]
+        for (progress, name) in progressCases {
+            state.progressOverride = progress
+            await shooter.capture(notchHost, name: name, size: canvas)
+        }
+        state.progressOverride = nil
+
+        // Space change: quick close, then (after settling) the normal open animation.
+        for ms in [0, 80, 160, 240] {
+            state.renderProgress = 1 - NotchMotion.spaceCloseSpring.value(target: 1.0, time: Double(ms) / 1000)
+            state.renderContentOpacity = state.renderProgress
+            await shooter.capture(notchHost, name: String(format: "s1-space-close-%03dms", ms), size: canvas)
+        }
+        for ms in [0, 100, 200, 300, 420] {
+            let t = Double(ms) / 1000
+            state.renderProgress = NotchMotion.openSpring.value(target: 1.0, time: t)
+            state.renderContentOpacity = min(1, max(0, (t - NotchMotion.contentInDelay) / 0.2))
+            await shooter.capture(notchHost, name: String(format: "s2-space-reopen-%03dms", ms), size: canvas)
+        }
+        state.renderProgress = nil
+        state.renderContentOpacity = nil
         state.isDetailsExpanded = true
         await shooter.capture(notchHost, name: "n3-details", size: CGSize(width: 440, height: 400))
         state.isDetailsExpanded = false

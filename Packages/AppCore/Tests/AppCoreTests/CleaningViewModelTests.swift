@@ -260,7 +260,8 @@ final class CleaningViewModelTests: XCTestCase {
             runningChecker: app,
             diskSpaceProvider: FakeDisk(),
             undoWindow: undoWindow,
-            tickInterval: tick
+            tickInterval: tick,
+            progressMinimumDuration: 0.05
         )
         return Fixture(model: model, deleter: deleter, app: app, cache: cache, userData: userData)
     }
@@ -302,6 +303,8 @@ final class CleaningViewModelTests: XCTestCase {
 
         let banner = try XCTUnwrap(f.model.undoBanner)
         XCTAssertEqual(banner.freedBytes, selected)
+        XCTAssertEqual(f.model.cleaningProgress?.stage, .done, "bar filled before the undo window starts")
+        XCTAssertEqual(f.model.cleaningProgress?.fraction, 1)
         XCTAssertEqual(banner.secondsRemaining, 3)
         XCTAssertFalse(f.exists("prerender") || f.exists("effect"))
         XCTAssertTrue(f.exists("cloudDraft/c.json"))
@@ -310,6 +313,7 @@ final class CleaningViewModelTests: XCTestCase {
 
         await f.model.undo()
         XCTAssertFalse(f.model.isBusy)
+        XCTAssertNil(f.model.cleaningProgress)
 
         XCTAssertNil(f.model.undoBanner)
         XCTAssertNil(f.model.undoTask)
@@ -369,5 +373,21 @@ final class CleaningViewModelTests: XCTestCase {
         XCTAssertNil(f.model.undoBanner)
         XCTAssertEqual(f.model.message, "Закройте CapCut, чтобы очистить кеш")
         XCTAssertTrue(f.exists("prerender/a.bin") && f.exists("effect/pack/e.bin"))
+    }
+}
+
+final class CleaningProgressTextTests: XCTestCase {
+    func testTexts() {
+        XCTAssertEqual(CleaningProgress(stage: .freeing, fraction: 0.35, totalBytes: 432_000_000).text, "Освобождено 151 МБ из 432 МБ")
+        XCTAssertEqual(CleaningProgress(stage: .done, fraction: 1, totalBytes: 432_000_000).text, "Готово: освобождено 432 МБ")
+        XCTAssertEqual(CleaningProgress(stage: .cancelled, fraction: 0.2, totalBytes: 10).text, "Отменено, всё на месте")
+        let failed = CleaningProgress(stage: .failed("Закройте CapCut"), fraction: 0.4, totalBytes: 10)
+        XCTAssertTrue(failed.isFailure)
+        XCTAssertEqual(failed.text, "Закройте CapCut")
+    }
+
+    func testClampsAndZeroTotal() {
+        XCTAssertEqual(CleaningProgress(stage: .freeing, fraction: 3, totalBytes: 100).fraction, 1)
+        XCTAssertEqual(CleaningProgress(stage: .freeing, fraction: 0.5, totalBytes: 0).freedBytes, 0)
     }
 }

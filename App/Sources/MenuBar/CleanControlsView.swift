@@ -38,6 +38,17 @@ struct CleanControlsView: View {
                 }
             }
 
+            if let progress = model.cleaningProgress {
+                CleaningProgressView(progress: progress)
+                    .transition(.opacity)
+            }
+            if let commit = model.commitFraction {
+                HStack(spacing: 8) {
+                    ProgressBar(fraction: commit, tint: .accentColor, height: 3)
+                    Text("Удаляем окончательно").font(.caption2).foregroundStyle(.secondary).fixedSize()
+                }
+            }
+
             if let message = model.message {
                 Text(message).font(.caption)
             }

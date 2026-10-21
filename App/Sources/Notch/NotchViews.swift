@@ -203,12 +203,13 @@ struct NotchPanelContent: View {
                 UndoBannerView(banner: banner) { Task { await model.undo() } }
             }
             main
-            if model.state == .ready, !model.selectedCategories.isEmpty {
+            if model.state == .ready, !model.selectedCategories.isEmpty, progress == nil {
                 detailsToggle
                 if state.isDetailsExpanded { details }
             }
             diskBar
         }
+        .animation(NotchMotion.choose(NotchMotion.progressMorph, reduceMotion: reduceMotion), value: progress == nil)
         .background(
             GeometryReader { proxy in Color.clear.preference(key: ContentHeightKey.self, value: proxy.size.height) }
         )
@@ -220,15 +221,22 @@ struct NotchPanelContent: View {
         switch model.state {
         case .ready:
             VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .center) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(model.selectedSizeText)
-                            .font(.system(size: 30, weight: .semibold))
-                            .monospacedDigit()
-                        Text("можно освободить").font(.caption).foregroundStyle(.secondary)
+                if let progress {
+                    // The clean button has turned into the indicator.
+                    CleaningProgressView(progress: progress, barHeight: 10)
+                        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .trailing)))
+                } else {
+                    HStack(alignment: .center) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(model.selectedSizeText)
+                                .font(.system(size: 30, weight: .semibold))
+                                .monospacedDigit()
+                            Text("можно освободить").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        actions
                     }
-                    Spacer()
-                    actions
+                    .transition(.opacity)
                 }
                 if let line = statusLine {
                     Text(line)
@@ -256,6 +264,8 @@ struct NotchPanelContent: View {
             CompactStatus(systemImage: "exclamationmark.triangle", title: "Не удалось прочитать кеш", detail: detail)
         }
     }
+
+    private var progress: CleaningProgress? { state.progressOverride ?? model.cleaningProgress }
 
     /// Running app, transient messages; the "nothing selected" hint is left to the disabled button.
     private var statusLine: String? {
@@ -321,16 +331,29 @@ struct NotchPanelContent: View {
 
     private var diskBar: some View {
         let fraction = DiskRingLevel.clampedFraction(model.diskSpace?.usedFraction ?? 0)
-        return HStack(spacing: 8) {
-            ProgressView(value: fraction)
-                .progressViewStyle(.linear)
-                .tint(DiskRingView.color(for: DiskRingLevel(usedFraction: fraction)))
-            Text(model.diskSpace?.shortText ?? "")
-                .font(.caption2)
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
-                .fixedSize()
+        return VStack(alignment: .leading, spacing: 6) {
+            if let commit = model.commitFraction {
+                // Final delete after the undo window, only while the panel is open.
+                HStack(spacing: 8) {
+                    ProgressBar(fraction: commit, tint: .accentColor, height: 3)
+                    Text("Удаляем окончательно").font(.caption2).foregroundStyle(.secondary).fixedSize()
+                }
+                .transition(.opacity)
+            }
+            HStack(spacing: 8) {
+                ProgressView(value: fraction)
+                    .progressViewStyle(.linear)
+                    .tint(DiskRingView.color(for: DiskRingLevel(usedFraction: fraction)))
+                Text(model.diskSpace?.shortText ?? "")
+                    .font(.caption2)
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .animation(NotchMotion.counter, value: model.diskSpace?.availableBytes)
+                    .foregroundStyle(.secondary)
+                    .fixedSize()
+            }
         }
+        .animation(NotchMotion.contentOut, value: model.commitFraction == nil)
     }
 }
 

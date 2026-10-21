@@ -9,6 +9,50 @@ public struct UndoBanner: Sendable, Equatable {
     public var undoButtonTitle: String { "Отменить (\(secondsRemaining) с)" }
 }
 
+/// What the cleaning indicator shows: real deleter progress, smoothed for display.
+public struct CleaningProgress: Sendable, Equatable {
+    public enum Stage: Sendable, Equatable {
+        /// Items are being moved out of the cache.
+        case freeing
+        /// All moved; the undo window is open.
+        case done
+        case failed(String)
+        /// Undo was pressed while moving; everything was put back.
+        case cancelled
+    }
+
+    public internal(set) var stage: Stage
+    /// Displayed fill, 0...1. Never ahead of the real progress.
+    public internal(set) var fraction: Double
+    public let totalBytes: Int64
+
+    public init(stage: Stage, fraction: Double, totalBytes: Int64) {
+        self.stage = stage
+        self.fraction = min(1, max(0, fraction))
+        self.totalBytes = max(0, totalBytes)
+    }
+
+    public var freedBytes: Int64 { Int64((Double(totalBytes) * fraction).rounded()) }
+
+    public var isFailure: Bool {
+        if case .failed = stage { return true }
+        return false
+    }
+
+    public var text: String {
+        switch stage {
+        case .freeing:
+            return "Освобождено \(SizeFormatter.string(fromBytes: freedBytes)) из \(SizeFormatter.string(fromBytes: totalBytes))"
+        case .done:
+            return "Готово: освобождено \(SizeFormatter.string(fromBytes: totalBytes))"
+        case .failed(let reason):
+            return reason
+        case .cancelled:
+            return "Отменено, всё на месте"
+        }
+    }
+}
+
 public struct ProjectRow: Sendable, Equatable, Identifiable {
     public let id: URL
     public let name: String
@@ -53,6 +97,13 @@ public final class CleaningViewModel {
     public private(set) var undoBanner: UndoBanner?
     /// One-line status or error shown under the controls.
     public private(set) var message: String?
+    /// The cleaning indicator; `nil` when no cleaning is shown.
+    public private(set) var cleaningProgress: CleaningProgress?
+    /// Final deletion after the undo window, 0...1; `nil` when nothing is being deleted.
+    public private(set) var commitFraction: Double?
+    @ObservationIgnored private let progressMinimumDuration: TimeInterval
+    @ObservationIgnored private var realStagingFraction: Double = 0
+    @ObservationIgnored private var progressListener: Task<Void, Never>?
 
     @ObservationIgnored var undoTask: Task<Void, Never>?
     @ObservationIgnored private(set) var activeReceipt: DeletionReceipt?
@@ -64,6 +115,7 @@ public final class CleaningViewModel {
         diskSpaceProvider: any DiskSpaceProviding,
         undoWindow: Duration = .seconds(5),
         tickInterval: Duration = .seconds(1),
+        progressMinimumDuration: TimeInterval = 0.7,
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.provider = provider
@@ -73,6 +125,8 @@ public final class CleaningViewModel {
         self.undoWindow = undoWindow
         self.tickInterval = tickInterval
         self.now = now
+        self.progressMinimumDuration = progressMinimumDuration
+        listenToProgress()
     }
 
     /// Production wiring for CapCut. `userDataURL` overrides the data folder (used for testing on a copy).
@@ -159,7 +213,7 @@ public final class CleaningViewModel {
     public var canClean: Bool { cleanDisabledReason == nil }
 
     /// True while a confirmation, a clean or an undo window is in progress; panels must stay open.
-    public var isBusy: Bool { isConfirming || isWorking || undoBanner != nil }
+    public var isBusy: Bool { isConfirming || isWorking || undoBanner != nil || cleaningProgress?.stage == .freeing }
 
     public var canPreview: Bool { state == .ready && !selectedCategories.isEmpty && !isWorking && !isScanning }
 
@@ -246,6 +300,7 @@ public final class CleaningViewModel {
         refreshEnvironment()
         guard canClean else { return }
         message = nil
+        cleaningProgress = nil
         isConfirming = true
     }
 
@@ -268,25 +323,79 @@ public final class CleaningViewModel {
             message = plan.rejected.first?.reason.explanation ?? "Нечего очищать"
             return
         }
+        preview = nil
+        message = nil
+        realStagingFraction = 0
+        cleaningProgress = CleaningProgress(stage: .freeing, fraction: 0, totalBytes: plan.totalBytes)
+        let display = Task { await self.followStagingProgress() }
         do {
-            let receipt = try await service.clean(plan: plan, undoWindow: undoWindow)
+            let receipt = try await service.stage(plan: plan)
+            realStagingFraction = 1
+            await display.value
             activeReceipt = receipt
-            preview = nil
-            message = nil
+            cleaningProgress?.stage = .done
+            // The undo window starts when the user sees "done", not while the bar was still filling.
+            try await service.scheduleCommit(of: receipt, after: undoWindow)
             startUndoCountdown(for: receipt)
             isWorking = false
             await rescan()
         } catch {
-            message = message(for: error)
+            display.cancel()
+            cleaningProgress?.stage = (error as? DeletionError) == .cancelled ? .cancelled : .failed(message(for: error))
+            isWorking = false
+            await rescan()
+        }
+    }
+
+    /// Steps the displayed fill toward the real staging progress (see `ProgressSmoother`) until it is full.
+    private func followStagingProgress() async {
+        var smoother = ProgressSmoother(minimumDuration: progressMinimumDuration)
+        while !Task.isCancelled {
+            let shown = smoother.step(target: realStagingFraction, now: ProcessInfo.processInfo.systemUptime)
+            if cleaningProgress?.fraction != shown { cleaningProgress?.fraction = shown }
+            if smoother.isComplete { return }
+            try? await Task.sleep(for: .milliseconds(8))
+        }
+    }
+
+    private func listenToProgress() {
+        let updates = service.progressUpdates
+        progressListener = Task { [weak self] in
+            for await event in updates { self?.handle(event) }
+        }
+    }
+
+    private func handle(_ event: DeletionProgress) {
+        switch event.phase {
+        case .staging, .staged:
+            realStagingFraction = max(realStagingFraction, event.fraction)
+        case .committing:
+            commitFraction = event.fraction
+        case .committed:
+            commitFraction = nil
+            Task { await refreshEnvironmentInBackground() }
+        case .failed:
+            if commitFraction != nil {
+                commitFraction = nil
+                message = "Не удалось окончательно удалить часть файлов"
+            }
+        case .restored, .cancelled:
+            break
         }
     }
 
     /// Restores everything from the active receipt while the undo window is open.
     public func undo() async {
+        if activeReceipt == nil, cleaningProgress?.stage == .freeing {
+            // Still moving: stop it; `confirmClean` puts everything back and shows "cancelled".
+            await service.cancelStaging()
+            return
+        }
         guard let receipt = activeReceipt else { return }
         do {
             try await service.undo(receipt)
             endUndoWindow()
+            cleaningProgress = nil
             message = "Всё восстановлено"
             await rescan()
         } catch {
@@ -316,6 +425,7 @@ public final class CleaningViewModel {
         undoTask = nil
         undoBanner = nil
         activeReceipt = nil
+        cleaningProgress = nil
         await rescan()
     }
 
