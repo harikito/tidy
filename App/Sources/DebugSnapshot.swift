@@ -50,11 +50,11 @@ enum DebugSnapshot {
         state.ringFractionOverride = nil
 
         // Opening animation frames, using the same spring and content delay as the live transition.
-        let spring = Spring(response: 0.38, dampingRatio: 0.82)
+        let spring = NotchMotion.openSpring
         for ms in [0, 80, 160, 240, 320, 400] {
             let t = Double(ms) / 1000
             state.renderProgress = spring.value(target: 1.0, time: t)
-            state.renderContentOpacity = min(1, max(0, (t - 0.08) / 0.2))
+            state.renderContentOpacity = min(1, max(0, (t - NotchMotion.contentInDelay) / 0.2))
             await shooter.capture(notchHost, name: String(format: "a-open-%03dms", ms), size: canvas)
         }
         state.renderProgress = nil

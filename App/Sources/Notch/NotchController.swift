@@ -182,12 +182,12 @@ final class NotchController {
     private func apply(_ action: HoverIntent.Action) {
         switch action {
         case .open:
-            withAnimation(NotchAnimation.open(reduceMotion: reduceMotion)) { state.isExpanded = true }
+            withAnimation(NotchMotion.choose(NotchMotion.open, reduceMotion: reduceMotion)) { state.isExpanded = true }
             Task { await model.panelDidAppear() }
         case .close:
             panel?.ignoresMouseEvents = true
             if model.isConfirming { model.cancelClean() }
-            withAnimation(NotchAnimation.close(reduceMotion: reduceMotion)) {
+            withAnimation(NotchMotion.choose(NotchMotion.close, reduceMotion: reduceMotion)) {
                 state.isExpanded = false
                 state.isDetailsExpanded = false
             }
@@ -241,6 +241,13 @@ final class NotchController {
 extension NotchController {
     func debugToggle() { toggleFromHotKey() }
 
+    var debugPanelView: NSView? { panel?.contentView }
+
+    /// Same animation the "Что удалится" button uses.
+    func debugToggleDetails() {
+        withAnimation(NotchMotion.choose(NotchMotion.details, reduceMotion: reduceMotion)) { state.isDetailsExpanded.toggle() }
+    }
+
     /// Simulates a screen / Space change without touching real displays.
     func debugRelayout(screen: ScreenDescriptor, menuBarVisible visible: Bool) {
         menuBarVisible = visible
@@ -250,16 +257,6 @@ extension NotchController {
     }
 }
 #endif
-
-enum NotchAnimation {
-    static func open(reduceMotion: Bool) -> Animation {
-        reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.38, dampingFraction: 0.82)
-    }
-
-    static func close(reduceMotion: Bool) -> Animation {
-        reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.32, dampingFraction: 0.9)
-    }
-}
 
 /// Borderless, non-activating panel above the menu bar, on every Space and over full-screen apps.
 final class NotchWindow: NSPanel {

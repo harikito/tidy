@@ -169,8 +169,21 @@ public final class CleaningViewModel {
 
     /// Call whenever the panel becomes visible: refreshes the running/disk status and scans once per app run.
     public func panelDidAppear() async {
-        refreshEnvironment()
+        await refreshEnvironmentInBackground()
         if scanResult == nil { await rescan() }
+    }
+
+    /// Same as `refreshEnvironment()`, but the volume and running-app queries run off the main thread and
+    /// state is only touched when a value actually changed, so opening a panel never stalls a frame.
+    public func refreshEnvironmentInBackground() async {
+        let disk = diskSpaceProvider
+        let checker = runningChecker
+        let bundleID = provider.location.appBundleID
+        let (space, running) = await Task.detached(priority: .userInitiated) {
+            (disk.currentDiskSpace(), bundleID.map { checker.isRunning(bundleID: $0) } ?? false)
+        }.value
+        if diskSpace != space { diskSpace = space }
+        if isAppRunning != running { isAppRunning = running }
     }
 
     public func refreshEnvironment() {

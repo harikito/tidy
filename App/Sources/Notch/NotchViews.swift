@@ -45,7 +45,7 @@ struct NotchRootView: View {
                 .clipShape(PanelShape(attached: state.isAttached, ear: ear, bottomRadius: bottomRadius))
                 .offset(x: lerp(state.notchOffsetX, 0, p))
                 .opacity(shapeOpacity)
-                .animation(NotchAnimation.open(reduceMotion: reduceMotion), value: state.contentHeight)
+                .animation(NotchMotion.choose(NotchMotion.details, reduceMotion: reduceMotion), value: state.contentHeight)
 
             if state.isAttached {
                 DiskRingView(
@@ -64,6 +64,7 @@ struct NotchRootView: View {
 
     private var content: some View {
         NotchPanelContent(state: state, model: model)
+            .compositingGroup()
             .padding(.top, state.contentTopPadding)
             .padding(.horizontal, 18 + (state.isAttached ? Self.expandedEar : 0))
             .frame(width: state.panelWidth, alignment: .top)
@@ -73,9 +74,9 @@ struct NotchRootView: View {
     private var contentTransition: AnyTransition {
         if reduceMotion { return .opacity }
         return .asymmetric(
-            insertion: .opacity.combined(with: .scale(scale: 0.96, anchor: .top))
-                .animation(.spring(response: 0.38, dampingFraction: 0.82).delay(0.08)),
-            removal: .opacity.animation(.easeOut(duration: 0.1))
+            insertion: .opacity.combined(with: .scale(scale: NotchMotion.contentInScale, anchor: .top))
+                .animation(NotchMotion.contentIn.delay(NotchMotion.contentInDelay)),
+            removal: .opacity.animation(NotchMotion.contentOut)
         )
     }
 
@@ -172,6 +173,8 @@ struct NotchPanelContent: View {
     let state: NotchState
     let model: CleaningViewModel
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let banner = model.undoBanner {
@@ -187,7 +190,7 @@ struct NotchPanelContent: View {
         .background(
             GeometryReader { proxy in Color.clear.preference(key: ContentHeightKey.self, value: proxy.size.height) }
         )
-        .onPreferenceChange(ContentHeightKey.self) { height in Task { @MainActor in state.contentHeight = height } }
+        .onPreferenceChange(ContentHeightKey.self) { height in MainActor.assumeIsolated { state.contentHeight = height } }
     }
 
     @ViewBuilder
@@ -260,7 +263,7 @@ struct NotchPanelContent: View {
 
     private var detailsToggle: some View {
         Button {
-            withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { state.isDetailsExpanded.toggle() }
+            withAnimation(NotchMotion.choose(NotchMotion.details, reduceMotion: reduceMotion)) { state.isDetailsExpanded.toggle() }
         } label: {
             HStack(spacing: 4) {
                 Text("Что удалится")
@@ -278,7 +281,7 @@ struct NotchPanelContent: View {
         let rows = model.selectedCategories
         return ScrollView {
             VStack(alignment: .leading, spacing: 4) {
-                ForEach(rows) { category in
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, category in
                     HStack {
                         Text(category.name)
                         Spacer()
@@ -286,6 +289,7 @@ struct NotchPanelContent: View {
                     }
                     .font(.callout)
                     .help(category.url.path)
+                    .modifier(CascadeIn(index: index, reduceMotion: reduceMotion))
                 }
             }
         }
@@ -305,6 +309,23 @@ struct NotchPanelContent: View {
                 .foregroundStyle(.secondary)
                 .fixedSize()
         }
+    }
+}
+
+/// Row appears with a small per-index delay (capped), so a list reads as a cascade.
+private struct CascadeIn: ViewModifier {
+    let index: Int
+    let reduceMotion: Bool
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown || reduceMotion ? 0 : NotchMotion.rowInOffset)
+            .onAppear {
+                let delay = Double(min(index, NotchMotion.maxStaggeredRows)) * NotchMotion.rowStagger
+                withAnimation(NotchMotion.choose(NotchMotion.rowIn, reduceMotion: reduceMotion).delay(delay)) { shown = true }
+            }
     }
 }
 

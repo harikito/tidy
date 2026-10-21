@@ -25,6 +25,7 @@ enum DebugStress {
         let allowClean = AppEnvironment.capCutUserDataOverride != nil
         let screens: [(ScreenDescriptor, Bool)] = [(macBook, true), (external, true), (macBook, false)]
         await model.panelDidAppear()
+        await measureFrames(controller: controller)
         print("stress: start, clean rounds \(allowClean ? "on (test copy)" : "off")")
 
         for round in 0..<300 {
@@ -34,7 +35,7 @@ enum DebugStress {
             }
             controller.debugToggle()
             await pause(12)
-            withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { controller.state.isDetailsExpanded.toggle() }
+            controller.debugToggleDetails()
             await pause(12)
             model.requestClean()
             await pause(8)
@@ -51,6 +52,32 @@ enum DebugStress {
         }
         print("stress: completed 300 rounds without crashing")
         NSApplication.shared.terminate(nil)
+    }
+
+    /// 15 measured cycles of open / list expand / close, each given time to finish its animation.
+    private static func measureFrames(controller: NotchController) async {
+        guard let view = controller.debugPanelView else { return }
+        let meter = DebugFrameMeter()
+        meter.start(on: view)
+        controller.debugRelayout(screen: macBook, menuBarVisible: true)
+        await pause(300)
+        for _ in 0..<15 {
+            meter.begin("open")
+            controller.debugToggle()
+            await pause(600)
+            meter.begin("list")
+            controller.debugToggleDetails()
+            await pause(500)
+            meter.end()
+            controller.debugToggleDetails()
+            await pause(450)
+            meter.begin("close")
+            controller.debugToggle()
+            await pause(500)
+            meter.end()
+        }
+        meter.stop()
+        print(meter.report())
     }
 
     private static func pause(_ milliseconds: Int) async {
