@@ -354,6 +354,15 @@ final class SpaceChangeCoordinatorTests: XCTestCase {
         XCTAssertEqual(settle(&c, from: 0.1, to: 1, pointerInside: false).map(\.1), [.reopen])
     }
 
+    func testCancelDropsTransitionAndNextSeriesStartsFresh() {
+        var c = SpaceChangeCoordinator()
+        _ = c.spaceDidChange(panelOpen: true, isBusy: true, now: 0)
+        c.cancel()
+        XCTAssertFalse(c.isTransitioning)
+        XCTAssertTrue(settle(&c, from: 0, to: 1, pointerInside: false).isEmpty, "nothing reopens after cancel")
+        XCTAssertNil(c.spaceDidChange(panelOpen: false, isBusy: false, now: 2), "closed panel: new series does nothing")
+    }
+
     func testNoStuckStateAfterManySeries() {
         var c = SpaceChangeCoordinator()
         var now = 0.0

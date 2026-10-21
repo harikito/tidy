@@ -51,6 +51,13 @@ public struct SpaceChangeCoordinator: Sendable, Equatable {
         return startsSeries ? .hide : nil
     }
 
+    /// The user decided explicitly (hotkey, click outside) while a transition was running: drop it.
+    public mutating func cancel() {
+        phase = .idle
+        restoreOpen = false
+        keepOpen = false
+    }
+
     public mutating func tick(pointerInside: Bool, now: TimeInterval) -> Action? {
         switch phase {
         case .idle:

@@ -25,6 +25,11 @@ enum DebugStress {
         let allowClean = AppEnvironment.capCutUserDataOverride != nil
         let screens: [(ScreenDescriptor, Bool)] = [(macBook, true), (external, true), (macBook, false)]
         await model.panelDidAppear()
+        if ProcessInfo.processInfo.environment["APP_DEBUG_STRESS_ONLY"] == "space" {
+            await stressSpaceChanges(controller: controller)
+            NSApplication.shared.terminate(nil)
+            return
+        }
         await measureFrames(controller: controller)
         print("stress: start, clean rounds \(allowClean ? "on (test copy)" : "off")")
 
@@ -67,7 +72,12 @@ enum DebugStress {
                 controller.debugSpaceChange()
             }
             await pause(650)
-            if !controller.debugIsSettled { stuck += 1 }
+            if !controller.debugIsSettled {
+                stuck += 1
+                print("stress: unsettled at \(index): \(controller.debugStateDescription)")
+                await pause(500)
+                print("stress:   +500 ms: \(controller.debugStateDescription)")
+            }
             if controller.debugIsSettledOpen { controller.debugToggle() }
             await pause(20)
         }

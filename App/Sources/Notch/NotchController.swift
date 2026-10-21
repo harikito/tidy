@@ -200,6 +200,7 @@ final class NotchController {
 
     private func toggleFromHotKey() {
         guard isEnabled else { return }
+        space.cancel()
         apply(intent.toggle(pointerInside: pointerInside, now: now))
         updateMouseCapture()
         updateTimer()
@@ -207,12 +208,16 @@ final class NotchController {
 
     private func clickedOutside() {
         guard intent.isOpen, !pointerInside else { return }
-        if let action = intent.clickOutside(isBusy: model.isBusy) { apply(action) }
+        if let action = intent.clickOutside(isBusy: model.isBusy) {
+            space.cancel()
+            apply(action)
+        }
         updateTimer()
     }
 
     private func updateTimer() {
-        setTimer(interval: intent.isOpen ? 1.0 / 60 : intent.isPending ? 1.0 / 30 : 0)
+        // A Space transition must keep ticking until it settles, even with the panel closed.
+        setTimer(interval: intent.isOpen || space.isTransitioning ? 1.0 / 60 : intent.isPending ? 1.0 / 30 : 0)
     }
 
     private func setTimer(interval: TimeInterval) {
@@ -300,6 +305,10 @@ extension NotchController {
     func debugSpaceChange() { spaceDidChange() }
 
     var debugIsSettledOpen: Bool { intent.isOpen }
+
+    var debugStateDescription: String {
+        "space=\(space.phase) intentOpen=\(intent.isOpen) expanded=\(state.isExpanded) busy=\(model.isBusy) pointerInside=\(pointerInside)"
+    }
 
     /// Not mid-transition, and the visible state matches the logical one.
     var debugIsSettled: Bool { !space.isTransitioning && intent.isOpen == state.isExpanded }
