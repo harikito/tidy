@@ -6,10 +6,21 @@
 
 Требования: macOS 14+, Swift 6 toolchain в language mode 5, strict concurrency = complete. Xcode-проект генерируется XcodeGen, `.xcodeproj` в git не хранится.
 
+## Карта архитектуры
+- `Packages/AppCore/Sources/AppCore/` — вся логика без UI: `Models/`, `Providers/` (пути кеша приложений), `Scanning/`, `Deletion/` (`SafeDeleter`, `.pending`/Undo), `Presentation/` (view-модели, `CleaningStageModel`), `Notch/`, `Gestures/` (модели жестов).
+- `Packages/AppCore/Tests/AppCoreTests/` — юнит-тесты AppCore и `Fixtures/` (единственные данные, на которых тестируется удаление).
+- `App/Sources/` — тонкий UI: `AppMain.swift`, `MenuBar/`, `Notch/`, `Cleaning/`, `Gestures/`, `Onboarding/`, `AppSettings.swift`. Файлы `Debug*.swift` — отладочные снимки/симуляции/стресс, не часть обычного цикла.
+- `Scripts/` — сборка и read-only замеры; `docs/` — `SPEC.md`, `DECISIONS.md`, `research/`.
+
 ## Команды
 - Сборка .app (ad-hoc подпись): `Scripts/build.sh`
-- Тесты: `swift test --package-path Packages/AppCore`
+- Юнит-тесты (быстрый цикл по умолчанию): `swift test --package-path Packages/AppCore`
 - Генерация проекта: `xcodegen generate`
+- Линт: `swiftlint` (конфиг `.swiftlint.yml`). Локальный git-хук `.git/hooks/pre-commit` (в git не хранится) гоняет swiftlint и `swift test` перед каждым коммитом; хуки не обходить.
+
+## Экономия токенов
+- НЕ запускать фоновые/автоматические стресс-тесты (100–300 раундов) и глубокие UI-снимки/симуляции жестов (`Debug*`), если пользователь не просил об этом явно.
+- По умолчанию проверять изменения быстрым `swift test`; сборку .app — только когда задача затрагивает `App/`.
 
 ## ПРАВИЛА БЕЗОПАСНОСТИ УДАЛЕНИЯ (критично)
 1. Удалять можно только пути, прошедшие whitelist в `SafeDeleter`; никакого `rm -rf` по путям, собранным конкатенацией строк.
@@ -18,6 +29,9 @@
 4. Не удалять кеш приложения, пока оно запущено (`NSRunningApplication`).
 5. Каждое удаление пишется в журнал.
 6. Код удаления покрыт тестами на фикстурах во временных папках; тесты НИКОГДА не трогают реальные папки пользователя.
+7. Никаких `rm -rf` (ни в коде, ни в скриптах, ни в командах агента): удаление только через `SafeDeleter`.
+8. Если для теста нужна копия реальных данных — только APFS-клон (`cp -c` / `clonefile`) во временную папку; оригинал не модифицируется.
+9. Директорию CapCut `User Data/Projects` не читать, не сканировать, не копировать и не удалять — ни кодом, ни тестами, ни командами агента.
 
 ## Стиль
 Swift API Design Guidelines, async/await, без force-unwrap в продакшн-коде, типизированные ошибки.

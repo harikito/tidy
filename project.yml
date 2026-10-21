@@ -11,7 +11,7 @@ settings:
     APP_DISPLAY_NAME: "Untitled App"
     APP_BUNDLE_ID: "dev.placeholder.app"
     # Where "Сообщить об ошибке…" sends the user: a mailto: or https:// address. Placeholder until the real one exists.
-    FEEDBACK_URL: "mailto:feedback@example.invalid"
+    FEEDBACK_URL: "mailto:harikito.dev@gmail.com"
     # Release version; Scripts/package-alpha.sh reads MARKETING_VERSION and overrides the build number with the git commit count.
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
