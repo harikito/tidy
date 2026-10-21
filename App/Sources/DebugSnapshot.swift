@@ -14,19 +14,48 @@ enum DebugSnapshot {
         return URL(fileURLWithPath: path, isDirectory: true)
     }
 
-    static func run(in directory: URL) async {
+    static func run(in directory: URL, settings: AppSettings) async {
         let override = AppEnvironment.capCutUserDataOverride
         let model = CleaningViewModel.capCut(userDataURL: override)
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 340, height: 700), styleMask: [.borderless], backing: .buffered, defer: false
         )
-        let host = NSHostingView(rootView: MenuBarPanel(model: model).background(Color(nsColor: .windowBackgroundColor)))
+        let host = NSHostingView(
+            rootView: MenuBarPanel(model: model, settings: settings).background(Color(nsColor: .windowBackgroundColor))
+        )
         window.contentView = host
+
+        let notchState = NotchState()
+        let notchWindow = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 400, height: 400), styleMask: [.borderless], backing: .buffered, defer: false
+        )
+        // Grey backdrop stands in for the desktop so the black notch shape is visible in the PNG.
+        let notchHost = NSHostingView(rootView: NotchRootView(state: notchState, model: model).background(Color(white: 0.55)))
+        notchWindow.contentView = notchHost
 
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         await model.panelDidAppear()
         model.isUntouchedExpanded = true
         await capture(host, to: directory, name: "1-scan")
+        model.isUntouchedExpanded = false
+
+        let macBook = ScreenDescriptor(
+            frame: CGRect(x: 0, y: 0, width: 1512, height: 982), visibleFrame: CGRect(x: 0, y: 0, width: 1512, height: 950),
+            safeAreaTop: 32, auxiliaryLeftWidth: 650, auxiliaryRightWidth: 650
+        )
+        let external = ScreenDescriptor(
+            frame: CGRect(x: 0, y: 0, width: 2560, height: 1440), visibleFrame: CGRect(x: 0, y: 0, width: 2560, height: 1415),
+            safeAreaTop: 0, auxiliaryLeftWidth: nil, auxiliaryRightWidth: nil
+        )
+        notchState.apply(NotchGeometry.layout(for: macBook))
+        await capture(notchHost, to: directory, name: "n1-collapsed-notch")
+        notchState.isExpanded = true
+        await capture(notchHost, to: directory, name: "n2-expanded-notch")
+        notchState.isExpanded = false
+        notchState.apply(NotchGeometry.layout(for: external))
+        await capture(notchHost, to: directory, name: "n3-collapsed-virtual-pill")
+        notchState.isExpanded = true
+        await capture(notchHost, to: directory, name: "n4-expanded-virtual-pill")
 
         guard override != nil else {
             print("snapshot: real data, scan only")
@@ -42,6 +71,7 @@ enum DebugSnapshot {
         await model.confirmClean()
         print("snapshot: cleaned, banner=\(model.undoBanner?.text ?? "none")")
         await capture(host, to: directory, name: "4-undo-banner")
+        await capture(notchHost, to: directory, name: "n5-notch-undo-banner")
         await model.undo()
         print("snapshot: undo message=\(model.message ?? "none")")
         await capture(host, to: directory, name: "5-after-undo")

@@ -304,8 +304,10 @@ final class CleaningViewModelTests: XCTestCase {
         XCTAssertFalse(f.exists("prerender") || f.exists("effect"))
         XCTAssertTrue(f.exists("cloudDraft/c.json"))
         XCTAssertFalse(f.model.canClean, "no second clean during the undo window")
+        XCTAssertTrue(f.model.isBusy, "panels must stay open during the undo window")
 
         await f.model.undo()
+        XCTAssertFalse(f.model.isBusy)
 
         XCTAssertNil(f.model.undoBanner)
         XCTAssertNil(f.model.undoTask)

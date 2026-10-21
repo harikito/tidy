@@ -3,21 +3,33 @@ import AppCore
 
 @main
 struct AppMain: App {
-    @State private var model = CleaningViewModel.capCut(userDataURL: AppEnvironment.capCutUserDataOverride)
-
-    init() {
-        #if DEBUG
-        if let directory = DebugSnapshot.outputDirectory {
-            Task { @MainActor in await DebugSnapshot.run(in: directory) }
-        }
-        #endif
-    }
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     var body: some Scene {
         MenuBarExtra(AppEnvironment.displayName, systemImage: "internaldrive") {
-            MenuBarPanel(model: model)
+            MenuBarPanel(model: delegate.model, settings: delegate.settings)
         }
         .menuBarExtraStyle(.window)
+    }
+}
+
+/// Owns the single `CleaningViewModel` shared by the menu bar and the notch panel.
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    let model = CleaningViewModel.capCut(userDataURL: AppEnvironment.capCutUserDataOverride)
+    let settings = AppSettings()
+    private var notch: NotchController?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        #if DEBUG
+        if let directory = DebugSnapshot.outputDirectory {
+            Task { await DebugSnapshot.run(in: directory, settings: settings) }
+            return
+        }
+        #endif
+        let notch = NotchController(model: model, settings: settings)
+        notch.start()
+        self.notch = notch
     }
 }
 

@@ -15,3 +15,8 @@
 - Размер = `totalFileAllocatedSizeKey` (→ `fileAllocatedSizeKey` → `fileSize`). Симлинки не разворачиваются и не считаются.
 - `Cache`, ведущий через симлинк в `Projects` или за пределы `User Data`, отклоняется (`unsafeCacheLocation`).
 - Кеш CapCut общий (effect/template), а не по проектам: привязка «кеш → проект» в этой задаче не делается, сканер отдаёт записи верхнего уровня. Известное ограничение: hardlink'и/APFS-клоны могут слегка завышать сумму.
+
+## 2026-10-21 — Notch panel (task 6)
+- **DynamicNotchKit 1.1.0** (MIT, macOS 13+, last release 2026-04-05) — evaluated, **not added**. It destroys and recreates its window on every hide, shows a floating popover instead of a top pill on Macs without a notch, has no hover hit-zone or `ignoresMouseEvents` control, no `fullScreenAuxiliary`, and no compact mode without a notch. Own implementation instead: two borderless non-activating `NSPanel`s created once (hit zone + panel), only SwiftUI content animates.
+- **KeyboardShortcuts 3.1.0** (MIT, macOS 10.15+) — evaluated, **not added**. ⌥⌘K uses Carbon `RegisterEventHotKey`: no dependency and no Accessibility / Input Monitoring permission (which `NSEvent.addGlobalMonitorForEvents` for key events would need). Limitation: fixed combination, not user-configurable; fails silently if another app owns ⌥⌘K.
+- No third-party dependencies in the project.

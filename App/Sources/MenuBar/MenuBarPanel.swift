@@ -4,6 +4,7 @@ import AppCore
 /// Root of the menu bar panel. Renders `CleaningViewModel` state; contains no logic of its own.
 struct MenuBarPanel: View {
     let model: CleaningViewModel
+    @Bindable var settings: AppSettings
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -43,18 +44,26 @@ struct MenuBarPanel: View {
             StatusMessage(systemImage: "checkmark.circle", title: "Кеш пуст", detail: "Очищать нечего.")
             ProjectsSectionView(rows: model.projectRows)
         case .ready:
-            ScrollView {
+            HintedScrollView(maxHeight: 420) {
                 VStack(alignment: .leading, spacing: 14) {
                     CacheSectionView(model: model)
                     ProjectsSectionView(rows: model.projectRows)
                 }
             }
-            .frame(maxHeight: 420)
             CleanControlsView(model: model)
         }
     }
 
     private var footer: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Toggle("Показывать панель у выреза (⌥⌘K)", isOn: $settings.showNotchPanel)
+                .toggleStyle(.checkbox)
+                .font(.caption)
+            footerButtons
+        }
+    }
+
+    private var footerButtons: some View {
         HStack {
             Button("Обновить") { Task { await model.rescan() } }
                 .disabled(model.isScanning)

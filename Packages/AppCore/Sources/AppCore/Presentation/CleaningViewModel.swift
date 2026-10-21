@@ -152,6 +152,9 @@ public final class CleaningViewModel {
 
     public var canClean: Bool { cleanDisabledReason == nil }
 
+    /// True while a confirmation, a clean or an undo window is in progress; panels must stay open.
+    public var isBusy: Bool { isConfirming || isWorking || undoBanner != nil }
+
     public var canPreview: Bool { state == .ready && !selectedCategories.isEmpty && !isWorking && !isScanning }
 
     public func isSelected(_ category: CacheCategory) -> Bool { selection.contains(category.url) }
