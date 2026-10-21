@@ -91,6 +91,8 @@ enum DebugSnapshot {
         await shooter.capture(notchHost, name: "i-first-use-hint", size: canvas)
         gestures.debugShowHint(false)
 
+        await captureStageChoreography(state: state, gestures: gestures, model: model, shooter: shooter, notchHost: notchHost, canvas: canvas)
+
         // After the final deletion: "+432 МБ" next to the free space (shown with tenths).
         state.freedNoticeOverride = FreedNotice(bytes: 432_000_000)
         await shooter.capture(notchHost, name: "b1-freed-432", size: canvas)
@@ -107,14 +109,14 @@ enum DebugSnapshot {
             (CleaningProgress(stage: .freeing, fraction: 0, totalBytes: total), "p1-progress-0"),
             (CleaningProgress(stage: .freeing, fraction: 0.35, totalBytes: total), "p2-progress-35"),
             (CleaningProgress(stage: .freeing, fraction: 0.7, totalBytes: total), "p3-progress-70"),
-            (CleaningProgress(stage: .done, fraction: 1, totalBytes: total), "p4-progress-100-done"),
-            (CleaningProgress(stage: .failed("Закройте CapCut, чтобы очистить кеш"), fraction: 0.4, totalBytes: total), "p5-progress-error"),
         ]
+        state.stageOverride = .progress
         for (progress, name) in progressCases {
             state.progressOverride = progress
             await shooter.capture(notchHost, name: name, size: canvas)
         }
         state.progressOverride = nil
+        state.stageOverride = nil
 
         // Space change: the panel stays open; frames of the nudge (scale 0.98 → 1, same spring as live).
         let start = NotchMotion.spaceNudgeScale
@@ -174,6 +176,58 @@ enum DebugSnapshot {
         NSApplication.shared.terminate(nil)
     }
 
+    /// Frames of the cleaning stages: undo banner over its window, undo rewind, swipe right, zone → bar morph.
+    private static func captureStageChoreography(
+        state: NotchState, gestures: NotchGestures, model: CleaningViewModel, shooter: Shooter,
+        notchHost: NSView, canvas: CGSize
+    ) async {
+        let total = model.selectedBytes
+        state.freedBytesOverride = total
+
+        // Undo banner at 0 s, 2.5 s and 4.5 s of its 5 s window (the strip and ring come from the deadline).
+        state.stageOverride = .success
+        for (elapsed, name) in [(0.0, "u1-banner-0s"), (2.5, "u2-banner-2.5s"), (4.5, "u3-banner-4.5s")] {
+            state.remainingOverride = 5 - elapsed
+            await shooter.capture(notchHost, name: name, size: canvas)
+        }
+        // Rewind after "Отменить": strip and ring run back to full (interpolated states of the 0.25 s rewind).
+        for (remaining, name) in [(1.5, "u4-rewind-0"), (2.8, "u4-rewind-1"), (4.0, "u4-rewind-2"), (5.0, "u4-rewind-3")] {
+            state.remainingOverride = remaining
+            await shooter.capture(notchHost, name: name, size: canvas)
+        }
+        // Swipe right on the banner: ~30 % and past the threshold.
+        state.remainingOverride = 3
+        for (fraction, beyond, name) in [(0.3, false, "u5-undo-swipe-30"), (0.5, true, "u5-undo-swipe-beyond")] {
+            gestures.undo.debugShow(offsetFraction: fraction, beyond: beyond)
+            await shooter.capture(notchHost, name: name, size: canvas)
+        }
+        gestures.undo.debugShow(offsetFraction: 0, beyond: false)
+        // Reduce Motion look of the banner.
+        state.reduceMotionOverride = true
+        await shooter.capture(notchHost, name: "u6-banner-reduce-motion", size: canvas)
+        state.reduceMotionOverride = nil
+        state.remainingOverride = nil
+        state.stageOverride = nil
+        state.freedBytesOverride = nil
+
+        // Red zone → progress bar, frame by frame (0, 60, 120, 180, 240 ms), with the live animation.
+        state.stageOverride = .committing
+        await shooter.capture(notchHost, name: "z0-committing-settled", size: canvas)
+        let clock = ContinuousClock()
+        let start = clock.now
+        withAnimation(NotchMotion.zoneToBar) {
+            state.progressOverride = CleaningProgress(stage: .freeing, fraction: 0.3, totalBytes: total)
+            state.stageOverride = .progress
+        }
+        for ms in [0, 60, 120, 180, 240] {
+            let due = start.advanced(by: .milliseconds(ms))
+            if clock.now < due { try? await clock.sleep(until: due) }
+            await shooter.captureNow(notchHost, name: String(format: "z1-zone-to-bar-%03dms", ms), size: canvas)
+        }
+        state.progressOverride = nil
+        state.stageOverride = nil
+    }
+
     /// Same data, but with a checker that always reports CapCut as running.
     private static func captureRunningApp(shooter: Shooter, userDataURL: URL?) async {
         let provider = userDataURL.map { CapCutProvider(userDataURL: $0) } ?? CapCutProvider()
@@ -205,6 +259,15 @@ enum DebugSnapshot {
     @MainActor
     private struct Shooter {
         let directory: URL
+
+        /// No settling delays: a frame of an animation that is running right now.
+        func captureNow(_ view: NSView, name: String, size: CGSize? = nil) async {
+            view.frame = NSRect(origin: .zero, size: size ?? view.fittingSize)
+            view.layoutSubtreeIfNeeded()
+            guard let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            try? bitmap.representation(using: .png, properties: [:])?.write(to: directory.appendingPathComponent("\(name).png"))
+        }
 
         func capture(_ view: NSView, name: String, size: CGSize? = nil) async {
             try? await Task.sleep(for: .milliseconds(250))

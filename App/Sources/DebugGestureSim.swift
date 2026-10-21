@@ -59,11 +59,35 @@ enum DebugGestureSim {
 
         print("sim: 5. undo")
         await model.undo()
-        check(model.message == "Всё восстановлено" && pendingCount(userData) == 0, "everything restored")
+        check(model.restoredNotice != nil && pendingCount(userData) == 0, "everything restored, \(model.restoredNotice?.text ?? "no notice")")
         check(model.selectedBytes == selected, "same size as before")
 
         print("sim: 6. swipe with CapCut running (fake checker)")
         await runningAppScenario(userData: userData)
+
+        print("sim: 8. swipe right on the banner undoes")
+        await waitFor { model.cleaningStage.stage == .card }
+        await swipe(card, steps: 30, dx: -12)
+        check(await waitFor { model.cleaningStage.stage == .success }, "banner shown (stage success)")
+        check(model.undoRemaining.map { $0 > 3.5 } ?? false, "countdown from the real deadline: \(String(format: "%.1f", model.undoRemaining ?? -1)) s left")
+        if let banner = captureView("swipe.undo", in: controller) {
+            await swipe(banner, steps: 20, dx: 10, interval: 0.05, pauseBeforeEnd: 0.3)
+            check(await waitFor { model.cleaningStage.stage == .restored }, "swipe right restored")
+            check(model.restoredNotice?.bytes == selected && pendingCount(userData) == 0, "\(model.restoredNotice?.text ?? "no notice"), no .pending")
+        } else {
+            check(false, "undo banner capture view found")
+        }
+
+        print("sim: 10. double Отменить")
+        await waitFor { model.cleaningStage.stage == .card }
+        await swipe(card, steps: 30, dx: -12)
+        check(await waitFor { model.cleaningStage.stage == .success }, "banner shown again")
+        async let first: Void = model.undo()
+        async let second: Void = model.undo()
+        _ = await (first, second)
+        check(model.cleaningStage.stage == .restored && pendingCount(userData) == 0, "restored once, second press ignored")
+        check(model.selectedBytes == selected, "same size as before")
+        await waitFor { model.cleaningStage.stage == .card }
 
         print("sim: 7. swipe one row of the list")
         controller.debugToggleDetails()
@@ -80,6 +104,13 @@ enum DebugGestureSim {
             await waitFor { model.selectedBytes == others }
             check(model.selectedBytes == others, "other categories untouched")
             check(pendingCount(userData) == 0, "no .pending left")
+
+            print("sim: 9. swipe right after the undo window closed is ignored")
+            check(model.cleaningStage.stage == .card && !model.canUndo, "window over, stage card")
+            await swipe(cleaner: controller.debugGestures.undo, steps: 20, dx: 10, interval: 0.05)
+            await pause(300)
+            check(model.restoredNotice == nil && model.cleaningStage.stage == .card, "nothing restored")
+            check(!FileManager.default.fileExists(atPath: userData.appendingPathComponent("Cache/\(target.name)").path), "\(target.name) stays deleted")
         } else {
             check(false, "row capture view found")
         }
