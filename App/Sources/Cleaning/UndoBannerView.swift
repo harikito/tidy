@@ -74,6 +74,7 @@ struct UndoBannerView: View {
             }
             CountdownStrip(fraction: fraction, warmth: warmth)
                 .animation(.easeOut(duration: tuning.undoRewindDuration), value: isRewinding)
+            if swipe != nil { UndoSwipeCaption() }
         }
     }
 }

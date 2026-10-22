@@ -145,6 +145,7 @@ struct NotchPanelContent: View {
     let model: CleaningViewModel
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHoveringCard = false
 
     private var stage: CleaningStageModel.Stage { state.stageOverride ?? model.cleaningStage.stage }
     private var layoutAnimation: Animation { NotchMotion.choose(NotchMotion.stageLayout, reduceMotion: reduceMotion) }
@@ -179,6 +180,7 @@ struct NotchPanelContent: View {
                 ZStack(alignment: .top) {
                     if stage.showsCard {
                         swipeable(card)
+                            .onHover { isHoveringCard = $0 }
                             .transition(cardTransition)
                     } else if let gestures = state.gestures {
                         CleaningStatusArea(
@@ -191,9 +193,10 @@ struct NotchPanelContent: View {
                 }
                 .animation(layoutAnimation, value: stage.showsCard)
                 if stage.showsCard {
-                    if state.gestures?.isHintVisible == true {
-                        SwipeHint()
-                            .transition(reduceMotion ? .identity : .opacity.combined(with: .offset(x: 8)))
+                    if let gestures = state.gestures, model.canCleanByGesture {
+                        SwipeHintPill(isEmphasized: gestures.isHintVisible || isHoveringCard)
+                            .frame(maxWidth: .infinity)
+                            .transition(.opacity)
                     }
                     if let line = statusLine {
                         Text(line)
@@ -402,20 +405,6 @@ struct NotchPanelContent: View {
             }
         }
         .animation(NotchMotion.contentOut, value: model.commitFraction == nil)
-    }
-}
-
-/// One-time "swipe left to clean" hint under the card.
-private struct SwipeHint: View {
-    var body: some View {
-        HStack(spacing: 5) {
-            Image(systemName: "hand.draw")
-            Text("Смахни влево, чтобы очистить")
-            Image(systemName: "arrow.left")
-        }
-        .font(.caption)
-        .foregroundStyle(.secondary)
-        .accessibilityElement(children: .combine)
     }
 }
 
