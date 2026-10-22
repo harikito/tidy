@@ -137,6 +137,22 @@ final class CleaningViewModelTests: XCTestCase {
         XCTAssertEqual(model.selectedBytes, 400)
     }
 
+    func testToggleSelectAllClearsThenChecksEveryCleanableCategory() async throws {
+        let (model, _) = try makeStubModel { Scans.standard(root: $0) }
+        await model.panelDidAppear()
+        let all = model.cleanableBytes
+        XCTAssertTrue(model.areAllCleanableSelected)
+
+        model.toggleSelectAll()
+        XCTAssertEqual(model.selectedBytes, 0)
+        XCTAssertFalse(model.areAllCleanableSelected)
+
+        model.toggle(try XCTUnwrap(model.cleanableCategories.first))
+        model.toggleSelectAll()
+        XCTAssertEqual(model.selectedBytes, all)
+        XCTAssertTrue(model.untouchedCategories.allSatisfy { !model.isSelected($0) })
+    }
+
     func testCleanDisabledWithEmptySelection() async throws {
         let (model, _) = try makeStubModel { Scans.standard(root: $0) }
         await model.panelDidAppear()

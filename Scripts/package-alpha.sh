@@ -1,10 +1,13 @@
 #!/bin/bash
-# Clean universal Release build -> ad-hoc sign -> verify -> dist/<Name>-alpha-<version>+<build>.zip (+ .sha256).
+# Clean universal Release build -> ad-hoc sign -> verify -> dist/<Name>-alpha-<version>+<build>.zip (+ .sha256)
+# and dist/<Name>.dmg (drag-and-drop installer, see Scripts/make-dmg.sh).
 # Usage: Scripts/package-alpha.sh [--allow-dirty]
 # Version = MARKETING_VERSION from project.yml; build number = git commit count.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+# shellcheck source=lib/finalize-app.sh
+source Scripts/lib/finalize-app.sh
 
 ALLOW_DIRTY=0
 for arg in "$@"; do
@@ -75,10 +78,8 @@ case "$ARCHS_FOUND" in
     *) echo "error: binary is not universal (archs: $ARCHS_FOUND)" >&2; exit 1 ;;
 esac
 
-codesign --force --deep -s - "$APP"
+finalize_app "$APP"
 codesign -dv --verbose=4 "$APP" 2>&1
-codesign --verify --deep --strict --verbose=2 "$APP"
-echo "Signature OK, archs: $ARCHS_FOUND"
 
 # README-FIRST ships next to the app; placeholders are filled in the staged copy only.
 sed -e "s/@APP_NAME@/$DISPLAY_NAME/g" -e "s/@VERSION@/$VERSION+$BUILD/g" \
@@ -86,9 +87,22 @@ sed -e "s/@APP_NAME@/$DISPLAY_NAME/g" -e "s/@VERSION@/$VERSION+$BUILD/g" \
 
 mkdir -p dist
 ZIP="dist/$PACKAGE.zip"
-ditto -c -k --keepParent "$PKG_DIR" "$ZIP"
+# ditto keeps permissions/symlinks; --norsrc/--noextattr avoid AppleDouble (._*) files that break the signature.
+ditto -c -k --keepParent --norsrc --noextattr "$PKG_DIR" "$ZIP"
+
+# Re-verify the signature from the zip exactly as a tester would extract it.
+VERIFY=$(mktemp -d -t alpha-verify)
+ditto -x -k "$ZIP" "$VERIFY"
+codesign --verify --deep --strict "$VERIFY/$PACKAGE/$(basename "$APP")"
+[ -x "$VERIFY/$PACKAGE/$(basename "$APP")/Contents/MacOS/$(basename "$APP" .app)" ] || { echo "error: executable bit lost in zip" >&2; exit 1; }
 (cd dist && shasum -a 256 "$PACKAGE.zip" > "$PACKAGE.zip.sha256")
+
+# Drag-and-drop installer from the same signed app; "tidy" -> "Tidy.dmg".
+DMG_NAME="$(printf '%s' "${DISPLAY_NAME:0:1}" | tr '[:lower:]' '[:upper:]')${DISPLAY_NAME:1}"
+DMG="dist/$DMG_NAME.dmg"
+Scripts/make-dmg.sh "$APP" "$DMG" "$DMG_NAME"
 
 echo
 echo "Package: $ZIP ($(du -h "$ZIP" | cut -f1))"
 cat "dist/$PACKAGE.zip.sha256"
+echo "Installer: $DMG ($(du -h "$DMG" | cut -f1))"

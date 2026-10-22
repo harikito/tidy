@@ -32,70 +32,52 @@ struct SwipeArrow: View {
     }
 }
 
-/// Permanent "Свайпни для очистки" under the card. The arrow keeps moving on first run and while the pointer
-/// is over the card, so the gesture is discoverable without reading the text.
-struct SwipeHintPill: View {
+/// Quiet one-line hint under the card, as in the promo video: hand, text and a left arrow, no background. The
+/// arrow keeps moving on first run and while the pointer is over the card.
+struct SwipeHint: View {
     /// First-run emphasis or hover over the card.
     var isEmphasized: Bool
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 5) {
+            Image(systemName: "hand.draw")
+            Text("Смахни влево, чтобы очистить")
             SwipeArrow(direction: .left, isActive: isEmphasized)
-            Text("Свайпни для очистки")
         }
-        .font(.caption.weight(.medium))
-        .foregroundStyle(isEmphasized ? Color.accentColor : Color.secondary)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 4)
-        .background(Capsule().fill(Color.accentColor.opacity(isEmphasized ? 0.2 : 0.1)))
-        .animation(.smooth(duration: 0.25), value: isEmphasized)
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Свайпни влево двумя пальцами, чтобы очистить")
+        .accessibilityLabel("Смахни влево двумя пальцами, чтобы очистить")
     }
 }
 
-/// Under the undo banner's countdown: for the first seconds the full toast "Свайпни вправо, чтобы отменить
-/// очистку" with a moving arrow, then the short permanent caption "Свайпни вправо, чтобы вернуть". Both
-/// occupy the same slot, so the banner never changes height.
+/// Under the undo banner's countdown: one quiet line, "Свайпни вправо, чтобы вернуть" with an arrow. For the
+/// first seconds it is a little brighter and the arrow nudges; then it settles to the secondary tone. No
+/// background, so the banner keeps its height and the dark panel stays calm.
 struct UndoSwipeCaption: View {
-    var toastDuration: TimeInterval = 3.5
+    var emphasisDuration: TimeInterval = 3.5
 
-    @State private var showsToast = true
+    @State private var isEmphasized = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ZStack {
-            if showsToast {
-                HStack(spacing: 6) {
-                    Text("Свайпни вправо, чтобы отменить очистку")
-                    SwipeArrow(direction: .right, isActive: true)
-                }
-                .font(.caption.weight(.medium))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 3)
-                .background(Capsule().fill(Color.accentColor.opacity(0.85)))
-                .transition(.opacity)
-            } else {
-                HStack(spacing: 5) {
-                    Text("Свайпни вправо, чтобы вернуть")
-                    Image(systemName: "arrow.right")
-                }
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .transition(.opacity)
-            }
+        HStack(spacing: 5) {
+            Text("Свайпни вправо, чтобы вернуть")
+            SwipeArrow(direction: .right, isActive: isEmphasized)
         }
+        .font(.caption2)
+        .foregroundStyle(isEmphasized ? Color.primary.opacity(0.7) : Color.secondary)
         .lineLimit(1)
         .minimumScaleFactor(0.8)
         .frame(maxWidth: .infinity)
-        .frame(height: 20)
-        .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: showsToast)
+        .frame(height: 16)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: isEmphasized)
         .task {
-            try? await Task.sleep(for: .seconds(toastDuration))
-            showsToast = false
+            try? await Task.sleep(for: .seconds(emphasisDuration))
+            isEmphasized = false
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Свайпни вправо, чтобы отменить очистку")
+        .accessibilityLabel("Свайпни вправо, чтобы вернуть")
     }
 }

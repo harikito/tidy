@@ -354,6 +354,21 @@ public final class CleaningViewModel {
         isConfirming = false
     }
 
+    public var areAllCleanableSelected: Bool {
+        !cleanableCategories.isEmpty && cleanableCategories.allSatisfy { selection.contains($0.url) }
+    }
+
+    /// "Выбрать всё" / "Снять всё": checks every cleanable category, or unchecks them all if all are checked.
+    public func toggleSelectAll() {
+        if areAllCleanableSelected {
+            selection.subtract(cleanableCategories.map(\.url))
+        } else {
+            selection.formUnion(cleanableCategories.map(\.url))
+        }
+        preview = nil
+        isConfirming = false
+    }
+
     // MARK: - Dry run
 
     /// Builds the deletion plan for the current selection. Changes nothing on disk.

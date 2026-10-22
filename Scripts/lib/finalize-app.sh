@@ -1,0 +1,40 @@
+#!/bin/bash
+# Shared by build.sh and package-alpha.sh. Source it, then call: finalize_app <path-to.app>
+# Validates the bundle layout, fixes executable bits, strips xattrs, ad-hoc signs and verifies.
+
+finalize_app() {
+    local app="$1"
+    local plist="$app/Contents/Info.plist"
+
+    plutil -lint "$plist" >/dev/null || { echo "error: invalid Info.plist" >&2; return 1; }
+
+    local key value
+    for key in CFBundleExecutable CFBundleIdentifier CFBundleName CFBundlePackageType; do
+        value=$(/usr/libexec/PlistBuddy -c "Print :$key" "$plist" 2>/dev/null || true)
+        if [ -z "$value" ] || [[ "$value" == *'$('* ]]; then
+            echo "error: Info.plist key $key missing or unexpanded ('$value')" >&2
+            return 1
+        fi
+    done
+    local exe_name
+    exe_name=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$plist")
+    local exe="$app/Contents/MacOS/$exe_name"
+    if [ ! -f "$exe" ]; then
+        echo "error: CFBundleExecutable '$exe_name' not found in Contents/MacOS" >&2
+        return 1
+    fi
+
+    # Executable bit on the main binary and any helper executables.
+    chmod +x "$exe"
+    if [ -d "$app/Contents/Frameworks" ]; then
+        find "$app/Contents/Frameworks" -type f \( -name '*.dylib' -o -path '*/MacOS/*' \) -exec chmod +x {} +
+    fi
+    [ -x "$exe" ] || { echo "error: $exe is not executable" >&2; return 1; }
+
+    # Quarantine/provenance/resource-fork leftovers invalidate the signature once the app is zipped.
+    xattr -cr "$app"
+
+    codesign --force --deep --sign - "$app"
+    codesign --verify --deep --strict --verbose=2 "$app"
+    echo "Signed OK: $app (executable: $exe_name, archs: $(lipo -archs "$exe"))"
+}

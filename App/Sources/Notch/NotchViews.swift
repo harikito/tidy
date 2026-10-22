@@ -153,13 +153,13 @@ struct NotchPanelContent: View {
     /// The toggle and the list exist only on the card; they fold away for confirmation, progress and undo,
     /// and come back after (the user's open/closed choice is remembered in `state.isDetailsExpanded`).
     private var detailsAllowed: Bool {
-        model.state == .ready && !model.selectedCategories.isEmpty && stage.showsCard && !model.isConfirming
+        model.state == .ready && !model.cleanableCategories.isEmpty && stage.showsCard && !model.isConfirming
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             main
-            if model.state == .ready, !model.selectedCategories.isEmpty {
+            if model.state == .ready, !model.cleanableCategories.isEmpty {
                 detailsGroup.padding(.top, detailsAllowed ? 10 : 0)
             }
             diskBar.padding(.top, 10)
@@ -194,8 +194,7 @@ struct NotchPanelContent: View {
                 .animation(layoutAnimation, value: stage.showsCard)
                 if stage.showsCard {
                     if let gestures = state.gestures, model.canCleanByGesture {
-                        SwipeHintPill(isEmphasized: gestures.isHintVisible || isHoveringCard)
-                            .frame(maxWidth: .infinity)
+                        SwipeHint(isEmphasized: gestures.isHintVisible || isHoveringCard)
                             .transition(.opacity)
                     }
                     if let line = statusLine {
@@ -237,7 +236,7 @@ struct NotchPanelContent: View {
         )
     }
 
-    /// "432 МБ / можно освободить" with the clean button: the swipe-to-clean card.
+    /// "432 МБ / можно освободить": the swipe-to-clean card. There is no button; a swipe cleans the checked rows.
     private var card: some View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 0) {
@@ -252,7 +251,6 @@ struct NotchPanelContent: View {
                     .animation(NotchMotion.choose(NotchMotion.restoredCaption, reduceMotion: reduceMotion), value: model.restoredNotice)
             }
             Spacer()
-            actions
         }
         // Inset inside the card so its rounded corners never clip the text; undone outside in `swipeable`.
         .padding(.horizontal, Self.cardInset)
@@ -281,33 +279,8 @@ struct NotchPanelContent: View {
     /// Running app, transient messages; the "nothing selected" hint is left to the disabled button.
     private var statusLine: String? {
         if model.isAppRunning { return model.appRunningText }
-        return model.message
-    }
-
-    @ViewBuilder
-    private var actions: some View {
-        if model.isConfirming {
-            VStack(alignment: .trailing, spacing: 4) {
-                Button(model.confirmShortText, role: .destructive) { Task { await model.confirmClean() } }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.red)
-                Button("Отмена") { model.cancelClean() }
-                    .buttonStyle(.plain)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        } else if let gestures = state.gestures,
-                  ConfirmMode.current(twoClicksSetting: state.confirmWithTwoClicks, reduceMotion: reduceMotion) == .hold {
-            HoldToCleanButton(
-                model: model, haptics: gestures.haptics, tuning: gestures.tuning,
-                onHoldingChange: { gestures.isHolding = $0 }, ringOverride: state.holdRingOverride
-            )
-        } else {
-            Button("Очистить") { model.requestClean() }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .disabled(!model.canClean)
-        }
+        if let message = model.message { return message }
+        return model.selectedCategories.isEmpty ? "Отметьте, что очистить" : nil
     }
 
     // MARK: Details
@@ -321,27 +294,45 @@ struct NotchPanelContent: View {
         }
     }
 
-    private var detailsToggle: some View {
-        Button {
+    private var selectAllButton: some View {
+        Button(model.areAllCleanableSelected ? "Снять всё" : "Выбрать всё") {
             state.gestures?.dismissHint()
-            withAnimation(NotchMotion.choose(NotchMotion.details, reduceMotion: reduceMotion)) { state.isDetailsExpanded.toggle() }
-        } label: {
-            HStack(spacing: 4) {
-                Text("Что удалится")
-                Image(systemName: "chevron.down")
-                    .rotationEffect(.degrees(state.isDetailsExpanded ? 180 : 0))
-            }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .contentShape(Rectangle())
+            model.toggleSelectAll()
         }
         .buttonStyle(.plain)
+        .font(.caption)
+        .foregroundStyle(Color.accentColor)
+        .disabled(model.isBusy)
+    }
+
+    private var detailsToggle: some View {
+        HStack {
+            Button {
+                state.gestures?.dismissHint()
+                withAnimation(NotchMotion.choose(NotchMotion.details, reduceMotion: reduceMotion)) { state.isDetailsExpanded.toggle() }
+            } label: {
+                HStack(spacing: 4) {
+                    Text("Что удалится")
+                    Image(systemName: "chevron.down")
+                        .rotationEffect(.degrees(state.isDetailsExpanded ? 180 : 0))
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Spacer()
+            if state.isDetailsExpanded {
+                selectAllButton
+                .transition(.opacity)
+            }
+        }
     }
 
     /// Always in the layout with an animated height, so folding it never leaves rows floating over the
     /// free-space row below.
     private func details(shown: Bool) -> some View {
-        let rows = model.selectedCategories
+        let rows = model.cleanableCategories
         return ScrollView {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, category in
@@ -358,22 +349,31 @@ struct NotchPanelContent: View {
         .animation(NotchMotion.choose(NotchMotion.details, reduceMotion: reduceMotion), value: shown)
     }
 
-    /// Each row can be swiped on its own; it cleans only that category.
-    @ViewBuilder
+    /// A checkbox row: checked rows are what the next swipe on the card cleans, and they make up the total.
     private func detailRow(_ category: CacheCategory) -> some View {
-        let row = HStack {
-            Text(category.name)
-            Spacer()
-            Text(SizeFormatter.string(fromBytes: category.allocatedBytes)).monospacedDigit()
+        let isOn = model.isSelected(category)
+        return Button {
+            state.gestures?.dismissHint()
+            model.toggle(category)
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: isOn ? "checkmark.square.fill" : "square")
+                    .foregroundStyle(isOn ? Color.accentColor : Color.secondary)
+                Text(category.name)
+                    .foregroundStyle(isOn ? Color.primary : Color.secondary)
+                Spacer()
+                Text(SizeFormatter.string(fromBytes: category.allocatedBytes))
+                    .monospacedDigit()
+                    .foregroundStyle(isOn ? Color.primary : Color.secondary)
+            }
+            .font(.callout)
+            .padding(.horizontal, 4)
+            .padding(.vertical, 1)
+            .contentShape(Rectangle())
         }
-        .font(.callout)
-        .padding(.horizontal, 4)
-        .padding(.vertical, 1)
-        if let gestures = state.gestures {
-            SwipeToClean(cleaner: gestures.row(for: category), cornerRadius: 6, compact: true, identifier: "swipe.row.\(category.name)") { row }
-        } else {
-            row
-        }
+        .buttonStyle(.plain)
+        .disabled(model.isBusy)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
     // MARK: Free space (pinned at the bottom)
