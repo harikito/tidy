@@ -4,11 +4,16 @@ import Foundation
 /// `.pending-<uuid>` folder next to the cache root) → `commit` (the only step that deletes data).
 /// `undo` moves everything back as long as the receipt has not been committed.
 ///
-/// Every path is validated by `PathValidator` at plan time *and again* at stage time, and receipts are
-/// looked up by id so a forged receipt cannot point the deleter at arbitrary paths.
+/// Every path is validated by `PathValidator` at plan time *and again* at stage time, the cache root must
+/// be on the `CacheRootAllowlist`, and receipts are looked up by id so a forged receipt cannot point the
+/// deleter at arbitrary paths. Moves go through `SafeRename` (no symlink following, no overwriting).
+///
+/// An item that cannot be moved (locked, no permission, already gone) is skipped, not fatal: the rest is
+/// staged and the receipt lists what stayed. Freed sizes only ever count items that really left.
 public actor SafeDeleter {
     private let runningChecker: any RunningAppChecking
     private let journal: DeletionJournal
+    private let allowlist: CacheRootAllowlist
     private var receipts: [UUID: DeletionReceipt] = [:]
     private var scheduledCommits: [UUID: Task<Void, Never>] = [:]
     private var stagingPendingURL: URL?
@@ -18,14 +23,14 @@ public actor SafeDeleter {
     public nonisolated let progressUpdates: AsyncStream<DeletionProgress>
     private let progressContinuation: AsyncStream<DeletionProgress>.Continuation
 
-    private static let pendingPrefix = ".pending-"
-
     public init(
         runningChecker: any RunningAppChecking = WorkspaceRunningAppChecker(),
-        journal: DeletionJournal = DeletionJournal()
+        journal: DeletionJournal = DeletionJournal(),
+        allowlist: CacheRootAllowlist = .standard
     ) {
         self.runningChecker = runningChecker
         self.journal = journal
+        self.allowlist = allowlist
         (progressUpdates, progressContinuation) = AsyncStream.makeStream(of: DeletionProgress.self)
     }
 
@@ -35,11 +40,14 @@ public actor SafeDeleter {
     /// Nested or duplicate entries are collapsed into their outermost ancestor.
     public func plan(entries: [CacheEntry], in location: CacheLocation) async -> DeletionPlan {
         let running = isRunning(location)
+        let rootAllowed = trustedRoot(location) != nil
         var accepted: [(entry: CacheEntry, components: [String])] = []
         var rejected: [RejectedItem] = []
 
         for entry in entries {
-            if running {
+            if !rootAllowed {
+                rejected.append(RejectedItem(url: entry.url, reason: .outsideWhitelist))
+            } else if running {
                 rejected.append(RejectedItem(url: entry.url, reason: .appRunning))
             } else if let reason = PathValidator.rejection(for: entry.url, root: location.rootURL) {
                 rejected.append(RejectedItem(url: entry.url, reason: reason))
@@ -77,39 +85,26 @@ public actor SafeDeleter {
 
     /// Moves the planned items into `.pending-<uuid>` (a rename on the same volume — nothing is deleted).
     ///
-    /// Reports progress after every item and yields between items, so `cancelStaging()` can stop it; a
-    /// cancelled or failed stage moves every item back before throwing.
+    /// Items that vanished or cannot be moved are skipped and listed in `receipt.skipped`; if none can be
+    /// moved it throws `.nothingStaged`. Reports progress after every item and yields between items, so
+    /// `cancelStaging()` can stop it; a cancelled stage moves every item back before throwing.
     public func stage(_ plan: DeletionPlan) async throws -> DeletionReceipt {
         let location = plan.location
         guard !plan.items.isEmpty else { throw DeletionError.nothingToDelete }
         guard stagingPendingURL == nil else { throw DeletionError.stagingInProgress }
-        guard let root = PathValidator.resolvedRoot(location.rootURL) else {
-            throw DeletionError.invalidLocation(location.rootURL)
-        }
+        guard let root = trustedRoot(location) else { throw DeletionError.invalidLocation(location.rootURL) }
+        var (movable, skipped) = try revalidate(plan)
 
-        for item in plan.items {
-            let reason = isRunning(location)
-                ? RejectionReason.appRunning
-                : PathValidator.rejection(for: item.url, root: location.rootURL)
-            if let reason {
-                journal.record(.init(
-                    operation: .reject, location: location.displayName, paths: [item.url.path],
-                    detail: reason.rawValue
-                ))
-                throw DeletionError.planRejected(item.url, reason)
-            }
-        }
-
-        let fileManager = FileManager.default
         let pendingParent = root.deletingLastPathComponent()
-        for item in plan.items where !Self.sameVolume(PathValidator.candidateURL(for: item.url), pendingParent) {
+        for item in movable where !Self.sameVolume(PathValidator.candidateURL(for: item.url), pendingParent) {
             throw DeletionError.crossVolume(item.url)
         }
+        guard !movable.isEmpty else { throw DeletionError.nothingStaged(skipped) }
 
         let id = UUID()
-        let pendingURL = pendingParent.appendingPathComponent(Self.pendingPrefix + id.uuidString, isDirectory: true)
+        let pendingURL = pendingParent.appendingPathComponent(UndoReservoir.prefix + id.uuidString, isDirectory: true)
         do {
-            try fileManager.createDirectory(at: pendingURL, withIntermediateDirectories: false)
+            try FileManager.default.createDirectory(at: pendingURL, withIntermediateDirectories: false)
         } catch {
             throw DeletionError.stageFailed(pendingURL, error.localizedDescription)
         }
@@ -120,26 +115,33 @@ public actor SafeDeleter {
         var tracker = DeletionProgressTracker(
             receiptID: id, phase: .staging, totalItems: plan.items.count, totalBytes: plan.totalBytes
         )
+        for item in skipped { _ = tracker.advance(bytes: item.allocatedBytes) }
         progressContinuation.yield(tracker.progress)
 
         var staged: [StagedItem] = []
         do {
-            for (index, item) in plan.items.enumerated() {
+            for (index, item) in movable.enumerated() {
                 let source = PathValidator.candidateURL(for: item.url)
                 let destination = pendingURL.appendingPathComponent("\(index)-\(source.lastPathComponent)")
                 do {
-                    try fileManager.moveItem(at: source, to: destination)
+                    try SafeRename.move(source, to: destination)
+                    staged.append(StagedItem(originalURL: item.url, stagedURL: destination, allocatedBytes: item.allocatedBytes))
                 } catch {
-                    throw DeletionError.stageFailed(item.url, error.localizedDescription)
+                    // Locked, no permission, swapped for a symlink…: leave it where it is and go on.
+                    skipped.append(SkippedItem(url: item.url, allocatedBytes: item.allocatedBytes, reason: error.localizedDescription))
+                    journal.record(.init(
+                        operation: .skip, location: location.displayName, receiptID: id, paths: [item.url.path],
+                        bytes: item.allocatedBytes, detail: error.localizedDescription
+                    ))
                 }
-                staged.append(StagedItem(originalURL: item.url, stagedURL: destination, allocatedBytes: item.allocatedBytes))
                 progressContinuation.yield(tracker.advance(bytes: item.allocatedBytes))
                 await Task.yield()
                 if stagingCancelled { throw DeletionError.cancelled }
             }
+            if staged.isEmpty { throw DeletionError.nothingStaged(skipped) }
         } catch {
             for item in staged.reversed() {
-                try? fileManager.moveItem(at: item.stagedURL, to: PathValidator.candidateURL(for: item.originalURL))
+                try? SafeRename.move(item.stagedURL, to: PathValidator.candidateURL(for: item.originalURL))
             }
             Self.removeIfEmpty(pendingURL)
             let cancelled = (error as? DeletionError) == .cancelled
@@ -153,12 +155,14 @@ public actor SafeDeleter {
         progressContinuation.yield(tracker.finish(.staged))
 
         let receipt = DeletionReceipt(
-            id: id, date: Date(), location: location, items: staged, pendingURL: pendingURL, status: .pending
+            id: id, date: Date(), location: location, items: staged, pendingURL: pendingURL, status: .pending,
+            skipped: skipped
         )
         receipts[id] = receipt
         journal.record(.init(
             operation: .stage, location: location.displayName, receiptID: id,
-            paths: staged.map(\.originalURL.path), bytes: receipt.totalBytes, detail: pendingURL.path
+            paths: staged.map(\.originalURL.path), bytes: receipt.totalBytes,
+            detail: "\(pendingURL.path) skipped=\(skipped.count)"
         ))
         return receipt
     }
@@ -195,10 +199,12 @@ public actor SafeDeleter {
 
     // MARK: - Undo / commit
 
-    /// Moves every staged item back to where it came from. Refuses to overwrite anything.
+    /// Moves every staged item back to exactly where it came from (a rename, so dates, permissions and
+    /// extended attributes are kept). Refuses to overwrite anything; all-or-nothing.
     public func undo(_ receipt: DeletionReceipt) async throws {
         var stored = try pendingReceipt(receipt.id)
         guard !isRunning(stored.location) else { throw DeletionError.appRunning }
+        guard trustedRoot(stored.location) != nil else { throw DeletionError.invalidLocation(stored.location.rootURL) }
         let fileManager = FileManager.default
 
         var destinations: [(item: StagedItem, destination: URL)] = []
@@ -220,11 +226,11 @@ public actor SafeDeleter {
                 try fileManager.createDirectory(
                     at: pair.destination.deletingLastPathComponent(), withIntermediateDirectories: true
                 )
-                try fileManager.moveItem(at: pair.item.stagedURL, to: pair.destination)
+                try SafeRename.move(pair.item.stagedURL, to: pair.destination)
                 restored.append(pair)
             }
         } catch {
-            for pair in restored.reversed() { try? fileManager.moveItem(at: pair.destination, to: pair.item.stagedURL) }
+            for pair in restored.reversed() { try? SafeRename.move(pair.destination, to: pair.item.stagedURL) }
             journal.record(.init(
                 operation: .error, location: stored.location.displayName, receiptID: stored.id,
                 detail: "undo failed: \(error)"
@@ -259,17 +265,16 @@ public actor SafeDeleter {
     /// Finds `.pending-*` folders left behind by an earlier run. Reports only; never deletes or restores.
     public func recoverPending(in locations: [CacheLocation]) async -> [OrphanedPending] {
         let fileManager = FileManager.default
-        var tracked = Set(receipts.values.filter { $0.status == .pending }.map { $0.pendingURL.standardizedFileURL.path })
-        if let stagingPendingURL { tracked.insert(stagingPendingURL.standardizedFileURL.path) }
+        let tracked = trackedReservoirPaths()
         var orphans: [OrphanedPending] = []
 
         for location in locations {
-            guard let root = PathValidator.resolvedRoot(location.rootURL),
+            guard let root = trustedRoot(location),
                   let siblings = try? fileManager.contentsOfDirectory(
                       at: root.deletingLastPathComponent(), includingPropertiesForKeys: nil, options: []
                   )
             else { continue }
-            for url in siblings where url.lastPathComponent.hasPrefix(Self.pendingPrefix) {
+            for url in siblings where url.lastPathComponent.hasPrefix(UndoReservoir.prefix) {
                 guard !tracked.contains(url.standardizedFileURL.path), Self.isRealDirectory(url) else { continue }
                 let items = (try? fileManager.contentsOfDirectory(at: url, includingPropertiesForKeys: nil, options: [])) ?? []
                 orphans.append(OrphanedPending(location: location, pendingURL: url, items: items))
@@ -282,11 +287,91 @@ public actor SafeDeleter {
         return orphans.sorted { $0.pendingURL.path < $1.pendingURL.path }
     }
 
+    /// Deletes undo reservoirs whose window is long over: left by a quit or crash during the undo window, or
+    /// by a commit that could not remove everything. Only folders this deleter is not tracking, created
+    /// more than `minimumAge` ago, owned by this user, named `.pending-<uuid>` and holding nothing but
+    /// staged items whose original names `allowsItemNamed` accepts. Anything else is kept and reported.
+    public func purgeStaleReservoirs(
+        in location: CacheLocation,
+        olderThan minimumAge: Duration,
+        now: Date = Date(),
+        allowsItemNamed: @Sendable (String) -> Bool
+    ) async -> ReservoirPurgeReport {
+        var report = ReservoirPurgeReport()
+        guard let root = trustedRoot(location),
+              let siblings = try? FileManager.default.contentsOfDirectory(
+                  at: root.deletingLastPathComponent(), includingPropertiesForKeys: nil, options: []
+              )
+        else { return report }
+        let tracked = trackedReservoirPaths()
+        let cutoff = now.addingTimeInterval(-minimumAge.timeInterval)
+
+        for url in siblings.sorted(by: { $0.path < $1.path }) where url.lastPathComponent.hasPrefix(UndoReservoir.prefix) {
+            guard !tracked.contains(url.standardizedFileURL.path) else { continue }
+            let verdict = UndoReservoir.isReservoirName(url.lastPathComponent)
+                ? UndoReservoir.inspect(url, createdBefore: cutoff, allowsItemNamed: allowsItemNamed)
+                : .keep("unexpected name")
+            switch verdict {
+            case .tooRecent:
+                continue
+            case .keep(let why):
+                report.kept.append(url)
+                journal.record(.init(operation: .recover, location: location.displayName, paths: [url.path], detail: "kept: \(why)"))
+            case .purge(let children):
+                let (freed, failures) = Self.remove(children)
+                if failures.isEmpty { Self.removeIfEmpty(url) }
+                report.purged.append(url)
+                report.freedBytes += freed
+                journal.record(.init(
+                    operation: .purge, location: location.displayName, paths: children.map(\.path), bytes: freed,
+                    detail: failures.isEmpty ? url.path : "\(url.path) left=\(failures.count)"
+                ))
+            }
+        }
+        return report
+    }
+
     // MARK: - Private
 
     private func isRunning(_ location: CacheLocation) -> Bool {
         guard let bundleID = location.appBundleID else { return false }
         return runningChecker.isRunning(bundleID: bundleID)
+    }
+
+    /// The resolved cache root, or `nil` when it is not a usable folder or not on the allowlist.
+    private func trustedRoot(_ location: CacheLocation) -> URL? {
+        guard let root = PathValidator.resolvedRoot(location.rootURL), allowlist.permits(root) else { return nil }
+        return root
+    }
+
+    /// Stage-time re-check of every planned item. A vanished item is skipped (nothing to free, nothing to
+    /// protect); any other rejection means the plan is stale or forged and stops the whole stage.
+    private func revalidate(_ plan: DeletionPlan) throws -> (movable: [PlannedItem], skipped: [SkippedItem]) {
+        let location = plan.location
+        var movable: [PlannedItem] = []
+        var skipped: [SkippedItem] = []
+        for item in plan.items {
+            let reason = isRunning(location)
+                ? RejectionReason.appRunning
+                : PathValidator.rejection(for: item.url, root: location.rootURL)
+            guard let reason else {
+                movable.append(item)
+                continue
+            }
+            journal.record(.init(
+                operation: .reject, location: location.displayName, paths: [item.url.path], detail: reason.rawValue
+            ))
+            guard reason == .missing else { throw DeletionError.planRejected(item.url, reason) }
+            skipped.append(SkippedItem(url: item.url, allocatedBytes: item.allocatedBytes, reason: reason.rawValue))
+        }
+        return (movable, skipped)
+    }
+
+    /// Reservoirs this deleter still owns: pending receipts and a stage in progress.
+    private func trackedReservoirPaths() -> Set<String> {
+        var tracked = Set(receipts.values.filter { $0.status == .pending }.map { $0.pendingURL.standardizedFileURL.path })
+        if let stagingPendingURL { tracked.insert(stagingPendingURL.standardizedFileURL.path) }
+        return tracked
     }
 
     private func pendingReceipt(_ id: UUID) throws -> DeletionReceipt {
@@ -307,51 +392,85 @@ public actor SafeDeleter {
     }
 
     /// Deletes the pending folder of a stored, still-pending receipt after re-checking where it lives.
+    /// Items that cannot be removed stay in the reservoir (retried by `purgeStaleReservoirs`); the
+    /// reported bytes are only what actually left the disk.
     private func commitStored(_ id: UUID) throws {
         var stored = try pendingReceipt(id)
         cancelScheduledCommit(id)
 
-        guard let root = PathValidator.resolvedRoot(stored.location.rootURL) else {
-            throw DeletionError.invalidLocation(stored.location.rootURL)
-        }
+        guard let root = trustedRoot(stored.location) else { throw DeletionError.invalidLocation(stored.location.rootURL) }
         let pending = stored.pendingURL.standardizedFileURL
         let expectedParent = root.deletingLastPathComponent().pathComponents
-        guard pending.lastPathComponent.hasPrefix(Self.pendingPrefix),
+        guard pending.lastPathComponent.hasPrefix(UndoReservoir.prefix),
               pending.deletingLastPathComponent().resolvingSymlinksInPath().pathComponents == expectedParent,
               Self.isRealDirectory(pending)
         else { throw DeletionError.unsafePendingLocation(stored.pendingURL) }
+        // Every item must live directly inside the pending folder; checked before anything is removed.
+        for item in stored.items where item.stagedURL.deletingLastPathComponent().standardizedFileURL.path != pending.path {
+            throw DeletionError.unsafePendingLocation(item.stagedURL)
+        }
 
         var tracker = DeletionProgressTracker(
             receiptID: id, phase: .committing, totalItems: stored.items.count, totalBytes: stored.totalBytes
         )
         progressContinuation.yield(tracker.progress)
-        do {
-            // Item by item (each one checked to live directly inside the pending folder) so progress is real.
-            for item in stored.items {
-                guard item.stagedURL.deletingLastPathComponent().standardizedFileURL.path == pending.path else {
-                    throw DeletionError.unsafePendingLocation(item.stagedURL)
-                }
-                if PathValidator.exists(item.stagedURL) { try FileManager.default.removeItem(at: item.stagedURL) }
-                progressContinuation.yield(tracker.advance(bytes: item.allocatedBytes))
+        var freed: Int64 = 0
+        var failures: [URL] = []
+        // Item by item so progress is real and one locked item does not stop the rest.
+        for item in stored.items {
+            if PathValidator.exists(item.stagedURL) {
+                let (itemFreed, itemFailures) = Self.remove([item.stagedURL], expectedBytes: item.allocatedBytes)
+                freed += itemFreed
+                failures += itemFailures
             }
-            try FileManager.default.removeItem(at: pending)
-        } catch {
-            progressContinuation.yield(tracker.finish(.failed("\(error)")))
+            progressContinuation.yield(tracker.advance(bytes: item.allocatedBytes))
+        }
+
+        let done = DeletionProgress(
+            receiptID: id, phase: .committed, completedItems: stored.items.count, totalItems: stored.items.count,
+            completedBytes: freed, totalBytes: stored.totalBytes
+        )
+        guard failures.isEmpty else {
+            progressContinuation.yield(DeletionProgress(
+                receiptID: id, phase: .failed("\(failures.count) item(s) could not be removed"),
+                completedItems: done.completedItems - failures.count, totalItems: done.totalItems,
+                completedBytes: freed, totalBytes: done.totalBytes
+            ))
             stored.status = .failed
             receipts[id] = stored
             journal.record(.init(
                 operation: .error, location: stored.location.displayName, receiptID: id,
-                detail: "commit failed: \(error)"
+                paths: failures.map(\.path), bytes: freed, detail: "commit incomplete, left in \(pending.path)"
             ))
-            throw DeletionError.commitFailed(stored.pendingURL, error.localizedDescription)
+            throw DeletionError.commitFailed(stored.pendingURL, "\(failures.count) item(s) could not be removed")
         }
+        Self.removeIfEmpty(pending)
         stored.status = .committed
         receipts[id] = stored
-        progressContinuation.yield(tracker.finish(.committed))
+        progressContinuation.yield(done)
         journal.record(.init(
             operation: .commit, location: stored.location.displayName, receiptID: id,
-            paths: stored.items.map(\.originalURL.path), bytes: stored.totalBytes
+            paths: stored.items.map(\.originalURL.path), bytes: freed
         ))
+    }
+
+    /// Removes each URL and returns the bytes that really left plus the URLs that could not be removed.
+    /// For a partly removed folder, what is left is measured and subtracted. `expectedBytes` (the scan's
+    /// size) is used for a single item when given; otherwise each item is measured before removal.
+    private static func remove(_ urls: [URL], expectedBytes: Int64? = nil) -> (freed: Int64, failures: [URL]) {
+        var freed: Int64 = 0
+        var failures: [URL] = []
+        for url in urls {
+            let size = expectedBytes ?? DirectorySizer.measure(url).allocatedBytes
+            do {
+                try FileManager.default.removeItem(at: url)
+                freed += size
+            } catch {
+                failures.append(url)
+                freed += max(0, size - DirectorySizer.measure(url).allocatedBytes)
+            }
+        }
+        return (freed, failures)
     }
 
     private static func sameVolume(_ lhs: URL, _ rhs: URL) -> Bool {

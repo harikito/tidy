@@ -136,6 +136,7 @@ public final class CleaningViewModel {
     @ObservationIgnored private var realStagingFraction: Double = 0
     @ObservationIgnored private var rescanRequested = false
     @ObservationIgnored private var progressListener: Task<Void, Never>?
+    @ObservationIgnored private var didPurgeReservoirs = false
 
     @ObservationIgnored var undoTask: Task<Void, Never>?
     @ObservationIgnored private(set) var activeReceipt: DeletionReceipt?
@@ -287,8 +288,14 @@ public final class CleaningViewModel {
     // MARK: - Panel lifecycle
 
     /// Call whenever the panel becomes visible: refreshes the running/disk status and scans once per app run.
+    /// The first time, it also clears undo reservoirs left by an earlier session (quit during an undo window).
     public func panelDidAppear() async {
         await refreshEnvironmentInBackground()
+        if !didPurgeReservoirs {
+            didPurgeReservoirs = true
+            let report = await service.purgeStaleReservoirs(of: provider)
+            if report.freedBytes > 0 { await refreshEnvironmentInBackground() }
+        }
         if scanResult == nil { await rescan() }
     }
 
@@ -337,7 +344,7 @@ public final class CleaningViewModel {
                 state = Self.state(for: error)
             }
         } while rescanRequested
-        refreshEnvironment()
+        await refreshEnvironmentInBackground()
     }
 
     // MARK: - Selection
@@ -457,7 +464,9 @@ public final class CleaningViewModel {
             realStagingFraction = 1
             await display.value
             activeReceipt = receipt
-            cleaningProgress?.stage = .done
+            // "Done" counts only what really left the cache; skipped (locked, vanished) items are not freed.
+            cleaningProgress = CleaningProgress(stage: .done, fraction: 1, totalBytes: receipt.totalBytes)
+            message = Self.skippedText(receipt.skipped)
             // The undo window starts when the user sees "done", not while the bar was still filling.
             try await service.scheduleCommit(of: receipt, after: undoWindow)
             cleaningStage.send(.staged)
@@ -509,6 +518,13 @@ public final class CleaningViewModel {
             if commitFraction != nil {
                 commitFraction = nil
                 message = "Не удалось окончательно удалить часть файлов"
+                // Whatever did go is still real freed space.
+                if event.completedBytes > 0 {
+                    Task {
+                        await refreshEnvironmentInBackground()
+                        showFreedNotice(bytes: event.completedBytes)
+                    }
+                }
             }
         case .restored, .cancelled:
             break
@@ -620,6 +636,8 @@ public final class CleaningViewModel {
             return reason.explanation
         case .restoreConflict?:
             return "На старом месте уже появились новые файлы, отмена невозможна"
+        case .nothingStaged?:
+            return "Не удалось очистить: файлы заняты или уже удалены"
         default:
             return "Не удалось выполнить операцию: \(error.localizedDescription)"
         }
@@ -629,6 +647,13 @@ public final class CleaningViewModel {
         if case CapCutScannerError.cacheDirectoryNotFound = error { return .notFound }
         if FileAccessError.isPermissionDenied(error as NSError) { return .noAccess }
         return .failed(error.localizedDescription)
+    }
+
+    /// "Пропущено 2 (заняты или недоступны)" when a clean left some items in place; `nil` otherwise.
+    static func skippedText(_ skipped: [SkippedItem]) -> String? {
+        guard !skipped.isEmpty else { return nil }
+        let bytes = skipped.reduce(0) { $0 + $1.allocatedBytes }
+        return "Пропущено \(skipped.count) · \(SizeFormatter.string(fromBytes: bytes)): заняты или недоступны"
     }
 
     /// Whole seconds, rounded up: 4.2 s → 5.

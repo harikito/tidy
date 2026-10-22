@@ -6,7 +6,7 @@ import Foundation
 public struct DeletionJournal: Sendable {
     public struct Event: Codable, Sendable, Equatable {
         public enum Operation: String, Codable, Sendable {
-            case plan, reject, stage, undo, commit, recover, error
+            case plan, reject, stage, skip, undo, commit, recover, purge, error
         }
 
         public let timestamp: Date

@@ -78,6 +78,17 @@ public actor CleaningService {
         try await deleter.undo(receipt)
     }
 
+    /// Removes leftover undo reservoirs of `provider` (quit or crash during an undo window, incomplete
+    /// commit) once they are older than `minimumAge`. Only staged items the provider classifies as
+    /// `.safeToClear` qualify; a reservoir holding anything else is kept and reported.
+    public func purgeStaleReservoirs(
+        of provider: any CacheProvider, olderThan minimumAge: Duration = .seconds(600)
+    ) async -> ReservoirPurgeReport {
+        await deleter.purgeStaleReservoirs(in: provider.location, olderThan: minimumAge) { name in
+            provider.safety(ofCacheItemNamed: name) == .safeToClear
+        }
+    }
+
     // MARK: - Private
 
     /// Item must be a direct child of the cache root whose name the provider classifies as safe.

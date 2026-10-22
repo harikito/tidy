@@ -12,6 +12,8 @@ public enum DeletionError: Error, Equatable, Sendable {
     /// The owning application is running; restoring files into a running app is refused.
     case appRunning
     case stageFailed(URL, String)
+    /// Not a single planned item could be moved (all locked, unreadable or already gone); nothing changed.
+    case nothingStaged([SkippedItem])
     /// `cancelStaging()` stopped a stage in progress; every moved item was put back.
     case cancelled
     /// Another stage is still running on this deleter.

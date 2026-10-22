@@ -336,7 +336,9 @@ final class SafeDeleterTests: XCTestCase {
             _ = try await deleter.stage(plan)
             XCTFail("stage must fail on a read-only cache")
         } catch let error as DeletionError {
-            guard case .stageFailed = error else { return XCTFail("unexpected \(error)") }
+            // Every item was skipped, so nothing at all was staged.
+            guard case .nothingStaged(let skipped) = error else { return XCTFail("unexpected \(error)") }
+            XCTAssertEqual(skipped.map(\.url), [file.deletingLastPathComponent()])
         }
         XCTAssertEqual(sandbox.snapshot(sandbox.cache), before, "nothing may be lost or moved")
         XCTAssertTrue(sandbox.pendingFolders().isEmpty, "no empty .pending folder left behind")
