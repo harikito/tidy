@@ -15,3 +15,6 @@ docs/research/*.ips
 
 # Alpha packages (Scripts/package-alpha.sh)
 dist/
+
+# Promo video project (not part of the app)
+promo-video/
