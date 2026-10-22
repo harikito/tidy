@@ -18,3 +18,17 @@ dist/
 
 # Promo video project (not part of the app)
 promo-video/
+
+# Secrets and signing material
+.env
+.env.*
+*.p12
+*.cer
+*.mobileprovision
+*.pem
+
+# Local tooling and editor state
+.claude/
+.idea/
+.vscode/
+*.swp
