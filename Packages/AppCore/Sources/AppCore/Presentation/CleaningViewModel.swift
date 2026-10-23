@@ -138,6 +138,22 @@ public final class CleaningViewModel {
     @ObservationIgnored private var progressListener: Task<Void, Never>?
     @ObservationIgnored private var didPurgeReservoirs = false
 
+    /// Why a quiet refresh was requested.
+    public enum RefreshReason: Sendable, Equatable {
+        /// Files in the cache changed (reported by a watcher).
+        case fileSystemChange
+        /// The owning app started or quit, or free disk space changed.
+        case appStateChange
+        case manual
+    }
+
+    /// Set by `CleaningCoordinator`: a reason why another provider's cleaning blocks this one, or `nil`.
+    @ObservationIgnored public var blockingReasonProvider: (@MainActor () -> String?)?
+    /// Bumped by every scan; a quiet refresh whose number is no longer current is discarded.
+    @ObservationIgnored private var scanGeneration = 0
+    /// Cleanable categories seen by the last applied scan: tells "new folder" from "folder the user unchecked".
+    @ObservationIgnored private var knownCleanable: Set<URL> = []
+
     @ObservationIgnored var undoTask: Task<Void, Never>?
     @ObservationIgnored private(set) var activeReceipt: DeletionReceipt?
 
@@ -168,16 +184,20 @@ public final class CleaningViewModel {
         listenToProgress()
     }
 
-    /// Production wiring for CapCut. `userDataURL` overrides the data folder (used for testing on a copy).
-    public static func capCut(userDataURL: URL? = nil, undoWindow: Duration = .seconds(5)) -> CleaningViewModel {
-        let provider = userDataURL.map { CapCutProvider(userDataURL: $0) } ?? CapCutProvider()
-        return CleaningViewModel(
+    /// Production wiring for any provider: its own `CleaningService` (the progress stream has one consumer).
+    public static func make(provider: any CacheProvider, undoWindow: Duration = .seconds(5)) -> CleaningViewModel {
+        CleaningViewModel(
             provider: provider,
             service: CleaningService(),
             runningChecker: WorkspaceRunningAppChecker(),
             diskSpaceProvider: VolumeDiskSpaceProvider(),
             undoWindow: undoWindow
         )
+    }
+
+    /// Production wiring for CapCut. `userDataURL` overrides the data folder (used for testing on a copy).
+    public static func capCut(userDataURL: URL? = nil, undoWindow: Duration = .seconds(5)) -> CleaningViewModel {
+        make(provider: userDataURL.map { CapCutProvider(userDataURL: $0) } ?? CapCutProvider(), undoWindow: undoWindow)
     }
 
     // MARK: - Derived state
@@ -244,6 +264,7 @@ public final class CleaningViewModel {
     public var cleanDisabledReason: String? {
         if state != .ready { return "Нет данных для очистки" }
         if isAppRunning { return appRunningText }
+        if let reason = blockingReasonProvider?() { return reason }
         if undoBanner != nil { return "Дождитесь окончания окна отмены" }
         if isWorking || isScanning { return "Подождите…" }
         if selectedCategories.isEmpty { return "Выберите, что очистить" }
@@ -333,18 +354,74 @@ public final class CleaningViewModel {
 
         repeat {
             rescanRequested = false
+            scanGeneration += 1
             do {
                 let result = try await service.scan(provider)
                 scanResult = result
-                selection = Set(result.categories.filter { $0.safety == .safeToClear && $0.allocatedBytes > 0 }.map(\.url))
+                knownCleanable = Self.cleanableURLs(in: result)
+                selection = knownCleanable
                 state = result.categories.allSatisfy { $0.allocatedBytes == 0 } ? .empty : .ready
             } catch {
                 scanResult = nil
+                knownCleanable = []
                 selection = []
                 state = Self.state(for: error)
             }
         } while rescanRequested
         await refreshEnvironmentInBackground()
+    }
+
+    /// Quiet update for background events. Unlike `rescan()` it keeps what the user is doing: the checkbox
+    /// selection (a folder that appeared is selected, one the user unchecked stays unchecked), an open
+    /// confirmation and the preview. It shows no spinner, writes only what really changed, and does nothing
+    /// while a scan or a cleaning is running (both end with their own scan); a result that a newer scan has
+    /// overtaken is dropped. A transient read error keeps the data on screen.
+    public func refresh(reason: RefreshReason) async {
+        guard !isScanning, !isCleaningInProgress else { return }
+        scanGeneration += 1
+        let generation = scanGeneration
+        let outcome: Result<ProviderScan, Error>
+        do {
+            outcome = .success(try await service.scan(provider))
+        } catch {
+            outcome = .failure(error)
+        }
+        if generation == scanGeneration, !isScanning, !isCleaningInProgress {
+            switch outcome {
+            case .success(let result):
+                applyRefreshed(result)
+            case .failure(let error):
+                let failed = Self.state(for: error)
+                if failed == .notFound || failed == .noAccess {
+                    if scanResult != nil { scanResult = nil }
+                    knownCleanable = []
+                    if !selection.isEmpty { selection = [] }
+                    if state != failed { state = failed }
+                }
+            }
+        }
+        if reason == .appStateChange { await refreshEnvironmentInBackground() }
+    }
+
+    /// A cleaning is staging, undoing or inside its undo window (an open confirmation does not count).
+    private var isCleaningInProgress: Bool {
+        isWorking || isUndoing || undoBanner != nil || cleaningProgress?.stage == .freeing
+    }
+
+    private func applyRefreshed(_ result: ProviderScan) {
+        let cleanable = Self.cleanableURLs(in: result)
+        // Under an open confirmation a new folder stays unchecked: the amount being confirmed never grows.
+        let added = isConfirming ? [] : cleanable.subtracting(knownCleanable)
+        let newSelection = selection.intersection(cleanable).union(added)
+        knownCleanable = cleanable
+        if scanResult != result { scanResult = result }
+        if selection != newSelection { selection = newSelection }
+        let newState: ScreenState = result.categories.allSatisfy { $0.allocatedBytes == 0 } ? .empty : .ready
+        if state != newState { state = newState }
+    }
+
+    private static func cleanableURLs(in result: ProviderScan) -> Set<URL> {
+        Set(result.categories.filter { $0.safety == .safeToClear && $0.allocatedBytes > 0 }.map(\.url))
     }
 
     // MARK: - Selection

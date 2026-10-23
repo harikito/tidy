@@ -23,12 +23,13 @@ struct AppMain: App {
     }
 }
 
-/// Owns the single `CleaningViewModel` shared by the menu bar and the notch panel.
+/// Owns the `CleaningCoordinator`; the menu bar and the notch panel share its active `CleaningViewModel`.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let model = CleaningViewModel.capCut(
-        userDataURL: AppEnvironment.capCutUserDataOverride, undoWindow: AppEnvironment.debugUndoWindow
+    let coordinator = CleaningCoordinator.standard(
+        capCutUserDataURL: AppEnvironment.capCutUserDataOverride, undoWindow: AppEnvironment.debugUndoWindow
     )
+    var model: CleaningViewModel { coordinator.activeModel }
     let settings = AppSettings()
     let welcome = WelcomeModel(store: UserDefaults.standard)
     let launchAtLogin = LaunchAtLoginModel(controller: SMAppServiceLoginItem())
