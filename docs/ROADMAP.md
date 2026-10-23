@@ -1,0 +1,78 @@
+# Roadmap: поддержка редакторов, FileWatcher, меню-бар
+
+Составлен 2026-10-24 по аудиту кода. Фаза 0 реализована, остальные — план.
+
+> Пути кеша Adobe, Final Cut Pro и DaVinci Resolve ниже взяты из общих знаний и **не проверены замерами**.
+> Перед кодом каждой фазы 2–3 нужен read-only замер (как `docs/research/capcut-paths.md`, скрипты `Scripts/measure-*`).
+> Путь, не подтверждённый замером, остаётся `unknown`: удалять по нему нельзя.
+
+## Исходное состояние (находки аудита)
+
+1. Меню-бар уже есть: `MenuBarExtra(.window)` в `AppMain.swift`; `MenuBarPanel` и панель у выреза делят одну модель.
+2. Движок был жёстко завязан на один провайдер: `CacheRootAllowlist.standard` содержал только CapCut и sandbox, `.pending` создавался рядом с корнем (`root.deletingLastPathComponent()`), один `rootURL`, один bundle ID, фабрика `CleaningViewModel.capCut`.
+3. `rescan()` сбрасывал `selection`, `preview` и `isConfirming`, поэтому фоновое обновление затёрло бы выбор пользователя.
+
+## Фаза 0. Фундамент — сделана
+
+| Задача | Результат |
+|---|---|
+| 0.1 Реестр | `ProviderRegistry` (уникальные id и корни) и `CleaningCoordinator` (по модели на провайдера, активный провайдер, общий замок «идёт очистка»). |
+| 0.2 Allowlist из деклараций | Провайдер статически объявляет свои корни (`CacheRootDeclaring.allowlistRules`); `CacheRootAllowlist.standard` собирается из деклараций встроенных провайдеров, а не из рантайм-данных. |
+| 0.3 `reservoirPolicy` | `.pending` не может оказаться внутри бандла проекта (`.fcpbundle`, `.prproj`, `.drp`, `.aep` и т. п.); для таких корней нужна явная папка-резервуар вне бандла на том же томе. |
+| 0.4 Тихий `refresh(reason:)` | Сохраняет выбор, диалог подтверждения и превью; применяет результат только если он изменился и не устарел. |
+
+Не вошло в фазу 0 (перенесено): общий `ProviderError` вместо `CapCutScannerError` в `CleaningViewModel.state(for:)`, `scan(only:)` для инкрементального рескана, набор bundle ID вместо одного (нужно Adobe).
+
+## Фаза 1. FileWatcher (M)
+
+- FSEvents (`FSEventStreamCreate` + dispatch queue), а не `DispatchSourceFileSystemObject` (один fd, нерекурсивен).
+- `CacheWatching` в `AppCore` с `AsyncStream<WatchEvent>`, реализация на FSEvents и фейк для тестов.
+- Путь события → верхнеуровневая категория → dirty; рескан только грязных категорий (`scan(only:)`), результат применяется через `refresh(reason: .fileSystemChange)`.
+- Дебаунс: trailing 3 с, максимум ожидания 30 с. `MustScanSubDirs` / `UserDropped` / `RootChanged` → полный рескан. Корня нет → следим за родителем. Отключение тома → `NSWorkspace.didUnmountNotification`.
+- Нагрузка: пока редактор запущен, очистка заблокирована, размеры обновляем не чаще раза в 15 с; панель закрыта → копим dirty-флаги и пересчитываем при открытии; Low Power Mode и thermal state удлиняют интервалы; собственные события stage / commit / undo игнорируются (счётчик поколений); состояние запуска редактора — через `didLaunch` / `didTerminateApplicationNotification`, а не опрос.
+
+## Фаза 2. Adobe: Premiere Pro и After Effects (L)
+
+Одна «семья» с общим Media Cache.
+
+| Что | Путь (гипотеза) | Статус |
+|---|---|---|
+| Media Cache Files (`.cfa`, `.pek`) и Media Cache DB | `~/Library/Application Support/Adobe/Common/Media Cache Files`, `.../Media Cache` | очищаемо, БД вместе с файлами |
+| Disk Cache After Effects | `~/Library/Caches/Adobe/After Effects/<версия>/Disk Cache` | очищаемо |
+| Video / Audio Previews | рядом с проектом или на Scratch Disk | очищаемо; путь задаёт проект |
+| Auto-Save, `.prproj`, `.aep` | рядом с проектом | protected всегда |
+
+- Файлы проектов не читаем: Scratch Disk пользователь выбирает вручную, папка принимается только с ожидаемой структурой (`*Video Previews`, `*Audio Previews`).
+- Bundle ID по префиксу `com.adobe.PremierePro.*`, `com.adobe.AfterEffects`, плюс Media Encoder и Dynamic Link.
+- Масштаб (десятки ГБ, миллионы файлов): лимит глубины, стриминг размера.
+
+## Фаза 3. Final Cut Pro и DaVinci Resolve (L, по одному)
+
+**Final Cut Pro** (`com.apple.FinalCut`): кеш внутри `.fcpbundle`. Очищаемо: `Render Files`, `Transcoded Media/Proxy Media` и `Optimized Media`, `Analysis Files`. Никогда: `Original Media`. `.pending` — только в явной папке вне бандла на том же томе (`reservoirPolicy = .explicit`); если не получается — только показ без удаления.
+
+**DaVinci Resolve** (`com.blackmagic-design.DaVinciResolve`): `CacheClip`, `ProxyMedia`, Gallery stills. Путь настраивается пользователем и хранится в базе Resolve, которую мы не читаем, поэтому папка выбирается вручную с проверкой структуры. База проектов, `.drp` и бэкапы — protected.
+
+## Фаза 4. Меню-бар (M–L)
+
+1. Динамический label: иконка + размер или индикатор (нужны данные фазы 1).
+2. Список провайдеров в панели: свёрнутые секции «CapCut · Premiere …» и «Очистить всё безопасное».
+3. Настройки из футера панели — в отдельное окно.
+4. `NSStatusItem` + `NSPopover` вместо `MenuBarExtra`: правый клик с `NSMenu`, template-иконка с бейджем, надёжный фокус (сейчас в `MenuBarPanel` костыль на `didBecomeKeyNotification`).
+5. Панель у выреза остаётся быстрым путём; на Mac с заполненной строкой меню иконка прячется за вырезом.
+
+## Порядок
+
+| # | Что | Размер | Зависит от |
+|---|---|---|---|
+| P0 | Фаза 0 | S–M | — |
+| P1 | Фаза 1 | M | P0 |
+| P1 | Замеры путей Adobe / FCP / Resolve | S | — |
+| P2 | Фаза 2 | L | P0, замеры |
+| P3 | Фаза 3 | L | P0, P2 |
+| P3 | Фаза 4 | M–L | P1, P2 |
+
+## Риски
+
+- Правило 9 из `CLAUDE.md` (не читать CapCut `Projects`) распространяется на папки проектов каждого редактора.
+- Внешние тома и Scratch Disk могут потребовать Full Disk Access или доступ к съёмным томам: `CapCutAccess` → общий `CacheAccess`.
+- Стресс-тесты и `Debug*`-симуляции без явной просьбы не запускаем.
