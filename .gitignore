@@ -32,3 +32,8 @@ promo-video/
 .idea/
 .vscode/
 *.swp
+
+# Telegram bot (Tools/TelegramBot)
+.venv/
+__pycache__/
+Tools/TelegramBot/bot.log
