@@ -1,6 +1,11 @@
 import Darwin
 import Foundation
 
+/// A provider type that states, at compile time, which cache roots it may ever clean.
+public protocol CacheRootDeclaring {
+    static var allowlistRules: [CacheRootAllowlist.Rule] { get }
+}
+
 /// The only cache roots `SafeDeleter` will work in, checked after symlink resolution.
 ///
 /// A `CacheLocation` comes from a provider and, in Debug builds, from `APP_CAPCUT_USER_DATA`; this list is
@@ -19,15 +24,19 @@ public struct CacheRootAllowlist: Sendable {
         self.rules = rules
     }
 
-    /// CapCut's cache, the dev sandbox clone (`Scripts/dev-sandbox.sh`) and the per-user temporary folder
-    /// (test fixtures). The home folder comes from the account database, not from `$HOME`.
+    /// Rules declared by `providers` (each provider type states its own roots statically) and, optionally, the
+    /// per-user temporary folder (test fixtures). Nothing is read from a provider *instance*, so a wrong
+    /// runtime `CacheLocation` can never widen the list.
+    public init(declaring providers: [any CacheRootDeclaring.Type], includingTemporaryDirectory: Bool = false) {
+        var rules = providers.flatMap { $0.allowlistRules }
+        if includingTemporaryDirectory { rules.append(.inside(FileManager.default.temporaryDirectory)) }
+        self.init(rules: rules)
+    }
+
+    /// The roots declared by the built-in providers (`ProviderRegistry.builtInDeclarations`) plus the per-user
+    /// temporary folder (test fixtures). The home folder comes from the account database, not from `$HOME`.
     public static var standard: CacheRootAllowlist {
-        let home = accountHomeDirectory
-        return CacheRootAllowlist(rules: [
-            .exactly(home.appendingPathComponent("Movies/CapCut/User Data/Cache", isDirectory: true)),
-            .exactly(home.appendingPathComponent("capcut-sandbox-data/Cache", isDirectory: true)),
-            .inside(FileManager.default.temporaryDirectory),
-        ])
+        CacheRootAllowlist(declaring: ProviderRegistry.builtInDeclarations, includingTemporaryDirectory: true)
     }
 
     /// `true` when `root` (resolved here) matches one of the rules.
@@ -49,7 +58,8 @@ public struct CacheRootAllowlist: Sendable {
         url.resolvingSymlinksInPath().standardizedFileURL
     }
 
-    private static var accountHomeDirectory: URL {
+    /// The account's home folder from the user database, not from `$HOME`.
+    public static var accountHomeDirectory: URL {
         if let entry = getpwuid(getuid()), let directory = entry.pointee.pw_dir {
             return URL(fileURLWithPath: String(cString: directory), isDirectory: true)
         }
