@@ -147,6 +147,9 @@ public final class CleaningViewModel {
         case manual
     }
 
+    /// Set by the app: called with `true` when a panel shows this model and `false` when it closes. Drives
+    /// `CacheWatchController` (no refreshes while nothing is on screen).
+    @ObservationIgnored public var panelVisibilityChanged: (@MainActor (Bool) -> Void)?
     /// Set by `CleaningCoordinator`: a reason why another provider's cleaning blocks this one, or `nil`.
     @ObservationIgnored public var blockingReasonProvider: (@MainActor () -> String?)?
     /// Bumped by every scan; a quiet refresh whose number is no longer current is discarded.
@@ -299,7 +302,10 @@ public final class CleaningViewModel {
 
     public func gestureDragBegan() { cleaningStage.send(.dragBegan) }
     public func gestureDragCancelled() { cleaningStage.send(.dragCancelled) }
-    public func panelDidClose() { cleaningStage.send(.panelClosed) }
+    public func panelDidClose() {
+        cleaningStage.send(.panelClosed)
+        panelVisibilityChanged?(false)
+    }
     public func spaceDidChange() { cleaningStage.send(.spaceChanged) }
 
     public var canPreview: Bool { state == .ready && !selectedCategories.isEmpty && !isWorking && !isScanning }
@@ -311,6 +317,7 @@ public final class CleaningViewModel {
     /// Call whenever the panel becomes visible: refreshes the running/disk status and scans once per app run.
     /// The first time, it also clears undo reservoirs left by an earlier session (quit during an undo window).
     public func panelDidAppear() async {
+        panelVisibilityChanged?(true)
         await refreshEnvironmentInBackground()
         if !didPurgeReservoirs {
             didPurgeReservoirs = true

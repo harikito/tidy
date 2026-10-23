@@ -39,6 +39,7 @@ struct MenuBarPanel: View {
         .padding(14)
         .frame(width: 340)
         .task { await model.panelDidAppear() }
+        .onDisappear { model.panelDidClose() }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             Task { await model.panelDidAppear() }
         }

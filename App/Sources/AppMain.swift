@@ -46,6 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return SystemHaptics()
     }
     private var notch: NotchController?
+    private var watchers: [CacheWatchController] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG
@@ -54,6 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         #endif
+        startWatchingCaches()
         let notch = NotchController(model: model, settings: settings, haptics: haptics)
         notch.start()
         self.notch = notch
@@ -65,6 +67,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { await DebugGestureSim.run(controller: notch, model: model) }
         }
         #endif
+    }
+}
+
+extension AppDelegate {
+    /// Live size updates: one FSEvents watcher per provider, applied quietly while a panel is open.
+    fileprivate func startWatchingCaches() {
+        watchers = coordinator.models.map { model in
+            let watcher = CacheWatchController(model: model)
+            model.panelVisibilityChanged = { [weak watcher] visible in watcher?.setPanelVisible(visible) }
+            watcher.start()
+            return watcher
+        }
     }
 }
 
