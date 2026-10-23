@@ -16,6 +16,8 @@ public enum RejectionReason: String, Sendable, Codable, CaseIterable {
     case appRunning
     /// The folder is not on the provider's known-safe list.
     case unknownCategory
+    /// The undo reservoir for this cache would be inside a project bundle or the cache itself.
+    case unsafeReservoir
 
     /// One-line explanation suitable for showing to a user.
     public var explanation: String {
@@ -27,6 +29,7 @@ public enum RejectionReason: String, Sendable, Codable, CaseIterable {
         case .missing: "Уже не существует."
         case .appRunning: "Приложение запущено, сначала закройте его."
         case .unknownCategory: "Неизвестная папка, не трогаем."
+        case .unsafeReservoir: "Нет безопасного места для отмены (внутри проекта), не трогаем."
         }
     }
 }

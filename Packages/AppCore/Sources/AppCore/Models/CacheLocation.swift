@@ -10,10 +10,15 @@ public struct CacheLocation: Sendable, Hashable {
     public let appBundleID: String?
     /// Human-readable name used in the deletion journal.
     public let displayName: String
+    /// Where the undo reservoir (`.pending-<uuid>`) is created; never inside a project bundle.
+    public let reservoirPolicy: ReservoirPolicy
 
-    public init(rootURL: URL, appBundleID: String?, displayName: String) {
+    public init(
+        rootURL: URL, appBundleID: String?, displayName: String, reservoirPolicy: ReservoirPolicy = .siblingOfRoot
+    ) {
         self.rootURL = rootURL
         self.appBundleID = appBundleID
         self.displayName = displayName
+        self.reservoirPolicy = reservoirPolicy
     }
 }

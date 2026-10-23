@@ -25,5 +25,7 @@ public enum DeletionError: Error, Equatable, Sendable {
     case restoreFailed(URL, String)
     /// The pending folder is not where `SafeDeleter` created it.
     case unsafePendingLocation(URL)
+    /// The undo reservoir would land inside a project bundle, inside the cache root, or in an unusable folder.
+    case unsafeReservoirLocation(URL)
     case commitFailed(URL, String)
 }

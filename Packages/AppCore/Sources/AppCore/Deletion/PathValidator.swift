@@ -5,6 +5,7 @@ enum PathValidator {
     private static let protectedExtensions: Set<String> = [
         "mp4", "m4v", "mov", "mkv", "avi", "webm", "mxf",
         "prproj", "drp", "draft", "aep", "fcpbundle", "fcpxml", "veg",
+        "aepx", "dra", "fcpxmld", "imovielibrary",
     ]
     private static let protectedNames: Set<String> = ["projects"]
     private static let protectedPrefixes = ["draft_"]
@@ -55,6 +56,18 @@ enum PathValidator {
         let rootComponents = resolvedRoot.pathComponents
         let components = candidateURL(for: url).pathComponents
         return components.count > rootComponents.count && Array(components.prefix(rootComponents.count)) == rootComponents
+    }
+
+    /// True when `url` or any folder above it is a project container (`.fcpbundle`, `.prproj`, ...), by name.
+    static func isInsideProjectContainer(_ url: URL) -> Bool {
+        url.pathComponents.contains { protectedExtensions.contains(($0.lowercased() as NSString).pathExtension) }
+    }
+
+    /// True when `url` is a real directory (a symlink is not followed and does not count).
+    static func isRealDirectory(_ url: URL) -> Bool {
+        guard let type = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType
+        else { return false }
+        return type == .typeDirectory
     }
 
     /// True when something (including a dangling symlink) exists at the path itself.

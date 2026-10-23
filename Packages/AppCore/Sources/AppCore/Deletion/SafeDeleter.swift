@@ -41,12 +41,15 @@ public actor SafeDeleter {
     public func plan(entries: [CacheEntry], in location: CacheLocation) async -> DeletionPlan {
         let running = isRunning(location)
         let rootAllowed = trustedRoot(location) != nil
+        let reservoirAllowed = (try? reservoirParent(for: location)) != nil
         var accepted: [(entry: CacheEntry, components: [String])] = []
         var rejected: [RejectedItem] = []
 
         for entry in entries {
             if !rootAllowed {
                 rejected.append(RejectedItem(url: entry.url, reason: .outsideWhitelist))
+            } else if !reservoirAllowed {
+                rejected.append(RejectedItem(url: entry.url, reason: .unsafeReservoir))
             } else if running {
                 rejected.append(RejectedItem(url: entry.url, reason: .appRunning))
             } else if let reason = PathValidator.rejection(for: entry.url, root: location.rootURL) {
@@ -95,7 +98,7 @@ public actor SafeDeleter {
         guard let root = trustedRoot(location) else { throw DeletionError.invalidLocation(location.rootURL) }
         var (movable, skipped) = try revalidate(plan)
 
-        let pendingParent = root.deletingLastPathComponent()
+        let pendingParent = try ReservoirLocator.parent(for: location, resolvedRoot: root)
         for item in movable where !Self.sameVolume(PathValidator.candidateURL(for: item.url), pendingParent) {
             throw DeletionError.crossVolume(item.url)
         }
@@ -269,13 +272,13 @@ public actor SafeDeleter {
         var orphans: [OrphanedPending] = []
 
         for location in locations {
-            guard let root = trustedRoot(location),
+            guard let parent = try? reservoirParent(for: location),
                   let siblings = try? fileManager.contentsOfDirectory(
-                      at: root.deletingLastPathComponent(), includingPropertiesForKeys: nil, options: []
+                      at: parent, includingPropertiesForKeys: nil, options: []
                   )
             else { continue }
             for url in siblings where url.lastPathComponent.hasPrefix(UndoReservoir.prefix) {
-                guard !tracked.contains(url.standardizedFileURL.path), Self.isRealDirectory(url) else { continue }
+                guard !tracked.contains(url.standardizedFileURL.path), PathValidator.isRealDirectory(url) else { continue }
                 let items = (try? fileManager.contentsOfDirectory(at: url, includingPropertiesForKeys: nil, options: [])) ?? []
                 orphans.append(OrphanedPending(location: location, pendingURL: url, items: items))
                 journal.record(.init(
@@ -298,9 +301,9 @@ public actor SafeDeleter {
         allowsItemNamed: @Sendable (String) -> Bool
     ) async -> ReservoirPurgeReport {
         var report = ReservoirPurgeReport()
-        guard let root = trustedRoot(location),
+        guard let parent = try? reservoirParent(for: location),
               let siblings = try? FileManager.default.contentsOfDirectory(
-                  at: root.deletingLastPathComponent(), includingPropertiesForKeys: nil, options: []
+                  at: parent, includingPropertiesForKeys: nil, options: []
               )
         else { return report }
         let tracked = trackedReservoirPaths()
@@ -342,6 +345,12 @@ public actor SafeDeleter {
     private func trustedRoot(_ location: CacheLocation) -> URL? {
         guard let root = PathValidator.resolvedRoot(location.rootURL), allowlist.permits(root) else { return nil }
         return root
+    }
+
+    /// Where `location`'s `.pending-<uuid>` folders live; throws when that would be inside a project bundle.
+    private func reservoirParent(for location: CacheLocation) throws -> URL {
+        guard let root = trustedRoot(location) else { throw DeletionError.invalidLocation(location.rootURL) }
+        return try ReservoirLocator.parent(for: location, resolvedRoot: root)
     }
 
     /// Stage-time re-check of every planned item. A vanished item is skipped (nothing to free, nothing to
@@ -398,12 +407,12 @@ public actor SafeDeleter {
         var stored = try pendingReceipt(id)
         cancelScheduledCommit(id)
 
-        guard let root = trustedRoot(stored.location) else { throw DeletionError.invalidLocation(stored.location.rootURL) }
+        guard trustedRoot(stored.location) != nil else { throw DeletionError.invalidLocation(stored.location.rootURL) }
         let pending = stored.pendingURL.standardizedFileURL
-        let expectedParent = root.deletingLastPathComponent().pathComponents
+        let expectedParent = try reservoirParent(for: stored.location).pathComponents
         guard pending.lastPathComponent.hasPrefix(UndoReservoir.prefix),
               pending.deletingLastPathComponent().resolvingSymlinksInPath().pathComponents == expectedParent,
-              Self.isRealDirectory(pending)
+              PathValidator.isRealDirectory(pending)
         else { throw DeletionError.unsafePendingLocation(stored.pendingURL) }
         // Every item must live directly inside the pending folder; checked before anything is removed.
         for item in stored.items where item.stagedURL.deletingLastPathComponent().standardizedFileURL.path != pending.path {
@@ -478,12 +487,6 @@ public actor SafeDeleter {
               let b = try? rhs.resourceValues(forKeys: [.volumeIdentifierKey]).volumeIdentifier
         else { return false }
         return a.isEqual(b)
-    }
-
-    private static func isRealDirectory(_ url: URL) -> Bool {
-        guard let type = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType
-        else { return false }
-        return type == .typeDirectory
     }
 
     /// Removes a folder only if it is empty, so a failed rollback can never destroy staged data.
