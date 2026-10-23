@@ -1,6 +1,6 @@
 # Roadmap: поддержка редакторов, FileWatcher, меню-бар
 
-Составлен 2026-10-24 по аудиту кода. Фаза 0 реализована, остальные — план.
+Составлен 2026-10-24 по аудиту кода. Фазы 0 и 1 реализованы, остальные — план.
 
 > Пути кеша Adobe, Final Cut Pro и DaVinci Resolve ниже взяты из общих знаний и **не проверены замерами**.
 > Перед кодом каждой фазы 2–3 нужен read-only замер (как `docs/research/capcut-paths.md`, скрипты `Scripts/measure-*`).
@@ -23,7 +23,13 @@
 
 Не вошло в фазу 0 (перенесено): общий `ProviderError` вместо `CapCutScannerError` в `CleaningViewModel.state(for:)`, `scan(only:)` для инкрементального рескана, набор bundle ID вместо одного (нужно Adobe).
 
-## Фаза 1. FileWatcher (M)
+## Фаза 1. FileWatcher (M) — сделана, кроме `scan(only:)`
+
+Реализовано (`Packages/AppCore/Sources/AppCore/Watching/`): `CacheWatching` + `FSEventsCacheWatcher`, `CacheEventMapper` (путь → верхнеуровневая категория), `RefreshScheduler` (дебаунс 3 с / максимум 30 с, не чаще раза в 15 с при запущенном редакторе, растяжение при Low Power / thermal), `CacheWatchController` (подключён в `AppDelegate`, панели сообщают видимость через `panelVisibilityChanged`).
+
+Отложено: `scan(only:)`. Сейчас грязные категории копятся и передаются планировщиком, но рескан полный (`refresh(reason: .fileSystemChange)`); инкрементальный рескан требует изменения `CapCutScanner` и `CacheProvider`. Если одна модель показана и в меню-баре, и у выреза, закрытие одной панели считается закрытием обеих (обновление просто откладывается до следующего открытия).
+
+План фазы (как был задан):
 
 - FSEvents (`FSEventStreamCreate` + dispatch queue), а не `DispatchSourceFileSystemObject` (один fd, нерекурсивен).
 - `CacheWatching` в `AppCore` с `AsyncStream<WatchEvent>`, реализация на FSEvents и фейк для тестов.
