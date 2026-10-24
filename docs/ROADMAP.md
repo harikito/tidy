@@ -54,7 +54,9 @@
 - Bundle ID по префиксу `com.adobe.PremierePro.*`, `com.adobe.AfterEffects`, плюс Media Encoder и Dynamic Link.
 - Масштаб (десятки ГБ, миллионы файлов): лимит глубины, стриминг размера.
 
-## Фаза 3. Final Cut Pro и DaVinci Resolve (L, по одному)
+## Фаза 3. Final Cut Pro и DaVinci Resolve (L, по одному) — перенесена на v2.1+
+
+Решение CEO (2026-10-24): v2.0 выходит с CapCut и Adobe; FCP и Resolve — после замеров на железе с установленными редакторами.
 
 **Final Cut Pro** (`com.apple.FinalCut`): кеш внутри `.fcpbundle`. Очищаемо: `Render Files`, `Transcoded Media/Proxy Media` и `Optimized Media`, `Analysis Files`. Никогда: `Original Media`. `.pending` — только в явной папке вне бандла на том же томе (`reservoirPolicy = .explicit`); если не получается — только показ без удаления.
 

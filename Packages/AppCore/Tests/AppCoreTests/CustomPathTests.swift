@@ -23,6 +23,13 @@ private struct Sandbox {
         return url
     }
 
+    /// A folder that looks like a CapCut cache: it holds one folder the provider would clean.
+    func cacheFolder(_ relative: String) throws -> URL {
+        let url = try folder(relative)
+        try put("x", "prerender/a.bin", in: url)
+        return url
+    }
+
     func put(_ text: String, _ relative: String, in root: URL) throws {
         let url = root.appendingPathComponent(relative)
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -79,8 +86,8 @@ final class CustomPathValidatorTests: XCTestCase {
             let url = try box.folder("Users/tester/\(name)")
             XCTAssertEqual(rejection(url, validator: validator), .userFolder, name)
         }
-        // A real subfolder of Movies is allowed.
-        XCTAssertNil(rejection(try box.folder("Users/tester/Movies/CapCutCache"), validator: validator))
+        // Subfolders of a standard user folder are refused too: that is where sources live.
+        XCTAssertEqual(rejection(try box.folder("Users/tester/Movies/CapCutCache"), validator: validator), .userFolder)
     }
 
     func testRefusesProjectNamedComponents() throws {
@@ -145,7 +152,7 @@ final class CustomCachePathTests: XCTestCase {
 
     func testRegistryAddsAcceptedPathsAndReportsRefusedOnes() throws {
         let box = try sandbox()
-        let good = CustomCachePath(kind: .capCut, url: try box.folder("ssd/capcut-cache"))
+        let good = CustomCachePath(kind: .capCut, url: try box.cacheFolder("ssd/capcut-cache"))
         let nested = CustomCachePath(kind: .capCut, url: try box.folder("ssd/capcut-cache/inner"))
         let system = CustomCachePath(kind: .capCut, url: URL(fileURLWithPath: "/usr"))
         let base = ProviderRegistry.builtIn(capCutUserDataURL: try box.folder("User Data"))
@@ -160,7 +167,7 @@ final class CustomCachePathTests: XCTestCase {
         let box = try sandbox()
         let root = try box.folder("ssd/capcut-cache")
         try box.put("p", "prerender/a.bin", in: root)
-        try box.put("d", "cloudDraft/c.json", in: root)
+        try box.put("d", "importcache3/c.json", in: root)
         try box.put("m", "mystery/m.bin", in: root)
         let path = CustomCachePath(kind: .capCut, url: root)
         let provider = try XCTUnwrap(CustomCacheProvider(path: path, validator: CustomPathValidator()))
@@ -168,13 +175,13 @@ final class CustomCachePathTests: XCTestCase {
         let scan = try await provider.scan()
         let safety = Dictionary(uniqueKeysWithValues: scan.categories.map { ($0.name, $0.safety) })
 
-        XCTAssertEqual(safety, ["prerender": .safeToClear, "cloudDraft": .protected, "mystery": .unknown])
+        XCTAssertEqual(safety, ["prerender": .safeToClear, "importcache3": .protected, "mystery": .unknown])
     }
 
     func testIdIsStableAndUniquePerFolder() throws {
         let box = try sandbox()
-        let first = CustomCachePath(kind: .capCut, url: try box.folder("a/cache"))
-        let second = CustomCachePath(kind: .capCut, url: try box.folder("b/cache"))
+        let first = CustomCachePath(kind: .capCut, url: try box.cacheFolder("a/cache"))
+        let second = CustomCachePath(kind: .capCut, url: try box.cacheFolder("b/cache"))
         let validator = CustomPathValidator()
         let provider = try XCTUnwrap(CustomCacheProvider(path: first, validator: validator))
         XCTAssertEqual(provider.id, CustomCacheProvider(path: first, validator: validator)?.id)
@@ -183,7 +190,7 @@ final class CustomCachePathTests: XCTestCase {
 
     func testAllowlistPermitsCustomRootOnlyAfterAdding() throws {
         let box = try sandbox()
-        let root = try box.folder("ssd/capcut-cache")
+        let root = try box.cacheFolder("ssd/capcut-cache")
         let path = CustomCachePath(kind: .capCut, url: root)
         let provider = try XCTUnwrap(CustomCacheProvider(path: path, validator: CustomPathValidator()))
         XCTAssertFalse(CacheRootAllowlist(rules: []).permits(root))
@@ -364,7 +371,7 @@ final class CleaningServiceExclusionTests: XCTestCase {
         addTeardownBlock { box.cleanUp() }
         let root = try box.folder("ssd/capcut")
         try box.put("p", "prerender/a.bin", in: root)
-        try box.put("c", "cloudDraft/c.json", in: root)
+        try box.put("c", "importcache3/c.json", in: root)
         let path = CustomCachePath(kind: .capCut, url: root)
         let provider = try XCTUnwrap(CustomCacheProvider(path: path, validator: CustomPathValidator()))
         let deleter = SafeDeleter(
@@ -377,7 +384,7 @@ final class CleaningServiceExclusionTests: XCTestCase {
         _ = try await service.stage(plan: plan)
 
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("prerender").path))
-        XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent("cloudDraft/c.json").path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent("importcache3/c.json").path))
     }
 }
 
@@ -386,7 +393,7 @@ final class CoordinatorCustomPathsTests: XCTestCase {
     func testStandardCoordinatorAddsValidCustomPathsAndReportsRefusedOnes() throws {
         let box = try Sandbox()
         addTeardownBlock { box.cleanUp() }
-        let good = CustomCachePath(kind: .capCut, url: try box.folder("ssd/capcut-cache"))
+        let good = CustomCachePath(kind: .capCut, url: try box.cacheFolder("ssd/capcut-cache"))
         let bad = CustomCachePath(kind: .capCut, url: URL(fileURLWithPath: "/System"))
         let config = CustomPathsConfig(paths: [good, bad], exclusions: ExclusionRules(names: ["effect"]))
 
@@ -397,5 +404,97 @@ final class CoordinatorCustomPathsTests: XCTestCase {
         XCTAssertEqual(coordinator.models.count, 2)
         XCTAssertTrue(coordinator.models[1].provider is CustomCacheProvider)
         XCTAssertEqual(coordinator.rejectedCustomPaths.map(\.reason), [.systemDirectory])
+    }
+}
+
+final class CustomPathHardeningTests: XCTestCase {
+    private func sandbox() throws -> Sandbox {
+        let box = try Sandbox()
+        addTeardownBlock { box.cleanUp() }
+        return box
+    }
+
+    private func rejection(_ url: URL, kind: CustomCacheKind? = nil, validator: CustomPathValidator = CustomPathValidator())
+        -> CustomPathRejection? {
+        if case .failure(let reason) = validator.validate(url, kind: kind) { return reason }
+        return nil
+    }
+
+    func testRootWithoutRecognisedFoldersIsNotACache() throws {
+        let box = try sandbox()
+        let wedding = try box.folder("Wedding")
+        try box.put("x", "Footage/a.mov", in: wedding)
+        XCTAssertEqual(rejection(wedding, kind: .capCut), .notACache)
+    }
+
+    func testRootNextToProjectsOrDraftsIsRefused() throws {
+        let box = try sandbox()
+        let userData = try box.cacheFolder("CapCut/User Data")
+        try box.put("x", "Projects/com.lveditor.draft/p/draft_info.json", in: userData)
+        XCTAssertEqual(rejection(userData, kind: .capCut), .projectData)
+        XCTAssertEqual(rejection(try box.folder("CapCut Drafts"), kind: .capCut), .projectData)
+    }
+
+    func testSafeFolderHoldingProjectFilesIsRefused() throws {
+        let box = try sandbox()
+        let root = try box.cacheFolder("ssd/cache")
+        try box.put("x", "music/Edit.prproj/data", in: root)
+        XCTAssertEqual(rejection(root, kind: .capCut), .projectData)
+    }
+
+    func testOddTopLevelPrefixesAreRefused() {
+        for path in ["/.nofollow/Users", "/.vol/1/2", "/Network/x", "/Users/someoneelse/stuff"] {
+            XCTAssertNotNil(rejection(URL(fileURLWithPath: path)), path)
+        }
+    }
+
+    func testStandardUserFolderIsRefusedAtAnyDepthAndAnyCase() throws {
+        let box = try sandbox()
+        let validator = CustomPathValidator(home: box.home)
+        XCTAssertEqual(rejection(try box.folder("Users/tester/Movies/CapCutCache"), validator: validator), .userFolder)
+        XCTAssertEqual(rejection(try box.folder("Users/tester/Documents/a/b"), validator: validator), .userFolder)
+        let upper = URL(fileURLWithPath: box.home.path.uppercased() + "/MOVIES")
+        XCTAssertNotNil(rejection(upper, validator: validator))
+        XCTAssertNil(rejection(try box.folder("Users/tester/CacheOnSSD"), validator: validator))
+    }
+
+    func testSwappedRootIsNotTrustedAndNothingIsPlanned() async throws {
+        let box = try sandbox()
+        let root = try box.cacheFolder("ssd/cache")
+        let elsewhere = try box.cacheFolder("elsewhere")
+        let path = CustomCachePath(kind: .capCut, url: root)
+        let provider = try XCTUnwrap(CustomCacheProvider(path: path, validator: CustomPathValidator()))
+        let categories = try await provider.scan().categories
+        let deleter = SafeDeleter(
+            runningChecker: NeverRunning(), journal: DeletionJournal(fileURL: box.base.appendingPathComponent("l.jsonl")),
+            allowlist: CacheRootAllowlist(rules: []).adding(customProviders: [provider])
+        )
+        let service = CleaningService(deleter: deleter)
+
+        try FileManager.default.moveItem(at: root, to: box.base.appendingPathComponent("moved"))
+        try FileManager.default.createSymbolicLink(at: root, withDestinationURL: elsewhere)
+
+        XCTAssertFalse(provider.isRootStillTrusted)
+        let plan = await service.plan(categories: categories, provider: provider)
+        XCTAssertTrue(plan.items.isEmpty)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: elsewhere.appendingPathComponent("prerender/a.bin").path))
+    }
+
+    func testScanDoesNotMeasureUnsafeFolders() async throws {
+        let box = try sandbox()
+        let root = try box.cacheFolder("ssd/cache")
+        try box.put(String(repeating: "m", count: 5000), "mystery/big.bin", in: root)
+        let provider = try XCTUnwrap(
+            CustomCacheProvider(path: CustomCachePath(kind: .capCut, url: root), validator: CustomPathValidator())
+        )
+        let mystery = try await provider.scan().categories.first { $0.name == "mystery" }
+        XCTAssertEqual(mystery?.allocatedBytes, 0)
+        XCTAssertEqual(mystery?.safety, .unknown)
+    }
+
+    func testExclusionMatchesDecomposedUnicodeName() {
+        let decomposed = "e\u{0301}ffect"  // e + combining acute
+        let rules = ExclusionRules(names: [decomposed])
+        XCTAssertTrue(rules.excludes(URL(fileURLWithPath: "/x/cache/\u{00E9}ffect")))
     }
 }

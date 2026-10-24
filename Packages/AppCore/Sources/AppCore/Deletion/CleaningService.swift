@@ -74,6 +74,11 @@ public actor CleaningService {
             if let reason = Self.rejection(forItemAt: item.url, provider: provider, exclusions: exclusions) {
                 throw DeletionError.planRejected(item.url, reason)
             }
+            let parent = item.url.deletingLastPathComponent()
+            let companions = provider.companionItemNames(ofCacheItemNamed: item.url.lastPathComponent)
+            if companions.contains(where: { exclusions.excludes(parent.appendingPathComponent($0)) }) {
+                throw DeletionError.planRejected(item.url, .excluded)
+            }
         }
         return try await deleter.stage(plan)
     }
@@ -148,6 +153,7 @@ public actor CleaningService {
     }
 
     private static func rejection(forItemAt url: URL, provider: any CacheProvider) -> RejectionReason? {
+        if let custom = provider as? CustomCacheProvider, !custom.isRootStillTrusted { return .outsideWhitelist }
         guard let root = PathValidator.resolvedRoot(provider.location.rootURL),
               PathValidator.candidateURL(for: url).deletingLastPathComponent().pathComponents == root.pathComponents
         else { return .outsideWhitelist }

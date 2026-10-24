@@ -68,7 +68,7 @@ public struct CustomCacheProvider: CacheProvider {
 
     /// `nil` unless `validator` accepts `path`; the provider then uses the resolved folder.
     public init?(path: CustomCachePath, validator: CustomPathValidator) {
-        guard case .success(let root) = validator.validate(path.url) else { return nil }
+        guard case .success(let root) = validator.validate(path.url, kind: path.kind) else { return nil }
         kind = path.kind
         id = "custom-\(path.kind.rawValue)-\(Self.stableHash(root.path))"
         displayName = "\(path.kind.displayName) (\(root.lastPathComponent))"
@@ -78,18 +78,27 @@ public struct CustomCacheProvider: CacheProvider {
         )
     }
 
+    /// `true` while the root is still the folder that was validated: a real folder (not swapped for a symlink),
+    /// and still in an acceptable place. `CleaningService` asks before every plan and stage.
+    public var isRootStillTrusted: Bool {
+        guard case .success(let resolved) = CustomPathValidator().validate(location.rootURL) else { return false }
+        return resolved.pathComponents == location.rootURL.pathComponents
+    }
+
     public func scan() async throws -> ProviderScan {
         let root = location.rootURL
-        guard PathValidator.isRealDirectory(root) else { throw CustomPathRejection.doesNotExist }
+        guard isRootStillTrusted else { throw CustomPathRejection.doesNotExist }
         let children = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
         var categories: [CacheCategory] = []
         for url in children where PathValidator.isRealDirectory(url) {
             let name = url.lastPathComponent
             if kind == .adobeMediaCache, name.lowercased() == AdobeCachePolicy.mediaCacheDatabaseName.lowercased() { continue }
             try Task.checkCancellation()
-            let size = DirectorySizer.measure(url)
+            // Only folders the provider would clean are opened; anything else is listed by name, never walked.
+            let isSafe = safety(ofCacheItemNamed: name) == .safeToClear
+            let size = isSafe ? DirectorySizer.measure(url) : nil
             categories.append(CacheCategory(
-                url: url, name: name, allocatedBytes: size.allocatedBytes, fileCount: size.fileCount,
+                url: url, name: name, allocatedBytes: size?.allocatedBytes ?? 0, fileCount: size?.fileCount ?? 0,
                 safety: safety(ofCacheItemNamed: name), summary: kind.summary(ofItemNamed: name)
             ))
         }

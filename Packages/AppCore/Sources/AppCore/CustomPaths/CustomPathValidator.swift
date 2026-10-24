@@ -20,6 +20,8 @@ public enum CustomPathRejection: Error, Equatable, Sendable {
     case userFolder
     /// A component is a project folder or file by name (`Projects`, `*.prproj`, `draft_*`, ...).
     case projectData
+    /// The folder holds no item the chosen kind of cache would recognise, so it is probably not that cache.
+    case notACache
     /// Equals, lies inside or contains a cache root that is already registered.
     case overlapsExistingRoot
 }
@@ -30,10 +32,6 @@ public enum CustomPathRejection: Error, Equatable, Sendable {
 /// inside it is left alone. This validator keeps the root itself away from places where even that would
 /// be too close to system files or user data.
 public struct CustomPathValidator: Sendable {
-    /// Top-level folders that are never a cache root, nor inside one.
-    private static let systemTopLevel: Set<String> = [
-        "system", "library", "applications", "usr", "bin", "sbin", "etc", "opt", "dev", "cores", "private", "var", "tmp",
-    ]
     /// Direct children of the home folder that are never a cache root.
     private static let homeFolders: Set<String> = [
         "desktop", "documents", "downloads", "movies", "music", "pictures", "public", "library", "applications",
@@ -55,7 +53,9 @@ public struct CustomPathValidator: Sendable {
     }
 
     /// The resolved folder to use as the cache root, or the reason it was refused.
-    public func validate(_ url: URL) -> Result<URL, CustomPathRejection> {
+    /// - Parameter kind: when given, the folder's content must also look like that kind of cache (see
+    ///   `contentRejection`). `nil` checks only the location, which is what a re-check before cleaning needs.
+    public func validate(_ url: URL, kind: CustomCacheKind? = nil) -> Result<URL, CustomPathRejection> {
         guard url.isFileURL, url.path.hasPrefix("/") else { return .failure(.notAbsoluteFilePath) }
         guard !url.pathComponents.contains("..") else { return .failure(.containsParentReference) }
 
@@ -76,47 +76,70 @@ public struct CustomPathValidator: Sendable {
         where Self.overlap(components, reserved.resolvingSymlinksInPath().standardizedFileURL.pathComponents) {
             return .failure(.overlapsExistingRoot)
         }
+        if let kind, let rejection = Self.contentRejection(of: resolved, kind: kind) { return .failure(rejection) }
         return .success(resolved)
     }
 
     // MARK: - Private
 
-    /// `nil` when `components` (resolved) is an acceptable place for a cache root.
+    /// `nil` when `components` (resolved) is an acceptable place for a cache root. Only the account's home
+    /// folder, a disk under `/Volumes` and the temporary folder qualify; every other top-level folder is
+    /// refused, so odd prefixes (`/.nofollow`, `/.vol`) cannot slip past the checks below.
     private func locationRejection(of components: [String]) -> CustomPathRejection? {
         guard components.count >= 2 else { return .systemDirectory }
+        let lowered = components.map { $0.lowercased() }
 
-        let homeComponents = home.resolvingSymlinksInPath().standardizedFileURL.pathComponents
-        if components.count <= homeComponents.count, Array(homeComponents.prefix(components.count)) == components {
+        let homeComponents = home.resolvingSymlinksInPath().standardizedFileURL.pathComponents.map { $0.lowercased() }
+        if lowered.count <= homeComponents.count, Array(homeComponents.prefix(lowered.count)) == lowered {
             return .homeOrAncestor
         }
-        if Array(components.prefix(homeComponents.count)) == homeComponents {
-            let relative = components.dropFirst(homeComponents.count).map { $0.lowercased() }
-            if relative.count == 1, Self.homeFolders.contains(relative[0]) || relative[0].hasPrefix(".") { return .userFolder }
-            // Shared containers one level into ~/Library (Application Support, Caches, Preferences, ...).
-            if relative.count == 2, relative[0] == "library" { return .userFolder }
+        if Array(lowered.prefix(homeComponents.count)) == homeComponents {
+            let relative = Array(lowered.dropFirst(homeComponents.count))
+            // Nothing inside a standard user folder (~/Movies/x, ~/Documents/x/y): that is where sources live.
+            if Self.homeFolders.contains(relative[0]) || relative[0].hasPrefix(".") { return .userFolder }
             return nil
         }
 
         // The per-user temporary folder is where test fixtures live; everything strictly inside it is fine.
-        let temp = temporaryDirectory.resolvingSymlinksInPath().standardizedFileURL.pathComponents
-        if components.count > temp.count, Array(components.prefix(temp.count)) == temp { return nil }
+        let temp = temporaryDirectory.resolvingSymlinksInPath().standardizedFileURL.pathComponents.map { $0.lowercased() }
+        if lowered.count > temp.count, Array(lowered.prefix(temp.count)) == temp { return nil }
 
-        switch components[1].lowercased() {
-        case "volumes":
-            switch components.count {
-            case 2: return .systemDirectory
-            case 3: return .volumeRoot
-            default: return nil
-            }
-        case "users": return .systemDirectory  // another account's home
-        case let top where Self.systemTopLevel.contains(top): return .systemDirectory
+        guard lowered[1] == "volumes" else { return .systemDirectory }
+        switch components.count {
+        case 2: return .systemDirectory
+        case 3: return .volumeRoot
         default: return nil
         }
     }
 
+    /// A custom root must look like the cache of `kind` and must not sit next to project data. Lists the root
+    /// and, one level down, the folders the provider would clean; never descends into anything else, so
+    /// `Projects` is never opened.
+    private static func contentRejection(of root: URL, kind: CustomCacheKind) -> CustomPathRejection? {
+        let fileManager = FileManager.default
+        guard let children = try? fileManager.contentsOfDirectory(atPath: root.path) else { return .doesNotExist }
+        if children.contains(where: isProjectName) { return .projectData }
+        let safe = children.filter { kind.safety(ofItemNamed: $0) == .safeToClear }
+        if safe.isEmpty { return .notACache }
+        for name in safe {
+            let folder = root.appendingPathComponent(name)
+            guard let inside = try? fileManager.contentsOfDirectory(atPath: folder.path) else { continue }
+            for entry in inside {
+                if PathValidator.isInsideProjectContainer(URL(fileURLWithPath: entry)) { return .projectData }
+                let nested = folder.appendingPathComponent(entry)
+                if PathValidator.isRealDirectory(nested),
+                   let deeper = try? fileManager.contentsOfDirectory(atPath: nested.path),
+                   deeper.contains(where: { PathValidator.isInsideProjectContainer(URL(fileURLWithPath: $0)) }) {
+                    return .projectData
+                }
+            }
+        }
+        return nil
+    }
+
     private static func isProjectName(_ name: String) -> Bool {
         let lowered = name.lowercased()
-        return lowered == "projects" || lowered.hasPrefix("draft_")
+        return lowered == "projects" || lowered.contains("draft")
     }
 
     private static func overlap(_ lhs: [String], _ rhs: [String]) -> Bool {

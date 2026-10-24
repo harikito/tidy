@@ -37,13 +37,19 @@ public struct ExclusionRules: Sendable, Codable, Equatable {
     /// the deleter does, and comparison is case-insensitive (default APFS), so a different spelling of an
     /// excluded path is still excluded.
     public func excludes(_ url: URL) -> Bool {
-        if names.contains(where: { $0.caseInsensitiveCompare(url.lastPathComponent) == .orderedSame }) { return true }
-        let item = PathValidator.candidateURL(for: url).pathComponents.map { $0.lowercased() }
+        let name = Self.normalized(url.lastPathComponent)
+        if names.contains(where: { Self.normalized($0) == name }) { return true }
+        let item = PathValidator.candidateURL(for: url).pathComponents.map(Self.normalized)
         return paths.contains { path in
             let excluded = URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL
-                .pathComponents.map { $0.lowercased() }
+                .pathComponents.map(Self.normalized)
             let shared = min(item.count, excluded.count)
             return !excluded.isEmpty && Array(item.prefix(shared)) == Array(excluded.prefix(shared))
         }
+    }
+
+    /// Case-insensitive, and the same letters compare equal whether stored precomposed or decomposed.
+    private static func normalized(_ text: String) -> String {
+        text.precomposedStringWithCanonicalMapping.lowercased()
     }
 }
