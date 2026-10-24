@@ -6,6 +6,8 @@ import AppCore
 struct NotchRootView: View {
     let state: NotchState
     let model: CleaningViewModel
+    /// Set in the app (editor strip and "Очистить всё безопасное"); `nil` in debug snapshots.
+    var coordinator: CleaningCoordinator?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -56,7 +58,7 @@ struct NotchRootView: View {
     }
 
     private var content: some View {
-        NotchPanelContent(state: state, model: model)
+        NotchPanelContent(state: state, model: model, coordinator: coordinator)
             .compositingGroup()
             .padding(.top, state.contentTopPadding)
             .padding(.horizontal, 18 + (state.isAttached ? Self.expandedEar : 0))
@@ -143,6 +145,7 @@ extension DiskUsageLevel {
 struct NotchPanelContent: View {
     let state: NotchState
     let model: CleaningViewModel
+    var coordinator: CleaningCoordinator?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHoveringCard = false
@@ -158,6 +161,9 @@ struct NotchPanelContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            if let coordinator, coordinator.hasChoice {
+                NotchEditorsBlock(coordinator: coordinator).padding(.bottom, 10)
+            }
             main
             if model.state == .ready, !model.cleanableCategories.isEmpty {
                 detailsGroup.padding(.top, detailsAllowed ? 10 : 0)
@@ -405,6 +411,41 @@ struct NotchPanelContent: View {
             }
         }
         .animation(NotchMotion.contentOut, value: model.commitFraction == nil)
+    }
+}
+
+/// Compact editor switcher (chips with what each can free) and "Очистить всё безопасное". Follows the same
+/// coordinator as the menu bar, so picking an editor or cleaning everything is reflected in both.
+private struct NotchEditorsBlock: View {
+    let coordinator: CleaningCoordinator
+
+    private var isLocked: Bool { coordinator.activeModel.isBusy || coordinator.isCleaningAll }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                ForEach(coordinator.editorRows) { row in
+                    Button {
+                        coordinator.select(providerID: row.id)
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(row.title)
+                            Text(row.detail).monospacedDigit().foregroundStyle(.secondary)
+                        }
+                        .font(.caption)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(row.isActive ? Color.accentColor.opacity(0.35) : Color.white.opacity(0.08), in: Capsule())
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isLocked && !row.isActive)
+                    .accessibilityAddTraits(row.isActive ? .isSelected : [])
+                }
+                Spacer(minLength: 0)
+            }
+            CleanAllView(coordinator: coordinator)
+        }
     }
 }
 

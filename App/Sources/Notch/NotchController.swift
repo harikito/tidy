@@ -117,7 +117,7 @@ final class NotchController {
         }
         state.gestures = gestures
         state.isDetailsExpanded = false
-        host?.rootView = NotchRootView(state: state, model: next)
+        host?.rootView = NotchRootView(state: state, model: next, coordinator: coordinator)
         if wasOpen { Task { await next.panelDidAppear() } }
     }
 
@@ -152,7 +152,7 @@ final class NotchController {
     private func makePanelIfNeeded() {
         guard panel == nil else { return }
         // The hosting view sits inside a plain container so SwiftUI never drives the window's size.
-        let host = PanelHostingView(rootView: NotchRootView(state: state, model: model))
+        let host = PanelHostingView(rootView: NotchRootView(state: state, model: model, coordinator: coordinator))
         self.host = host
         host.autoresizingMask = [.width, .height]
         let container = NSView()
