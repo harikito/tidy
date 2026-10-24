@@ -10,6 +10,8 @@ import Observation
 @Observable
 public final class CleaningCoordinator {
     public let registry: ProviderRegistry
+    /// Custom cache folders from the config that were refused (a stale or tampered entry), with the reason.
+    public let rejectedCustomPaths: [(path: CustomCachePath, reason: CustomPathRejection)]
     /// One model per provider, in registry order.
     public let models: [CleaningViewModel]
     public private(set) var activeModel: CleaningViewModel
@@ -23,9 +25,11 @@ public final class CleaningCoordinator {
 
     public init(
         registry: ProviderRegistry,
+        rejectedCustomPaths: [(path: CustomCachePath, reason: CustomPathRejection)] = [],
         makeModel: (any CacheProvider) -> CleaningViewModel = { CleaningViewModel.make(provider: $0) }
     ) {
         self.registry = registry
+        self.rejectedCustomPaths = rejectedCustomPaths
         let primary = makeModel(registry.first)
         let rest = registry.others.map(makeModel)
         models = [primary] + rest
@@ -44,11 +48,20 @@ public final class CleaningCoordinator {
 
     /// Production wiring: the built-in providers. `capCutUserDataURL` points CapCut at a test copy; Adobe is
     /// added from `adobeHomeURL` when given (the app passes the real home, and nothing on a test copy).
+    ///
+    /// `customPaths` adds the user's own cache folders and exclusion rules. Every path is validated again here;
+    /// the roots of the accepted ones, and only those, are added to the deleter's allowlist.
     public static func standard(
-        capCutUserDataURL: URL? = nil, adobeHomeURL: URL? = nil, undoWindow: Duration = .seconds(5)
+        capCutUserDataURL: URL? = nil, adobeHomeURL: URL? = nil, undoWindow: Duration = .seconds(5),
+        customPaths: CustomPathsConfig = CustomPathsConfig()
     ) -> CleaningCoordinator {
-        CleaningCoordinator(registry: .builtIn(capCutUserDataURL: capCutUserDataURL, adobeHomeURL: adobeHomeURL)) {
-            CleaningViewModel.make(provider: $0, undoWindow: undoWindow)
+        let base = ProviderRegistry.builtIn(capCutUserDataURL: capCutUserDataURL, adobeHomeURL: adobeHomeURL)
+        let custom = base.addingCustom(customPaths.paths)
+        let allowlist = CacheRootAllowlist.standard.adding(customProviders: custom.registry.customProviders)
+        return CleaningCoordinator(registry: custom.registry, rejectedCustomPaths: custom.rejected) {
+            CleaningViewModel.make(
+                provider: $0, undoWindow: undoWindow, allowlist: allowlist, exclusions: customPaths.exclusions
+            )
         }
     }
 

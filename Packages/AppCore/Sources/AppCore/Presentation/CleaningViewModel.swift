@@ -188,10 +188,14 @@ public final class CleaningViewModel {
     }
 
     /// Production wiring for any provider: its own `CleaningService` (the progress stream has one consumer).
-    public static func make(provider: any CacheProvider, undoWindow: Duration = .seconds(5)) -> CleaningViewModel {
+    /// `allowlist` must include the roots of custom providers; `exclusions` are the user's skip rules.
+    public static func make(
+        provider: any CacheProvider, undoWindow: Duration = .seconds(5),
+        allowlist: CacheRootAllowlist = .standard, exclusions: ExclusionRules = .none
+    ) -> CleaningViewModel {
         CleaningViewModel(
             provider: provider,
-            service: CleaningService(),
+            service: CleaningService(deleter: SafeDeleter(allowlist: allowlist), exclusions: exclusions),
             runningChecker: WorkspaceRunningAppChecker(),
             diskSpaceProvider: VolumeDiskSpaceProvider(),
             undoWindow: undoWindow

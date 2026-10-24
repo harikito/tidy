@@ -380,3 +380,22 @@ final class CleaningServiceExclusionTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent("cloudDraft/c.json").path))
     }
 }
+
+@MainActor
+final class CoordinatorCustomPathsTests: XCTestCase {
+    func testStandardCoordinatorAddsValidCustomPathsAndReportsRefusedOnes() throws {
+        let box = try Sandbox()
+        addTeardownBlock { box.cleanUp() }
+        let good = CustomCachePath(kind: .capCut, url: try box.folder("ssd/capcut-cache"))
+        let bad = CustomCachePath(kind: .capCut, url: URL(fileURLWithPath: "/System"))
+        let config = CustomPathsConfig(paths: [good, bad], exclusions: ExclusionRules(names: ["effect"]))
+
+        let coordinator = CleaningCoordinator.standard(
+            capCutUserDataURL: try box.folder("User Data"), customPaths: config
+        )
+
+        XCTAssertEqual(coordinator.models.count, 2)
+        XCTAssertTrue(coordinator.models[1].provider is CustomCacheProvider)
+        XCTAssertEqual(coordinator.rejectedCustomPaths.map(\.reason), [.systemDirectory])
+    }
+}

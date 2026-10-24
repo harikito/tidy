@@ -18,7 +18,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         capCutUserDataURL: AppEnvironment.capCutUserDataOverride,
         // Adobe is read from the real home folder; a debug run on a CapCut test copy stays isolated from it.
         adobeHomeURL: AppEnvironment.capCutUserDataOverride == nil ? CacheRootAllowlist.accountHomeDirectory : nil,
-        undoWindow: AppEnvironment.debugUndoWindow
+        undoWindow: AppEnvironment.debugUndoWindow,
+        // Custom cache folders and exclusions; not applied on a CapCut test copy, which must stay isolated.
+        customPaths: AppEnvironment.capCutUserDataOverride == nil ? CustomPathsConfig.load() : CustomPathsConfig()
     )
     var model: CleaningViewModel { coordinator.activeModel }
     let settings = AppSettings()
