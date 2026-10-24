@@ -6,6 +6,8 @@
 > Перед кодом каждой фазы 2–3 нужен read-only замер (как `docs/research/capcut-paths.md`, скрипты `Scripts/measure-*`).
 > Путь, не подтверждённый замером, остаётся `unknown`: удалять по нему нельзя.
 
+> Замеры 2026-10-24: пути Adobe частично подтверждены, Resolve и FCP на машине не установлены (остаются `unknown`) — см. `docs/research/editors-summary.md`.
+
 ## Исходное состояние (находки аудита)
 
 1. Меню-бар уже есть: `MenuBarExtra(.window)` в `AppMain.swift`; `MenuBarPanel` и панель у выреза делят одну модель.
