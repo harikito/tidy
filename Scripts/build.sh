@@ -1,5 +1,5 @@
 #!/bin/bash
-# xcodegen generate -> xcodebuild Release -> ad-hoc codesign -> .app in ./build
+# xcodegen generate -> xcodebuild Release -> ad-hoc codesign -> .app in ./build -> build/Tidy-v<version>.zip
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -37,3 +37,11 @@ cp -R "$APP_SRC" "$APP_DST"
 finalize_app "$APP_DST"
 codesign -dv "$APP_DST" 2>&1
 echo "Built: $APP_DST"
+
+# Zip for testers. ditto keeps permissions/symlinks; --norsrc/--noextattr avoid AppleDouble files that break the signature.
+# The zip is ad-hoc signed, not notarized: a browser/AirDrop download still gets a quarantine flag.
+VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_DST/Contents/Info.plist")
+ZIP="build/Tidy-v$VERSION.zip"
+rm -f "$ZIP"
+ditto -c -k --keepParent --norsrc --noextattr "$APP_DST" "$ZIP"
+echo "Packaged: $ZIP"

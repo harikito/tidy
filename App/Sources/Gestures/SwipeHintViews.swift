@@ -32,6 +32,24 @@ struct SwipeArrow: View {
     }
 }
 
+/// The hand in the hint: sways 6 pt to the left and back and softly pulses, forever, so the gesture catches
+/// the eye. With Reduce Motion it stays still.
+private struct SwipeHintHand: View {
+    @State private var swayed = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Image(systemName: "hand.draw")
+            .offset(x: swayed ? -6 : 0)
+            .opacity(swayed ? 1 : 0.65)
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { swayed = true }
+            }
+            .accessibilityHidden(true)
+    }
+}
+
 /// Quiet one-line hint under the card, as in the promo video: hand, text and a left arrow, no background. The
 /// arrow keeps moving on first run and while the pointer is over the card.
 struct SwipeHint: View {
@@ -40,7 +58,7 @@ struct SwipeHint: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            Image(systemName: "hand.draw")
+            SwipeHintHand()
             Text("Смахни влево, чтобы очистить")
             SwipeArrow(direction: .left, isActive: isEmphasized)
         }

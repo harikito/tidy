@@ -291,12 +291,28 @@ struct NotchPanelContent: View {
 
     // MARK: Details
 
+    /// Up to two rows are shown as a plain list; the fold-away toggle and the scrolling list start at three.
+    private static let accordionThreshold = 2
+
+    @ViewBuilder
     private var detailsGroup: some View {
-        let shown = state.isDetailsExpanded && detailsAllowed
-        return VStack(alignment: .leading, spacing: 0) {
-            if detailsAllowed { detailsToggle.transition(.opacity) }
-            details(shown: shown)
-                .padding(.top, shown ? 6 : 0)
+        let rows = model.cleanableCategories
+        if rows.count <= Self.accordionThreshold {
+            if detailsAllowed {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(rows) { category in
+                        detailRow(category).help(category.url.path)
+                    }
+                }
+                .transition(.opacity)
+            }
+        } else {
+            let shown = state.isDetailsExpanded && detailsAllowed
+            VStack(alignment: .leading, spacing: 0) {
+                if detailsAllowed { detailsToggle.transition(.opacity) }
+                details(shown: shown)
+                    .padding(.top, shown ? 6 : 0)
+            }
         }
     }
 
@@ -414,37 +430,44 @@ struct NotchPanelContent: View {
     }
 }
 
-/// Compact editor switcher (chips with what each can free) and "Очистить всё безопасное". Follows the same
-/// coordinator as the menu bar, so picking an editor or cleaning everything is reflected in both.
+/// Compact editor switcher: one row of short chips with what each can free. Follows the same coordinator as
+/// the menu bar, so the chosen editor is the same in both. Cleaning itself is the swipe on the card.
 private struct NotchEditorsBlock: View {
     let coordinator: CleaningCoordinator
 
     private var isLocked: Bool { coordinator.activeModel.isBusy || coordinator.isCleaningAll }
 
+    /// "Adobe Media Cache" → "Adobe", "After Effects 26.0" → "AE 26.0"; other names are kept.
+    static func shortTitle(_ title: String) -> String {
+        if title.hasPrefix("Adobe") { return "Adobe" }
+        if title.hasPrefix("After Effects") { return "AE" + title.dropFirst("After Effects".count) }
+        return title
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                ForEach(coordinator.editorRows) { row in
-                    Button {
-                        coordinator.select(providerID: row.id)
-                    } label: {
-                        HStack(spacing: 4) {
-                            Text(row.title)
-                            Text(row.detail).monospacedDigit().foregroundStyle(.secondary)
-                        }
-                        .font(.caption)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(row.isActive ? Color.accentColor.opacity(0.35) : Color.white.opacity(0.08), in: Capsule())
-                        .contentShape(Capsule())
+        HStack(spacing: 6) {
+            ForEach(coordinator.editorRows) { row in
+                Button {
+                    coordinator.select(providerID: row.id)
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(Self.shortTitle(row.title))
+                        Text(row.detail).monospacedDigit().foregroundStyle(.secondary)
                     }
-                    .buttonStyle(.plain)
-                    .disabled(isLocked && !row.isActive)
-                    .accessibilityAddTraits(row.isActive ? .isSelected : [])
+                    .font(.caption)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(row.isActive ? Color.accentColor.opacity(0.35) : Color.white.opacity(0.08), in: Capsule())
+                    .opacity(row.cleanableBytes == 0 ? 0.5 : 1)
+                    .contentShape(Capsule())
                 }
-                Spacer(minLength: 0)
+                .buttonStyle(.plain)
+                .disabled(isLocked && !row.isActive)
+                .accessibilityAddTraits(row.isActive ? .isSelected : [])
             }
-            CleanAllView(coordinator: coordinator)
+            Spacer(minLength: 0)
         }
     }
 }
