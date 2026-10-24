@@ -16,6 +16,9 @@ public struct CacheRootAllowlist: Sendable {
         case exactly(URL)
         /// The resolved root must be a strict descendant of this folder (never the folder itself).
         case inside(URL)
+        /// The resolved root must be a direct child of this folder whose name is a version number such as
+        /// `26.0` (digits and dots only). For per-version caches (`.../After Effects/26.0`).
+        case versionedChild(of: URL)
     }
 
     public let rules: [Rule]
@@ -50,8 +53,19 @@ public struct CacheRootAllowlist: Sendable {
                 let base = Self.resolved(allowed).pathComponents
                 return base.count >= 3 && components.count > base.count
                     && Array(components.prefix(base.count)) == base
+            case .versionedChild(let parent):
+                let base = Self.resolved(parent).pathComponents
+                return base.count >= 3 && components.count == base.count + 1
+                    && Array(components.prefix(base.count)) == base
+                    && Self.isVersionName(components[base.count])
             }
         }
+    }
+
+    /// Digits separated by single dots: `26`, `26.0`, `2025.1.3`. Rejects `.`, `..`, empty and mixed names.
+    static func isVersionName(_ name: String) -> Bool {
+        let parts = name.split(separator: ".", omittingEmptySubsequences: false)
+        return !parts.isEmpty && parts.allSatisfy { !$0.isEmpty && $0.allSatisfy { $0.isASCII && $0.isNumber } }
     }
 
     private static func resolved(_ url: URL) -> URL {

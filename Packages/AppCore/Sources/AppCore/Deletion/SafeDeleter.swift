@@ -337,8 +337,7 @@ public actor SafeDeleter {
     // MARK: - Private
 
     private func isRunning(_ location: CacheLocation) -> Bool {
-        guard let bundleID = location.appBundleID else { return false }
-        return runningChecker.isRunning(bundleID: bundleID)
+        runningChecker.isAnyRunning(for: location)
     }
 
     /// The resolved cache root, or `nil` when it is not a usable folder or not on the allowlist.

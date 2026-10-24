@@ -100,7 +100,7 @@ public final class CacheWatchController {
     private func reschedule() {
         fireTask?.cancel()
         fireTask = nil
-        let editorRunning = model.provider.location.appBundleID.map(runningChecker.isRunning(bundleID:)) ?? false
+        let editorRunning = runningChecker.isAnyRunning(for: model.provider.location)
         guard let due = scheduler.nextFireDate(
             editorRunning: editorRunning, panelVisible: panelVisible, slowdown: slowdown()
         )
@@ -123,10 +123,11 @@ public final class CacheWatchController {
 
     private func observeWorkspace() {
         let center = NSWorkspace.shared.notificationCenter
-        let bundleID = model.provider.location.appBundleID
+        let bundleIDs = model.provider.location.allBundleIDs
         let appEvent: @Sendable (Notification) -> Void = { [weak self] note in
             let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-            guard app?.bundleIdentifier == bundleID else { return }
+            guard bundleIDs.contains(where: { WorkspaceRunningAppChecker.matches(pattern: $0, bundleID: app?.bundleIdentifier) })
+            else { return }
             Task { @MainActor in self?.appStateChanged() }
         }
         workspaceTokens = [

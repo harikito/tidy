@@ -10,7 +10,9 @@ public enum ProviderRegistryError: Error, Equatable, Sendable {
 /// overlap, so cleaning one provider can never touch another provider's folder.
 public struct ProviderRegistry: Sendable {
     /// Provider types whose static root declarations make up `CacheRootAllowlist.standard`.
-    public static var builtInDeclarations: [any CacheRootDeclaring.Type] { [CapCutProvider.self] }
+    public static var builtInDeclarations: [any CacheRootDeclaring.Type] {
+        [CapCutProvider.self, AdobeCacheProvider.self]
+    }
 
     public let first: any CacheProvider
     public private(set) var others: [any CacheProvider]
@@ -47,6 +49,14 @@ public struct ProviderRegistry: Sendable {
     /// CapCut only for now; `capCutUserDataURL` points it at a test copy of `User Data`.
     public static func builtIn(capCutUserDataURL: URL? = nil) -> ProviderRegistry {
         ProviderRegistry(capCutUserDataURL.map { CapCutProvider(userDataURL: $0) } ?? CapCutProvider())
+    }
+
+    /// A copy with the Adobe providers found under `homeURL` (Media Cache, one Disk Cache per After Effects
+    /// version) added. A provider that clashes with a registered one is skipped.
+    public func addingAdobe(homeURL: URL = CacheRootAllowlist.accountHomeDirectory) -> ProviderRegistry {
+        AdobeCacheProvider.discover(homeURL: homeURL).reduce(self) { registry, provider in
+            (try? registry.adding(provider)) ?? registry
+        }
     }
 
     private static func overlap(_ lhs: URL, _ rhs: URL) -> Bool {

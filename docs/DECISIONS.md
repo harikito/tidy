@@ -37,6 +37,20 @@
 - Перед кодом каждого провайдера — read-only замер путей в `docs/research/`. Путь, не подтверждённый замером, остаётся `unknown` и не очищается.
 - Файлы проектов редакторов (`.prproj`, `.aep`, `.drp`, `.fcpbundle`, Resolve DB) не читаются и не сканируются, как `Projects` у CapCut.
 
+## v1.0 завершена, старт v2.0 Multi-Editor Support (2026-10-24)
+- **Версия v1.0 (CapCut) полностью завершена.**
+- **Переходим к разработке v2.0 (Multi-Editor Support):** Adobe Premiere Pro, After Effects, DaVinci Resolve, Final Cut Pro (фазы 2–3 в `docs/ROADMAP.md`).
+- Начало фазы 2: read-only обнаружение путей кеша, без удалений. Скрипт `Scripts/measure-editors.sh`, выводы в `docs/research/editors-summary.md` (сырой отчёт — `editors-paths.md`). Подтверждены только пути Adobe (Premiere Pro 2026 установлен; кеш AE остался); DaVinci Resolve и Final Cut Pro на этой машине не установлены, их пути остаются `unknown` до замера на машине с этими редакторами.
+- Для Adobe выявлено: имя Disk Cache AE содержит имя компьютера и `.noindex`, версии зашиты в пути и bundle ID (`26.0`, `com.adobe.PremierePro.26`) — allowlist-правила должны быть шаблонами «родитель + шаблон имени», а не точными путями.
+
+## Фаза 2B: AdobeCacheProvider (2026-10-24)
+- **Два вида провайдера, а не один**: `adobe-media` (корень `~/Library/Application Support/Adobe/Common`) и по одному `adobe-ae-<версия>` (корень `~/Library/Caches/Adobe/After Effects/<версия>`). `CleaningService` принимает только прямых потомков корня, а Disk Cache лежит в другой ветке, поэтому один корень на оба не годится. `ProviderRegistry.addingAdobe(homeURL:)` добавляет найденные на диске.
+- **Очищается только**: `Media Cache Files` вместе с БД `Media Cache` и `Disk Cache - <имя Mac>.noindex` (префикс `Disk Cache` + суффикс `.noindex`, без привязки к имени компьютера). `Peak Files`, `Metadata Cache`, `Analyzer Cache Files` пока `unknown` (не предлагаются). Шаблоны, плагины, LUTs, ExportSettings, любые имена с `preset/template/plug/lut/setting/project/script/workspace/profile` в `Common` — `protected`. В папке AE эти фрагменты не применяются (имя компьютера может содержать что угодно).
+- **Файлы и БД вместе**: `CacheProvider.companionItemNames` (по умолчанию пусто); `CleaningService.plan` сам добавляет `Media Cache` к `Media Cache Files`, БД отдельной категорией не показывается и не выбирается.
+- **Allowlist**: новое правило `.versionedChild(of:)` — корень обязан быть прямым потомком папки, с именем из цифр и точек (`26.0`); символическая ссылка наружу не проходит (проверка после resolve).
+- **Запущенные приложения**: `CacheLocation.additionalBundleIDs`, суффикс `*` = префикс (`com.adobe.PremierePro.*`, `com.adobe.AfterEffects*`, `com.adobe.ame.application.*`, `com.adobe.Audition*`, `com.adobe.CharacterAnimator*`). Очистка блокируется, пока работает любое из них; Creative Cloud и его хелперы не блокируют. Подтверждены замером только ID Premiere и Media Encoder; остальные взяты как префиксы (блокируют с запасом).
+- Не сделано: подключение в UI (меню-бар / панель сейчас по-прежнему только CapCut — это Фаза 4), Preview-файлы у проекта и пользовательские пути кеша (остаются `unknown`), Resolve и FCP.
+
 ## Фаза 0 roadmap: фундамент мульти-провайдера (2026-10-24)
 - **Allowlist объявляется провайдерами статически** (`CacheRootDeclaring.allowlistRules`), `CacheRootAllowlist.standard` собирается из деклараций встроенных провайдеров; корень, которого нет в декларациях, `SafeDeleter` не примет, даже если его вернул `CacheProvider.location`.
 - **`ReservoirPolicy`** (в `CacheLocation`): `.siblingOfRoot` (как раньше, для CapCut) или `.explicit(папка)`. Любая папка-резервуар внутри бандла проекта (`.fcpbundle`, `.prproj`, `.aep`, `.drp` и т. д.) отклоняется (`DeletionError.unsafeReservoirLocation`) на этапах stage, commit, recover и purge.

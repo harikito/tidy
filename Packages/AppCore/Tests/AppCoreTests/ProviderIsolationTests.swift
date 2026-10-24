@@ -152,7 +152,7 @@ final class ProviderIsolationTests: XCTestCase {
         let home = CacheRootAllowlist.accountHomeDirectory
         XCTAssertFalse(standard.permits(home.appendingPathComponent("Movies/Other/Cache")))
         XCTAssertFalse(standard.permits(home))
-        XCTAssertEqual(ProviderRegistry.builtInDeclarations.count, 1)
+        XCTAssertEqual(ProviderRegistry.builtInDeclarations.count, 2)
     }
 
     func testDeleterRefusesALocationThatNoDeclarationNames() async throws {

@@ -332,9 +332,9 @@ public final class CleaningViewModel {
     public func refreshEnvironmentInBackground() async {
         let disk = diskSpaceProvider
         let checker = runningChecker
-        let bundleID = provider.location.appBundleID
+        let location = provider.location
         let (space, running) = await Task.detached(priority: .userInitiated) {
-            (disk.currentDiskSpace(), bundleID.map { checker.isRunning(bundleID: $0) } ?? false)
+            (disk.currentDiskSpace(), checker.isAnyRunning(for: location))
         }.value
         if diskSpace != space { diskSpace = space }
         if isAppRunning != running { isAppRunning = running }
@@ -342,7 +342,7 @@ public final class CleaningViewModel {
 
     public func refreshEnvironment() {
         diskSpace = diskSpaceProvider.currentDiskSpace()
-        isAppRunning = provider.location.appBundleID.map { runningChecker.isRunning(bundleID: $0) } ?? false
+        isAppRunning = runningChecker.isAnyRunning(for: provider.location)
     }
 
     /// Scans in the background; previous results stay on screen until the new ones arrive.
@@ -729,6 +729,7 @@ public final class CleaningViewModel {
 
     static func state(for error: Error) -> ScreenState {
         if case CapCutScannerError.cacheDirectoryNotFound = error { return .notFound }
+        if case AdobeProviderError.cacheDirectoryNotFound = error { return .notFound }
         if FileAccessError.isPermissionDenied(error as NSError) { return .noAccess }
         return .failed(error.localizedDescription)
     }

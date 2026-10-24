@@ -39,6 +39,8 @@ public actor CleaningService {
             }
         }
 
+        eligible += Self.companionEntries(of: eligible, provider: provider)
+
         let base = await deleter.plan(entries: eligible, in: provider.location)
         return DeletionPlan(location: base.location, items: base.items, rejected: rejected + base.rejected)
     }
@@ -90,6 +92,24 @@ public actor CleaningService {
     }
 
     // MARK: - Private
+
+    /// Existing, safe-to-clear siblings the provider says belong with the eligible items (not already listed).
+    private static func companionEntries(of eligible: [CacheEntry], provider: any CacheProvider) -> [CacheEntry] {
+        var known = Set(eligible.map(\.url.lastPathComponent))
+        var extra: [CacheEntry] = []
+        for entry in eligible {
+            let parent = entry.url.deletingLastPathComponent()
+            for name in provider.companionItemNames(ofCacheItemNamed: entry.url.lastPathComponent)
+            where !known.contains(name) && provider.safety(ofCacheItemNamed: name) == .safeToClear {
+                let url = parent.appendingPathComponent(name)
+                guard PathValidator.exists(url) else { continue }
+                let size = DirectorySizer.measure(url)
+                extra.append(CacheEntry(url: url, allocatedBytes: size.allocatedBytes, fileCount: size.fileCount))
+                known.insert(name)
+            }
+        }
+        return extra
+    }
 
     /// Item must be a direct child of the cache root whose name the provider classifies as safe.
     private static func rejection(forItemAt url: URL, provider: any CacheProvider) -> RejectionReason? {
