@@ -15,9 +15,12 @@ public enum CustomCacheKind: String, Sendable, Codable, CaseIterable {
         }
     }
 
+    /// In a folder the user chose, CapCut's generic resource folders (`music`, `image`, ...) are never cleaned:
+    /// the same names may hold the user's own audio and stills, and a name cannot tell them apart.
     func safety(ofItemNamed name: String) -> CacheSafety {
         switch self {
-        case .capCut: CapCutCachePolicy.safety(ofItemNamed: name)
+        case .capCut:
+            Self.genericCapCutNames.contains(name.lowercased()) ? .unknown : CapCutCachePolicy.safety(ofItemNamed: name)
         case .adobeMediaCache: AdobeCachePolicy.mediaSafety(ofItemNamed: name)
         case .afterEffectsDiskCache: AdobeCachePolicy.afterEffectsSafety(ofItemNamed: name)
         }
@@ -26,10 +29,10 @@ public enum CustomCacheKind: String, Sendable, Codable, CaseIterable {
     /// Names too common to prove a folder is this cache (`music`, `image`): a user's own folders may use them.
     private static let genericCapCutNames: Set<String> = ["music", "image", "effect", "onlinematerial"]
 
-    /// `true` for a safe-to-clear name specific enough to show the folder really is this kind of cache.
+    /// `true` for a safe-to-clear name; generic names already classify as `.unknown`, so a folder holding only
+    /// those is not recognised as this cache.
     func isSignatureName(_ name: String) -> Bool {
-        guard safety(ofItemNamed: name) == .safeToClear else { return false }
-        return self != .capCut || !Self.genericCapCutNames.contains(name.lowercased())
+        safety(ofItemNamed: name) == .safeToClear
     }
 
     func summary(ofItemNamed name: String) -> String {

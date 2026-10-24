@@ -2,7 +2,8 @@ import Foundation
 
 /// Read-only lister of project folders (for CapCut: `Projects/com.lveditor.draft/<project>`).
 ///
-/// Only folder metadata is read (modification date, allocated size); project files are never opened.
+/// Only first-level folder metadata is read (name, modification date). Nothing inside a project is listed,
+/// opened or measured (rule 9), so `allocatedBytes` is always 0 and the UI shows projects as untouchable.
 /// Symlinks are neither followed nor listed. Files and hidden folders (`.recycle_bin`, ...) are not projects.
 public struct ProjectReader: Sendable {
     public let projectsURL: URL
@@ -26,7 +27,7 @@ public struct ProjectReader: Sendable {
                 name: url.lastPathComponent,
                 url: url,
                 lastModified: values.contentModificationDate,
-                allocatedBytes: DirectorySizer.measure(url).allocatedBytes
+                allocatedBytes: 0
             )
         }
         return projects.sorted {

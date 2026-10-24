@@ -74,13 +74,25 @@ extension ProviderRegistry {
         var rejected: [(path: CustomCachePath, reason: CustomPathRejection)] = []
         for path in paths {
             let validator = CustomPathValidator(home: home, reservedRoots: registry.providers.map(\.location.rootURL))
-            if case .failure(let reason) = validator.validate(path.url, kind: path.kind) {
+            switch validator.validate(path.url, kind: path.kind) {
+            case .failure(let reason):
                 rejected.append((path, reason))
-            } else if let provider = CustomCacheProvider(path: path, validator: validator),
-                      let next = try? registry.adding(provider) {
-                registry = next
-            } else {
-                rejected.append((path, .overlapsExistingRoot))
+            case .success:
+                guard let provider = CustomCacheProvider(path: path, validator: validator) else {
+                    // The folder changed between the two checks; report what is wrong with it now.
+                    if case .failure(let reason) = validator.validate(path.url, kind: path.kind) {
+                        rejected.append((path, reason))
+                    } else {
+                        rejected.append((path, .doesNotExist))
+                    }
+                    continue
+                }
+                do {
+                    registry = try registry.adding(provider)
+                } catch {
+                    // Only a duplicate id or an overlapping root can fail here.
+                    rejected.append((path, .overlapsExistingRoot))
+                }
             }
         }
         return (registry, rejected)

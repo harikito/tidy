@@ -438,7 +438,7 @@ final class CustomPathHardeningTests: XCTestCase {
     func testSafeFolderHoldingProjectFilesIsRefused() throws {
         let box = try sandbox()
         let root = try box.cacheFolder("ssd/cache")
-        try box.put("x", "music/Edit.prproj/data", in: root)
+        try box.put("x", "frameThumbnail/Edit.prproj/data", in: root)
         XCTAssertEqual(rejection(root, kind: .capCut), .projectData)
     }
 

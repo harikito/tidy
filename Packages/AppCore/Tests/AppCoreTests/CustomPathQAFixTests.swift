@@ -49,6 +49,52 @@ final class CustomPathQAFixTests: XCTestCase {
         XCTAssertNil(reason(root))
     }
 
+    // F1: generic CapCut folders are never cleaned in a custom root.
+    func testGenericFoldersAreUnknownAndNeverPlanned() async throws {
+        let box = try sandbox()
+        let root = try box.cacheFolder("ssd/cache")
+        for name in ["music", "Image", "effect", "onlineMaterial"] { try box.put("u", "\(name)/mine.wav", in: root) }
+        let provider = try XCTUnwrap(
+            CustomCacheProvider(path: CustomCachePath(kind: .capCut, url: root), validator: CustomPathValidator())
+        )
+        let categories = try await provider.scan().categories
+        for name in ["music", "Image", "effect", "onlineMaterial"] {
+            XCTAssertEqual(categories.first { $0.name == name }?.safety, .unknown, name)
+        }
+        let deleter = SafeDeleter(
+            runningChecker: CustomPathNeverRunning(),
+            journal: DeletionJournal(fileURL: box.base.appendingPathComponent("l.jsonl")),
+            allowlist: CacheRootAllowlist(rules: []).adding(customProviders: [provider])
+        )
+        let plan = await CleaningService(deleter: deleter).plan(categories: categories, provider: provider)
+        XCTAssertEqual(plan.items.map(\.url.lastPathComponent), ["prerender"])
+        XCTAssertEqual(provider.safety(ofCacheItemNamed: "MUSIC"), .unknown)
+    }
+
+    // F2 / rule 9: projects are listed by name and date only, never measured.
+    func testProjectReaderDoesNotMeasureProjectContents() throws {
+        let box = try sandbox()
+        let drafts = try box.folder("drafts")
+        try box.put(String(repeating: "d", count: 50_000), "Alpha/draft_content.json", in: drafts)
+        let projects = ProjectReader(projectsURL: drafts).projects()
+        XCTAssertEqual(projects.map(\.name), ["Alpha"])
+        XCTAssertEqual(projects.map(\.allocatedBytes), [0])
+    }
+
+    // F6: an unknown location on stage is journaled.
+    func testInvalidLocationOnStageIsJournaled() async throws {
+        let box = try sandbox()
+        let root = try box.cacheFolder("ssd/cache")
+        let journal = DeletionJournal(fileURL: box.base.appendingPathComponent("log/j.jsonl"))
+        let service = CleaningService(deleter: SafeDeleter(runningChecker: CustomPathNeverRunning(), journal: journal))
+        let location = CacheLocation(rootURL: root, appBundleID: nil, displayName: "Never planned")
+        do {
+            _ = try await service.stage(plan: DeletionPlan(location: location, items: [], rejected: []))
+            XCTFail("stage must refuse")
+        } catch DeletionError.invalidLocation {}
+        XCTAssertTrue(journal.readEvents().contains { $0.operation == .reject && $0.detail == "stage: invalidLocation" })
+    }
+
     // N5: a symlink with a safe name is never followed or counted.
     func testSymlinkedSafeFolderIsNeitherReadNorCounted() throws {
         let box = try sandbox()
@@ -86,7 +132,7 @@ final class CustomPathQAFixTests: XCTestCase {
     func testServiceRefusalsAreJournaled() async throws {
         let box = try sandbox()
         let root = try box.cacheFolder("ssd/cache")
-        try box.put("e", "effect/e.bin", in: root)
+        try box.put("e", "audioWave/e.bin", in: root)
         try box.put("c", "importcache3/c.bin", in: root)
         try box.put("m", "mystery/m.bin", in: root)
         let provider = try XCTUnwrap(
@@ -97,13 +143,13 @@ final class CustomPathQAFixTests: XCTestCase {
             runningChecker: CustomPathNeverRunning(), journal: journal,
             allowlist: CacheRootAllowlist(rules: []).adding(customProviders: [provider])
         )
-        let service = CleaningService(deleter: deleter, exclusions: ExclusionRules(names: ["effect"]))
+        let service = CleaningService(deleter: deleter, exclusions: ExclusionRules(names: ["audioWave"]))
         let categories = try await provider.scan().categories
 
         let plan = await service.plan(categories: categories, provider: provider)
         let details = Dictionary(uniqueKeysWithValues: journal.readEvents().filter { $0.operation == .reject }
             .map { ($0.paths[0].components(separatedBy: "/").last ?? "", $0.detail ?? "") })
-        XCTAssertEqual(details["effect"], "excluded")
+        XCTAssertEqual(details["audioWave"], "excluded")
         XCTAssertEqual(details["importcache3"], "protectedName")
         XCTAssertEqual(details["mystery"], "unknownCategory")
 

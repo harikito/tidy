@@ -110,7 +110,7 @@ final class CapCutProviderTests: XCTestCase {
 
         XCTAssertEqual(Set(projects.map(\.name)), ["Alpha", "Beta"])
         let alpha = try XCTUnwrap(projects.first { $0.name == "Alpha" })
-        XCTAssertGreaterThan(alpha.allocatedBytes, 0)
+        XCTAssertEqual(alpha.allocatedBytes, 0, "project contents are never measured (rule 9)")
         XCTAssertEqual(alpha.url.resolvingSymlinksInPath().path, drafts.appendingPathComponent("Alpha").resolvingSymlinksInPath().path)
     }
 

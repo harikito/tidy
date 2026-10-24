@@ -73,6 +73,7 @@ public actor CleaningService {
     /// with `scheduleCommit` once the UI has shown the result.
     public func stage(plan: DeletionPlan) async throws -> DeletionReceipt {
         guard let provider = providers[plan.location] else {
+            await deleter.recordRejections([(plan.location.rootURL, "stage: invalidLocation")], in: plan.location)
             throw DeletionError.invalidLocation(plan.location.rootURL)
         }
         for item in plan.items {
