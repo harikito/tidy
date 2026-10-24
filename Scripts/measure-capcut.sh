@@ -1,6 +1,7 @@
 #!/bin/bash
 # READ-ONLY measurement of CapCut folders. Modifies and deletes nothing,
 # except writing the report to docs/research/capcut-paths.md.
+# Never enters any "Projects" folder (rule 9 in CLAUDE.md): du skips it with -I, find prunes it.
 set -uo pipefail
 
 cd "$(dirname "$0")/.."
@@ -39,10 +40,10 @@ done
         [ -z "$r" ] && continue
         echo "## $r"
         echo
-        echo "Total: $(du -sh "$r" 2>/dev/null | cut -f1)"
+        echo "Total: $(du -sh -I Projects "$r" 2>/dev/null | cut -f1)"
         echo
         echo '```'
-        du -h -d 2 "$r" 2>/dev/null | sort -rh | head -40
+        du -h -d 2 -I Projects "$r" 2>/dev/null | sort -rh | head -40
         echo '```'
         echo
     done
@@ -51,7 +52,7 @@ done
     echo '```'
     for r in "${unique[@]:-}"; do
         [ -z "$r" ] && continue
-        find "$r" -maxdepth 6 -type f -name '*.json' 2>/dev/null
+        find "$r" -maxdepth 6 -name Projects -prune -o -type f -name '*.json' -print 2>/dev/null
     done | head -30
     echo '```'
 } > "$OUT"
