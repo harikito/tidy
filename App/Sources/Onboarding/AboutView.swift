@@ -16,11 +16,11 @@ struct AboutView: View {
                 .frame(width: 96, height: 96)
             Text(AppEnvironment.displayName).font(.title2.weight(.semibold))
             Text(version).font(.caption).foregroundStyle(.secondary)
-            Text("Показывает кеш видеопроектов CapCut и безопасно очищает его, не трогая исходники.")
+            Text("Кеш видеоредакторов под контролем: показывает кеш CapCut и Adobe по проектам и безопасно очищает его, не трогая исходники.")
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 4)
-            Text("Альфа-версия для тестирования").font(.caption).foregroundStyle(.secondary)
+            Text("Релиз 2.0.0").font(.caption).foregroundStyle(.secondary)
         }
         .padding(24)
         .frame(width: 320)

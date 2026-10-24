@@ -74,6 +74,8 @@ public struct ProjectRow: Sendable, Equatable, Identifiable {
     public let name: String
     public let ageText: String
     public let sizeText: String
+    /// Project contents are never measured (rule 9): there is no size to show, the row gets a "Защищено" badge.
+    public let isProtected: Bool
 }
 
 /// Presentation logic for the menu bar panel. Views only render its state and forward taps.
@@ -267,7 +269,8 @@ public final class CleaningViewModel {
                 id: $0.url,
                 name: $0.name,
                 ageText: ProjectAgeFormatter.string(lastModified: $0.lastModified, now: current),
-                sizeText: Self.projectSizeText(allocatedBytes: $0.allocatedBytes)
+                sizeText: Self.projectSizeText(allocatedBytes: $0.allocatedBytes),
+                isProtected: $0.allocatedBytes <= 0
             )
         }
     }

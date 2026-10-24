@@ -7,6 +7,7 @@ import AppCore
 final class WindowPresenter: NSObject, NSWindowDelegate {
     private let welcome: WelcomeModel
     private let access: CapCutAccessModel
+    private let adobeAccess = AdobeAccessEntry.defaults()
     private let launchAtLogin: LaunchAtLoginModel
     private var welcomeWindow: NSWindow?
     private var aboutWindow: NSWindow?
@@ -25,7 +26,7 @@ final class WindowPresenter: NSObject, NSWindowDelegate {
     func showWelcome() {
         welcome.present()
         if welcomeWindow == nil {
-            let view = WelcomeView(access: access, launchAtLogin: launchAtLogin) { [weak self] in
+            let view = WelcomeView(access: access, adobeAccess: adobeAccess, launchAtLogin: launchAtLogin) { [weak self] in
                 self?.welcomeWindow?.close()
             }
             welcomeWindow = makeWindow(title: "Добро пожаловать", content: view)

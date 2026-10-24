@@ -17,7 +17,15 @@ struct ProjectsSectionView: View {
                     HStack {
                         Text(row.ageText)
                         Spacer()
-                        Text(row.sizeText).monospacedDigit()
+                        if row.isProtected {
+                            Label("Защищено", systemImage: "lock.shield.fill")
+                                .labelStyle(.titleAndIcon)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 1)
+                                .background(.quaternary, in: Capsule())
+                        } else {
+                            Text(row.sizeText).monospacedDigit()
+                        }
                     }
                     .font(.caption)
                     .foregroundStyle(.secondary)
