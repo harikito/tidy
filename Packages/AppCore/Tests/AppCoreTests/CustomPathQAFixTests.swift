@@ -165,3 +165,11 @@ final class CustomPathQAFixTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: elsewhere.appendingPathComponent("prerender/a.bin").path))
     }
 }
+
+@MainActor
+final class ProjectRowTests: XCTestCase {
+    func testZeroSizedProjectIsShownAsUntouchable() throws {
+        XCTAssertEqual(CleaningViewModel.projectSizeText(allocatedBytes: 0), "Не трогаем")
+        XCTAssertNotEqual(CleaningViewModel.projectSizeText(allocatedBytes: 2_000_000), "Не трогаем")
+    }
+}

@@ -255,6 +255,11 @@ public final class CleaningViewModel {
         return "Будет удалено: \(preview.items.count) · \(SizeFormatter.string(fromBytes: preview.totalBytes))"
     }
 
+    /// Project contents are never measured (rule 9), so a project has no size: it is shown as untouchable.
+    public static func projectSizeText(allocatedBytes: Int64) -> String {
+        allocatedBytes > 0 ? SizeFormatter.string(fromBytes: allocatedBytes) : "Не трогаем"
+    }
+
     public var projectRows: [ProjectRow] {
         let current = now()
         return (scanResult?.projects ?? []).map {
@@ -262,7 +267,7 @@ public final class CleaningViewModel {
                 id: $0.url,
                 name: $0.name,
                 ageText: ProjectAgeFormatter.string(lastModified: $0.lastModified, now: current),
-                sizeText: SizeFormatter.string(fromBytes: $0.allocatedBytes)
+                sizeText: Self.projectSizeText(allocatedBytes: $0.allocatedBytes)
             )
         }
     }
