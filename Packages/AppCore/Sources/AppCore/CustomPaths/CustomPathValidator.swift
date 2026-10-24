@@ -20,6 +20,8 @@ public enum CustomPathRejection: Error, Equatable, Sendable {
     case userFolder
     /// A component is a project folder or file by name (`Projects`, `*.prproj`, `draft_*`, ...).
     case projectData
+    /// The root holds audio, stills or camera files directly: a media folder, not a cache.
+    case userSourceFiles
     /// The folder holds no item the chosen kind of cache would recognise, so it is probably not that cache.
     case notACache
     /// Equals, lies inside or contains a cache root that is already registered.
@@ -112,15 +114,30 @@ public struct CustomPathValidator: Sendable {
         }
     }
 
-    /// A custom root must look like the cache of `kind` and must not sit next to project data. Lists the root
-    /// and, one level down, the folders the provider would clean; never descends into anything else, so
-    /// `Projects` is never opened.
+    /// Extensions of files a user keeps as sources (audio, stills, camera raws). A cache root never holds them
+    /// directly; video and project extensions are covered by `PathValidator.isInsideProjectContainer`.
+    private static let sourceExtensions: Set<String> = [
+        "wav", "mp3", "aif", "aiff", "aac", "flac", "m4a", "ogg", "jpg", "jpeg", "png", "psd", "psb", "heic", "tif",
+        "tiff", "gif", "bmp", "raw", "cr2", "cr3", "arw", "nef", "dng", "ai", "indd",
+    ]
+
+    /// A custom root must look like the cache of `kind` and must not hold sources or projects. Lists the root
+    /// and, one level down, the real folders the provider would clean; never follows a symlink and never
+    /// descends into anything else, so `Projects` is never opened.
     private static func contentRejection(of root: URL, kind: CustomCacheKind) -> CustomPathRejection? {
         let fileManager = FileManager.default
         guard let children = try? fileManager.contentsOfDirectory(atPath: root.path) else { return .doesNotExist }
         if children.contains(where: isProjectName) { return .projectData }
-        let safe = children.filter { kind.safety(ofItemNamed: $0) == .safeToClear }
-        if safe.isEmpty { return .notACache }
+        for name in children {
+            if PathValidator.isInsideProjectContainer(URL(fileURLWithPath: name)) { return .projectData }
+            if sourceExtensions.contains((name.lowercased() as NSString).pathExtension) { return .userSourceFiles }
+        }
+
+        let safe = children.filter {
+            kind.safety(ofItemNamed: $0) == .safeToClear && PathValidator.isRealDirectory(root.appendingPathComponent($0))
+        }
+        // Generic names (`music`, `image`) are not proof of a CapCut cache; at least one specific name is.
+        guard safe.contains(where: { kind.isSignatureName($0) }) else { return .notACache }
         for name in safe {
             let folder = root.appendingPathComponent(name)
             guard let inside = try? fileManager.contentsOfDirectory(atPath: folder.path) else { continue }

@@ -53,6 +53,11 @@ public actor CleaningService {
 
         eligible += Self.companionEntries(of: eligible, provider: provider)
 
+        // Rule 5: refusals made here never reach the deleter's own journal entries, so write them now.
+        await deleter.recordRejections(
+            rejected.map { ($0.url, Self.journalDetail(for: $0.reason, provider: provider)) }, in: provider.location
+        )
+
         let base = await deleter.plan(entries: eligible, in: provider.location)
         return DeletionPlan(location: base.location, items: base.items, rejected: rejected + base.rejected)
     }
@@ -72,11 +77,15 @@ public actor CleaningService {
         }
         for item in plan.items {
             if let reason = Self.rejection(forItemAt: item.url, provider: provider, exclusions: exclusions) {
+                await deleter.recordRejections(
+                    [(item.url, "stage: " + Self.journalDetail(for: reason, provider: provider))], in: plan.location
+                )
                 throw DeletionError.planRejected(item.url, reason)
             }
             let parent = item.url.deletingLastPathComponent()
             let companions = provider.companionItemNames(ofCacheItemNamed: item.url.lastPathComponent)
             if companions.contains(where: { exclusions.excludes(parent.appendingPathComponent($0)) }) {
+                await deleter.recordRejections([(item.url, "stage: excluded")], in: plan.location)
                 throw DeletionError.planRejected(item.url, .excluded)
             }
         }
@@ -126,6 +135,14 @@ public actor CleaningService {
             }
         }
         return extra
+    }
+
+    /// The journal text for a refusal; a custom root that is no longer the validated folder is named as such.
+    private static func journalDetail(for reason: RejectionReason, provider: any CacheProvider) -> String {
+        if reason == .outsideWhitelist, let custom = provider as? CustomCacheProvider, !custom.isRootStillTrusted {
+            return "untrusted_root"
+        }
+        return reason.rawValue
     }
 
     private static func droppingItemsWithExcludedCompanions(

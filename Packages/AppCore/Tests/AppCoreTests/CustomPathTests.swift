@@ -1,12 +1,12 @@
 import XCTest
 @testable import AppCore
 
-private final class NeverRunning: RunningAppChecking, @unchecked Sendable {
+final class CustomPathNeverRunning: RunningAppChecking, @unchecked Sendable {
     func isRunning(bundleID: String) -> Bool { false }
 }
 
 /// Everything lives in a temporary folder, including the fake "home". No real user folder is read.
-private struct Sandbox {
+struct CustomPathSandbox {
     let base: URL
     let home: URL
 
@@ -40,8 +40,8 @@ private struct Sandbox {
 }
 
 final class CustomPathValidatorTests: XCTestCase {
-    private func sandbox() throws -> Sandbox {
-        let box = try Sandbox()
+    private func sandbox() throws -> CustomPathSandbox {
+        let box = try CustomPathSandbox()
         addTeardownBlock { box.cleanUp() }
         return box
     }
@@ -139,8 +139,8 @@ final class CustomPathValidatorTests: XCTestCase {
 }
 
 final class CustomCachePathTests: XCTestCase {
-    private func sandbox() throws -> Sandbox {
-        let box = try Sandbox()
+    private func sandbox() throws -> CustomPathSandbox {
+        let box = try CustomPathSandbox()
         addTeardownBlock { box.cleanUp() }
         return box
     }
@@ -216,7 +216,7 @@ final class CustomCachePathTests: XCTestCase {
 
     func testConfigAddingValidatesAndDeduplicates() throws {
         let box = try sandbox()
-        let path = CustomCachePath(kind: .capCut, url: try box.folder("ssd/c"))
+        let path = CustomCachePath(kind: .capCut, url: try box.cacheFolder("ssd/c"))
         let once = try CustomPathsConfig().adding(path, validator: CustomPathValidator()).get()
         let twice = try once.adding(path, validator: CustomPathValidator()).get()
         XCTAssertEqual(twice.paths.count, 1)
@@ -230,8 +230,8 @@ final class CustomCachePathTests: XCTestCase {
 }
 
 final class ExclusionRulesTests: XCTestCase {
-    private func sandbox() throws -> Sandbox {
-        let box = try Sandbox()
+    private func sandbox() throws -> CustomPathSandbox {
+        let box = try CustomPathSandbox()
         addTeardownBlock { box.cleanUp() }
         return box
     }
@@ -272,18 +272,18 @@ final class ExclusionRulesTests: XCTestCase {
 
 final class CleaningServiceExclusionTests: XCTestCase {
     private struct Rig {
-        let box: Sandbox
+        let box: CustomPathSandbox
         let cache: URL
         let provider: CapCutProvider
         let service: CleaningService
 
         init(exclusions: ExclusionRules) throws {
-            box = try Sandbox()
+            box = try CustomPathSandbox()
             let userData = try box.folder("User Data")
             cache = try box.folder("User Data/Cache")
             provider = CapCutProvider(userDataURL: userData, bundleID: "test.fake.app")
             let deleter = SafeDeleter(
-                runningChecker: NeverRunning(),
+                runningChecker: CustomPathNeverRunning(),
                 journal: DeletionJournal(fileURL: box.base.appendingPathComponent("logs/d.jsonl"))
             )
             service = CleaningService(deleter: deleter, exclusions: exclusions)
@@ -347,7 +347,7 @@ final class CleaningServiceExclusionTests: XCTestCase {
     }
 
     func testExcludedCompanionKeepsAdobeMediaCachePairTogether() async throws {
-        let box = try Sandbox()
+        let box = try CustomPathSandbox()
         addTeardownBlock { box.cleanUp() }
         let root = try box.folder("ssd/adobe")
         try box.put("f", "Media Cache Files/f.bin", in: root)
@@ -355,7 +355,7 @@ final class CleaningServiceExclusionTests: XCTestCase {
         let path = CustomCachePath(kind: .adobeMediaCache, url: root)
         let provider = try XCTUnwrap(CustomCacheProvider(path: path, validator: CustomPathValidator()))
         let deleter = SafeDeleter(
-            runningChecker: NeverRunning(), journal: DeletionJournal(fileURL: box.base.appendingPathComponent("l.jsonl")),
+            runningChecker: CustomPathNeverRunning(), journal: DeletionJournal(fileURL: box.base.appendingPathComponent("l.jsonl")),
             allowlist: CacheRootAllowlist(rules: []).adding(customProviders: [provider])
         )
         let service = CleaningService(deleter: deleter, exclusions: ExclusionRules(names: ["Media Cache"]))
@@ -367,7 +367,7 @@ final class CleaningServiceExclusionTests: XCTestCase {
     }
 
     func testCustomRootCleansSafeFoldersOnly() async throws {
-        let box = try Sandbox()
+        let box = try CustomPathSandbox()
         addTeardownBlock { box.cleanUp() }
         let root = try box.folder("ssd/capcut")
         try box.put("p", "prerender/a.bin", in: root)
@@ -375,7 +375,7 @@ final class CleaningServiceExclusionTests: XCTestCase {
         let path = CustomCachePath(kind: .capCut, url: root)
         let provider = try XCTUnwrap(CustomCacheProvider(path: path, validator: CustomPathValidator()))
         let deleter = SafeDeleter(
-            runningChecker: NeverRunning(), journal: DeletionJournal(fileURL: box.base.appendingPathComponent("l.jsonl")),
+            runningChecker: CustomPathNeverRunning(), journal: DeletionJournal(fileURL: box.base.appendingPathComponent("l.jsonl")),
             allowlist: CacheRootAllowlist(rules: []).adding(customProviders: [provider])
         )
         let service = CleaningService(deleter: deleter)
@@ -391,7 +391,7 @@ final class CleaningServiceExclusionTests: XCTestCase {
 @MainActor
 final class CoordinatorCustomPathsTests: XCTestCase {
     func testStandardCoordinatorAddsValidCustomPathsAndReportsRefusedOnes() throws {
-        let box = try Sandbox()
+        let box = try CustomPathSandbox()
         addTeardownBlock { box.cleanUp() }
         let good = CustomCachePath(kind: .capCut, url: try box.cacheFolder("ssd/capcut-cache"))
         let bad = CustomCachePath(kind: .capCut, url: URL(fileURLWithPath: "/System"))
@@ -408,8 +408,8 @@ final class CoordinatorCustomPathsTests: XCTestCase {
 }
 
 final class CustomPathHardeningTests: XCTestCase {
-    private func sandbox() throws -> Sandbox {
-        let box = try Sandbox()
+    private func sandbox() throws -> CustomPathSandbox {
+        let box = try CustomPathSandbox()
         addTeardownBlock { box.cleanUp() }
         return box
     }
@@ -466,7 +466,7 @@ final class CustomPathHardeningTests: XCTestCase {
         let provider = try XCTUnwrap(CustomCacheProvider(path: path, validator: CustomPathValidator()))
         let categories = try await provider.scan().categories
         let deleter = SafeDeleter(
-            runningChecker: NeverRunning(), journal: DeletionJournal(fileURL: box.base.appendingPathComponent("l.jsonl")),
+            runningChecker: CustomPathNeverRunning(), journal: DeletionJournal(fileURL: box.base.appendingPathComponent("l.jsonl")),
             allowlist: CacheRootAllowlist(rules: []).adding(customProviders: [provider])
         )
         let service = CleaningService(deleter: deleter)

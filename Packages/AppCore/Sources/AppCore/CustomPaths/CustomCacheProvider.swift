@@ -23,6 +23,15 @@ public enum CustomCacheKind: String, Sendable, Codable, CaseIterable {
         }
     }
 
+    /// Names too common to prove a folder is this cache (`music`, `image`): a user's own folders may use them.
+    private static let genericCapCutNames: Set<String> = ["music", "image", "effect", "onlinematerial"]
+
+    /// `true` for a safe-to-clear name specific enough to show the folder really is this kind of cache.
+    func isSignatureName(_ name: String) -> Bool {
+        guard safety(ofItemNamed: name) == .safeToClear else { return false }
+        return self != .capCut || !Self.genericCapCutNames.contains(name.lowercased())
+    }
+
     func summary(ofItemNamed name: String) -> String {
         guard safety(ofItemNamed: name) == .safeToClear else {
             return safety(ofItemNamed: name) == .protected

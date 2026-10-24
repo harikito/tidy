@@ -42,7 +42,7 @@ public struct CustomPathsConfig: Sendable, Codable, Equatable {
     public func adding(
         _ path: CustomCachePath, validator: CustomPathValidator
     ) -> Result<CustomPathsConfig, CustomPathRejection> {
-        switch validator.validate(path.url) {
+        switch validator.validate(path.url, kind: path.kind) {
         case .failure(let rejection):
             return .failure(rejection)
         case .success(let root):
@@ -74,7 +74,7 @@ extension ProviderRegistry {
         var rejected: [(path: CustomCachePath, reason: CustomPathRejection)] = []
         for path in paths {
             let validator = CustomPathValidator(home: home, reservedRoots: registry.providers.map(\.location.rootURL))
-            if case .failure(let reason) = validator.validate(path.url) {
+            if case .failure(let reason) = validator.validate(path.url, kind: path.kind) {
                 rejected.append((path, reason))
             } else if let provider = CustomCacheProvider(path: path, validator: validator),
                       let next = try? registry.adding(provider) {

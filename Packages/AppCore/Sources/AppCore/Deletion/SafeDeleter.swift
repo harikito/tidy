@@ -494,3 +494,14 @@ public actor SafeDeleter {
         if contents?.isEmpty == true { try? FileManager.default.removeItem(at: url) }
     }
 }
+
+extension SafeDeleter {
+    /// Writes refusals made before the deleter was involved (the service's own checks) to the journal.
+    public func recordRejections(_ items: [(url: URL, detail: String)], in location: CacheLocation) {
+        for item in items {
+            journal.record(.init(
+                operation: .reject, location: location.displayName, paths: [item.url.path], detail: item.detail
+            ))
+        }
+    }
+}
