@@ -1,8 +1,39 @@
 import SwiftUI
 import AppCore
 
-/// Root of the menu bar panel. Renders `CleaningViewModel` state; contains no logic of its own.
+/// Root of the menu bar panel: the editor list (when there is more than one editor) above the active editor's panel.
 struct MenuBarPanel: View {
+    let coordinator: CleaningCoordinator
+    @Bindable var settings: AppSettings
+    let haptics: any HapticsProviding
+    let windows: WindowPresenter?
+    let launchAtLogin: LaunchAtLoginModel?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if coordinator.hasChoice {
+                VStack(alignment: .leading, spacing: 10) {
+                    EditorListView(coordinator: coordinator)
+                    CleanAllView(coordinator: coordinator)
+                }
+                .padding(.horizontal, 14)
+                .padding(.top, 14)
+                Divider().padding(.top, 10)
+            }
+            EditorPanel(
+                model: coordinator.activeModel, settings: settings, haptics: haptics,
+                windows: windows, launchAtLogin: launchAtLogin
+            )
+            // A fresh panel per editor: its own undo gesture, scroll position and lifecycle.
+            .id(coordinator.activeModel.provider.id)
+        }
+        .frame(width: 340)
+        .task { await coordinator.prepareAll() }
+    }
+}
+
+/// The panel for one editor. Renders `CleaningViewModel` state; contains no logic of its own.
+struct EditorPanel: View {
     let model: CleaningViewModel
     @Bindable var settings: AppSettings
     let haptics: any HapticsProviding

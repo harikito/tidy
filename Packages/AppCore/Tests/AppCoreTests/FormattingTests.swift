@@ -86,4 +86,11 @@ final class FormattingTests: XCTestCase {
         XCTAssertEqual(CleaningViewModel.wholeSeconds(.milliseconds(300)), 1)
         XCTAssertEqual(CleaningViewModel.wholeSeconds(.zero), 0)
     }
+
+    func testMenuBarTitleShowsOnlyMeaningfulAmounts() {
+        XCTAssertEqual(SizeFormatter.menuBarString(fromBytes: 0), "")
+        XCTAssertEqual(SizeFormatter.menuBarString(fromBytes: 999_999), "")
+        XCTAssertEqual(SizeFormatter.menuBarString(fromBytes: 96_800_000), "97 МБ")
+        XCTAssertEqual(SizeFormatter.menuBarString(fromBytes: 7_028_080_640), "7,0 ГБ")
+    }
 }

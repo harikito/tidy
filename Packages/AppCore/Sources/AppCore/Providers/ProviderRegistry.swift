@@ -46,9 +46,11 @@ public struct ProviderRegistry: Sendable {
         providers.first { $0.location == location }
     }
 
-    /// CapCut only for now; `capCutUserDataURL` points it at a test copy of `User Data`.
-    public static func builtIn(capCutUserDataURL: URL? = nil) -> ProviderRegistry {
-        ProviderRegistry(capCutUserDataURL.map { CapCutProvider(userDataURL: $0) } ?? CapCutProvider())
+    /// CapCut, plus the Adobe providers found under `adobeHomeURL` when given. `capCutUserDataURL` points
+    /// CapCut at a test copy of `User Data`.
+    public static func builtIn(capCutUserDataURL: URL? = nil, adobeHomeURL: URL? = nil) -> ProviderRegistry {
+        let base = ProviderRegistry(capCutUserDataURL.map { CapCutProvider(userDataURL: $0) } ?? CapCutProvider())
+        return adobeHomeURL.map { base.addingAdobe(homeURL: $0) } ?? base
     }
 
     /// A copy with the Adobe providers found under `homeURL` (Media Cache, one Disk Cache per After Effects

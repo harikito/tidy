@@ -6,20 +6,8 @@ struct AppMain: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     var body: some Scene {
-        MenuBarExtra {
-            MenuBarPanel(
-                model: delegate.model, settings: delegate.settings, haptics: delegate.haptics,
-                windows: delegate.windows, launchAtLogin: delegate.launchAtLogin
-            )
-        } label: {
-            // Debug run on a test copy: the status item itself says so.
-            if AppEnvironment.isSandbox {
-                Label("SANDBOX", systemImage: "testtube.2").labelStyle(.titleAndIcon)
-            } else {
-                Label(AppEnvironment.displayName, systemImage: "internaldrive").labelStyle(.iconOnly)
-            }
-        }
-        .menuBarExtraStyle(.window)
+        // The menu bar icon and its popover are an `NSStatusItem` owned by `AppDelegate`.
+        Settings { EmptyView() }
     }
 }
 
@@ -27,7 +15,10 @@ struct AppMain: App {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let coordinator = CleaningCoordinator.standard(
-        capCutUserDataURL: AppEnvironment.capCutUserDataOverride, undoWindow: AppEnvironment.debugUndoWindow
+        capCutUserDataURL: AppEnvironment.capCutUserDataOverride,
+        // Adobe is read from the real home folder; a debug run on a CapCut test copy stays isolated from it.
+        adobeHomeURL: AppEnvironment.capCutUserDataOverride == nil ? CacheRootAllowlist.accountHomeDirectory : nil,
+        undoWindow: AppEnvironment.debugUndoWindow
     )
     var model: CleaningViewModel { coordinator.activeModel }
     let settings = AppSettings()
@@ -46,6 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return SystemHaptics()
     }
     private var notch: NotchController?
+    private var statusItem: StatusItemController?
     private var watchers: [CacheWatchController] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -56,7 +48,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         #endif
         startWatchingCaches()
-        let notch = NotchController(model: model, settings: settings, haptics: haptics)
+        statusItem = StatusItemController(
+            coordinator: coordinator,
+            content: MenuBarPanel(
+                coordinator: coordinator, settings: settings, haptics: haptics,
+                windows: windows, launchAtLogin: launchAtLogin
+            )
+        )
+        let notch = NotchController(coordinator: coordinator, settings: settings, haptics: haptics)
         notch.start()
         self.notch = notch
         windows.showWelcomeIfFirstLaunch()

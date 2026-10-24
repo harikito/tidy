@@ -19,6 +19,12 @@ public enum SizeFormatter {
         return "\(oneDecimal(value)) \(units[unitIndex])"
     }
 
+    /// Text next to the menu bar icon: the size that can be freed ("7,0 ГБ"), or nothing when there is none.
+    /// Below 1 МБ it stays empty, so the icon does not flicker with a few kilobytes of leftovers.
+    public static func menuBarString(fromBytes bytes: Int64) -> String {
+        bytes >= 1_000_000 ? string(fromBytes: bytes) : ""
+    }
+
     /// Amount just freed, e.g. "+432 МБ".
     public static func freedString(fromBytes bytes: Int64) -> String { "+\(string(fromBytes: bytes))" }
 

@@ -14,10 +14,16 @@ import AppCore
 /// buttons, other apps) always reach the system. The window never activates the app or becomes key.
 @MainActor
 final class NotchController {
-    private let model: CleaningViewModel
+    private let coordinator: CleaningCoordinator
+    /// The editor the panel shows; follows `coordinator.activeModel`, the same one the menu bar shows.
+    private var model: CleaningViewModel
     private let settings: AppSettings
+    private let haptics: any HapticsProviding
     let state = NotchState()
-    private let gestures: NotchGestures
+    private var gestures: NotchGestures
+    /// One gesture state per editor, so a swipe or hint never carries over from one editor to another.
+    private var gesturesByProvider: [String: NotchGestures] = [:]
+    private var host: PanelHostingView<NotchRootView>?
     private var intent = HoverIntent()
     private var space = SpaceChangeCoordinator(debounceInterval: NotchMotion.spaceNudgeDebounce)
 
@@ -36,10 +42,15 @@ final class NotchController {
         id: 1, keyCode: GlobalHotKey.optionCommandK.keyCode, modifiers: GlobalHotKey.optionCommandK.modifiers
     ) { [weak self] in self?.toggleFromHotKey() }
 
-    init(model: CleaningViewModel, settings: AppSettings, haptics: any HapticsProviding) {
-        self.model = model
+    init(coordinator: CleaningCoordinator, settings: AppSettings, haptics: any HapticsProviding) {
+        self.coordinator = coordinator
         self.settings = settings
-        gestures = NotchGestures(model: model, haptics: haptics, defaults: Self.hintDefaults)
+        self.haptics = haptics
+        let model = coordinator.activeModel
+        self.model = model
+        let gestures = NotchGestures(model: model, haptics: haptics, defaults: Self.hintDefaults)
+        self.gestures = gestures
+        gesturesByProvider[model.provider.id] = gestures
         state.gestures = gestures
     }
 
@@ -70,6 +81,44 @@ final class NotchController {
         observers.append((workspace, spaceToken))
         observe(NSWorkspace.shared.notificationCenter, NSWorkspace.didActivateApplicationNotification)
         applySettings()
+        observeActiveModel()
+    }
+
+    // MARK: - Active editor
+
+    private func observeActiveModel() {
+        withObservationTracking {
+            _ = coordinator.activeModel
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.activeModelDidChange()
+                self?.observeActiveModel()
+            }
+        }
+    }
+
+    /// Shows the editor the menu bar switched to. An open panel hands over like a close followed by an open.
+    private func activeModelDidChange() {
+        let next = coordinator.activeModel
+        guard next !== model else { return }
+        let wasOpen = state.isExpanded
+        if wasOpen {
+            gestures.cancelAll()
+            model.panelDidClose()
+            if model.isConfirming { model.cancelClean() }
+        }
+        model = next
+        if let known = gesturesByProvider[next.provider.id] {
+            gestures = known
+        } else {
+            let created = NotchGestures(model: next, haptics: haptics, defaults: Self.hintDefaults)
+            gesturesByProvider[next.provider.id] = created
+            gestures = created
+        }
+        state.gestures = gestures
+        state.isDetailsExpanded = false
+        host?.rootView = NotchRootView(state: state, model: next)
+        if wasOpen { Task { await next.panelDidAppear() } }
     }
 
     // MARK: - Enabling
@@ -104,6 +153,7 @@ final class NotchController {
         guard panel == nil else { return }
         // The hosting view sits inside a plain container so SwiftUI never drives the window's size.
         let host = PanelHostingView(rootView: NotchRootView(state: state, model: model))
+        self.host = host
         host.autoresizingMask = [.width, .height]
         let container = NSView()
         container.autoresizesSubviews = true
