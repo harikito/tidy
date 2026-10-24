@@ -60,6 +60,10 @@
 
 **DaVinci Resolve** (`com.blackmagic-design.DaVinciResolve`): `CacheClip`, `ProxyMedia`, Gallery stills. Путь настраивается пользователем и хранится в базе Resolve, которую мы не читаем, поэтому папка выбирается вручную с проверкой структуры. База проектов, `.drp` и бэкапы — protected.
 
+## Фаза 3Б. Кастомные пути и исключения (M) — ядро сделано (2026-10-24)
+
+Кеш на внешнем SSD или в нестандартной папке. `CustomPathValidator`, `CustomCacheProvider`, `CustomPathsConfig`, `ExclusionRules`, `RejectionReason.excluded` в `CleaningService` (plan и stage) — сделано и покрыто тестами. Решения: `docs/DECISIONS.md`. Подключение в приложение: см. DECISIONS; UI добавления путей — отложен.
+
 ## Фаза 4. Меню-бар (M–L) — сделана (2026-10-24)
 
 1. Динамический label: `NSStatusItem` с суммарным размером кеша по всем редакторам («7,0 ГБ»). Сделано.

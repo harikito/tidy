@@ -8,11 +8,18 @@ import Foundation
 /// repeats the check in `clean`, so a hand-built plan cannot smuggle in protected or unknown folders.
 public actor CleaningService {
     private let deleter: SafeDeleter
+    private var exclusions: ExclusionRules
     /// Providers seen by `plan`, keyed by location. `clean` only accepts plans for a known location.
     private var providers: [CacheLocation: any CacheProvider] = [:]
 
-    public init(deleter: SafeDeleter = SafeDeleter()) {
+    public init(deleter: SafeDeleter = SafeDeleter(), exclusions: ExclusionRules = .none) {
         self.deleter = deleter
+        self.exclusions = exclusions
+    }
+
+    /// Replaces the user's exclusion rules; they apply to every later `plan` and `stage`.
+    public func setExclusions(_ rules: ExclusionRules) {
+        exclusions = rules
     }
 
     /// Progress of stage / commit / undo, straight from `SafeDeleter`. Single consumer.
@@ -32,12 +39,17 @@ public actor CleaningService {
             if category.safety != .safeToClear {
                 let reason: RejectionReason = category.safety == .protected ? .protectedName : .unknownCategory
                 rejected.append(RejectedItem(url: category.url, reason: reason))
-            } else if let reason = Self.rejection(forItemAt: category.url, provider: provider) {
+            } else if let reason = Self.rejection(forItemAt: category.url, provider: provider, exclusions: exclusions) {
                 rejected.append(RejectedItem(url: category.url, reason: reason))
             } else {
                 eligible.append(CacheEntry(url: category.url, allocatedBytes: category.allocatedBytes, fileCount: category.fileCount))
             }
         }
+
+        // An item whose companion is excluded stays too: the pair is only ever removed together.
+        let split = Self.droppingItemsWithExcludedCompanions(eligible, provider: provider, exclusions: exclusions)
+        eligible = split.kept
+        rejected += split.dropped.map { RejectedItem(url: $0.url, reason: .excluded) }
 
         eligible += Self.companionEntries(of: eligible, provider: provider)
 
@@ -59,7 +71,7 @@ public actor CleaningService {
             throw DeletionError.invalidLocation(plan.location.rootURL)
         }
         for item in plan.items {
-            if let reason = Self.rejection(forItemAt: item.url, provider: provider) {
+            if let reason = Self.rejection(forItemAt: item.url, provider: provider, exclusions: exclusions) {
                 throw DeletionError.planRejected(item.url, reason)
             }
         }
@@ -111,7 +123,30 @@ public actor CleaningService {
         return extra
     }
 
-    /// Item must be a direct child of the cache root whose name the provider classifies as safe.
+    private static func droppingItemsWithExcludedCompanions(
+        _ entries: [CacheEntry], provider: any CacheProvider, exclusions: ExclusionRules
+    ) -> (kept: [CacheEntry], dropped: [CacheEntry]) {
+        guard !exclusions.isEmpty else { return (entries, []) }
+        var kept: [CacheEntry] = []
+        var dropped: [CacheEntry] = []
+        for entry in entries {
+            let parent = entry.url.deletingLastPathComponent()
+            let blocked = provider.companionItemNames(ofCacheItemNamed: entry.url.lastPathComponent).contains {
+                exclusions.excludes(parent.appendingPathComponent($0))
+            }
+            if blocked { dropped.append(entry) } else { kept.append(entry) }
+        }
+        return (kept, dropped)
+    }
+
+    /// Item must be a direct child of the cache root whose name the provider classifies as safe, and not excluded.
+    private static func rejection(
+        forItemAt url: URL, provider: any CacheProvider, exclusions: ExclusionRules
+    ) -> RejectionReason? {
+        if let reason = rejection(forItemAt: url, provider: provider) { return reason }
+        return exclusions.excludes(url) ? .excluded : nil
+    }
+
     private static func rejection(forItemAt url: URL, provider: any CacheProvider) -> RejectionReason? {
         guard let root = PathValidator.resolvedRoot(provider.location.rootURL),
               PathValidator.candidateURL(for: url).deletingLastPathComponent().pathComponents == root.pathComponents

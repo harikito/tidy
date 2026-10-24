@@ -18,6 +18,8 @@ public enum RejectionReason: String, Sendable, Codable, CaseIterable {
     case unknownCategory
     /// The undo reservoir for this cache would be inside a project bundle or the cache itself.
     case unsafeReservoir
+    /// The user excluded this folder from cleaning.
+    case excluded
 
     /// One-line explanation suitable for showing to a user.
     public var explanation: String {
@@ -30,6 +32,7 @@ public enum RejectionReason: String, Sendable, Codable, CaseIterable {
         case .appRunning: "Приложение запущено, сначала закройте его."
         case .unknownCategory: "Неизвестная папка, не трогаем."
         case .unsafeReservoir: "Нет безопасного места для отмены (внутри проекта), не трогаем."
+        case .excluded: "Добавлено в исключения, не трогаем."
         }
     }
 }
