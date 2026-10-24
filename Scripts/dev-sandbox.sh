@@ -121,7 +121,7 @@ fill() {
 }
 
 size_of() {
-    if [ -d "$1" ]; then du -sh "$1" 2>/dev/null | awk '{print $1}'; else echo "нет"; fi
+    if [ -d "$1" ]; then du -sh -I Projects "$1" 2>/dev/null | awk '{print $1}'; else echo "нет"; fi
 }
 
 status() {

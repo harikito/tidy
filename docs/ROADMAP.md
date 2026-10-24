@@ -64,7 +64,7 @@
 
 ## Фаза 3Б. Кастомные пути и исключения (M) — ядро сделано (2026-10-24)
 
-Кеш на внешнем SSD или в нестандартной папке. `CustomPathValidator`, `CustomCacheProvider`, `CustomPathsConfig`, `ExclusionRules`, `RejectionReason.excluded` в `CleaningService` (plan и stage) — сделано и покрыто тестами. Решения: `docs/DECISIONS.md`. Подключено в `CleaningCoordinator.standard` / `AppDelegate` (конфиг из `custom-paths.json`). UI добавления путей и показ отклонённых — отложены.
+Кеш на внешнем SSD или в нестандартной папке. `CustomPathValidator`, `CustomCacheProvider`, `CustomPathsConfig`, `ExclusionRules`, `RejectionReason.excluded` в `CleaningService` (plan и stage) — сделано и покрыто тестами. Решения: `docs/DECISIONS.md`. Подключено в `CleaningCoordinator.standard` / `AppDelegate` (конфиг из `custom-paths.json`). UI добавления путей и показ отклонённых — отложены (Polish Phase). QA-аудит пройден: «ПРОПУСТИТЬ С ЗАМЕЧАНИЯМИ» (2026-10-24), остаточный долг — в `docs/DECISIONS.md` (N3/N8, N6, M3, M5, F8, Q2).
 
 ## Фаза 4. Меню-бар (M–L) — сделана (2026-10-24)
 

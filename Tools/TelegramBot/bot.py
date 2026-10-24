@@ -69,8 +69,10 @@ def _trim(text: str, limit: int = TELEGRAM_LIMIT) -> str:
 
 async def _run(argv: list[str], timeout: int) -> tuple[int, str]:
     """Runs a fixed argv in the project root; returns (exit code, combined output)."""
+    # The manual real-CapCut test must never run from the bot (rule 9, rule 6): drop its switch from the environment.
+    env = {key: value for key, value in os.environ.items() if key != "RUN_REAL_CAPCUT_TESTS"}
     process = await asyncio.create_subprocess_exec(
-        *argv, cwd=PROJECT_ROOT,
+        *argv, cwd=PROJECT_ROOT, env=env,
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
         stdin=asyncio.subprocess.DEVNULL,
     )
