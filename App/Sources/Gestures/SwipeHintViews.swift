@@ -32,7 +32,7 @@ struct SwipeArrow: View {
     }
 }
 
-/// Quiet one-line text hint under the card, no icons or background. It sways to the left, the swipe direction.
+/// Quiet one-line hint under the card: hand and text, no arrow or background. It sways to the left, the swipe direction.
 struct SwipeHint: View {
     /// First-run emphasis or hover over the card.
     var isEmphasized: Bool
@@ -41,7 +41,10 @@ struct SwipeHint: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Text("Смахни влево, чтобы очистить")
+        HStack(spacing: 5) {
+            Image(systemName: "hand.draw")
+            Text("Смахни влево, чтобы очистить")
+        }
             .font(.caption)
             .foregroundStyle(.secondary)
             // Moves strictly to the left (0 → -8 pt) and back, the direction of the gesture.
