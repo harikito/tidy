@@ -102,7 +102,14 @@ DMG_NAME="$(printf '%s' "${DISPLAY_NAME:0:1}" | tr '[:lower:]' '[:upper:]')${DIS
 DMG="dist/$DMG_NAME.dmg"
 Scripts/make-dmg.sh "$APP" "$DMG" "$DMG_NAME"
 
+# dist/<Name>.dmg is always the latest build; every build is also kept under dist/releases/<version>+<build>/.
+ARCHIVE="dist/releases/${VERSION}+${BUILD}${DIRTY}"
+mkdir -p "$ARCHIVE"
+cp "$DMG" "$ARCHIVE/$DMG_NAME.dmg"
+cp "$ZIP" "$ZIP.sha256" "$ARCHIVE/"
+
 echo
 echo "Package: $ZIP ($(du -h "$ZIP" | cut -f1))"
 cat "dist/$PACKAGE.zip.sha256"
 echo "Installer: $DMG ($(du -h "$DMG" | cut -f1))"
+echo "Archive: $ARCHIVE"
