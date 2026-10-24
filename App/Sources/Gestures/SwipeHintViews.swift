@@ -32,41 +32,28 @@ struct SwipeArrow: View {
     }
 }
 
-/// The hand in the hint: sways 6 pt to the left and back and softly pulses, forever, so the gesture catches
-/// the eye. With Reduce Motion it stays still.
-private struct SwipeHintHand: View {
-    @State private var swayed = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        Image(systemName: "hand.draw")
-            .offset(x: swayed ? -6 : 0)
-            .opacity(swayed ? 1 : 0.65)
-            .onAppear {
-                guard !reduceMotion else { return }
-                withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { swayed = true }
-            }
-            .accessibilityHidden(true)
-    }
-}
-
-/// Quiet one-line hint under the card, as in the promo video: hand, text and a left arrow, no background. The
-/// arrow keeps moving on first run and while the pointer is over the card.
+/// Quiet one-line text hint under the card, no icons or background. It sways to the left, the swipe direction.
 struct SwipeHint: View {
     /// First-run emphasis or hover over the card.
     var isEmphasized: Bool
 
+    @State private var swayed = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
-        HStack(spacing: 5) {
-            SwipeHintHand()
-            Text("Смахни влево, чтобы очистить")
-            SwipeArrow(direction: .left, isActive: isEmphasized)
-        }
-        .font(.caption)
-        .foregroundStyle(.secondary)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Смахни влево двумя пальцами, чтобы очистить")
+        Text("Смахни влево, чтобы очистить")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            // Moves strictly to the left (0 → -8 pt) and back, the direction of the gesture.
+            .offset(x: swayed ? -8 : 0)
+            .opacity(swayed || isEmphasized ? 1 : 0.7)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { swayed = true }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Смахни влево двумя пальцами, чтобы очистить")
     }
 }
 
