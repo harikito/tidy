@@ -161,9 +161,7 @@ struct NotchPanelContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if let coordinator, coordinator.hasChoice {
-                NotchEditorsBlock(coordinator: coordinator).padding(.bottom, 10)
-            }
+            header.padding(.bottom, 10)
             main
             if model.state == .ready, !model.cleanableCategories.isEmpty {
                 detailsGroup.padding(.top, detailsAllowed ? 10 : 0)
@@ -176,6 +174,27 @@ struct NotchPanelContent: View {
             GeometryReader { proxy in Color.clear.preference(key: ContentHeightKey.self, value: proxy.size.height) }
         )
         .onPreferenceChange(ContentHeightKey.self) { height in MainActor.assumeIsolated { state.contentHeight = height } }
+    }
+
+    /// Editor chips on the left, the mascot on the right; its mood comes from the total cache and the stage.
+    private var header: some View {
+        HStack(spacing: 8) {
+            if let coordinator, coordinator.hasChoice {
+                NotchEditorsBlock(coordinator: coordinator)
+            } else {
+                Spacer(minLength: 0)
+            }
+            MascotView(state: mascotState, gaze: mascotGaze)
+        }
+    }
+
+    private var mascotState: MascotState {
+        MascotState(totalCleanableBytes: coordinator?.totalCleanableBytes ?? model.cleanableBytes, stage: stage)
+    }
+
+    private var mascotGaze: Double {
+        guard let rows = coordinator?.editorRows else { return 0 }
+        return MascotState.gaze(activeIndex: rows.firstIndex(where: \.isActive), count: rows.count)
     }
 
     @ViewBuilder
