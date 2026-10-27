@@ -1,89 +1,116 @@
 import SwiftUI
 import AppCore
 
-/// Glass capsule with a minimal face. Eyes and mouth are two animatable shapes, so every mood change is one
-/// spring and nothing redraws between changes; only the sleeping breath loops, and only while sleeping.
+/// The mascot as the notch header shows it. Reads the coordinator here rather than in `NotchPanelContent`, so
+/// a size change in any editor re-renders this small view only, not the whole panel.
+struct NotchMascot: View {
+    let model: CleaningViewModel
+    let stage: CleaningStageModel.Stage
+    var coordinator: CleaningCoordinator?
+
+    var body: some View {
+        MascotView(state: mood, gaze: gaze)
+    }
+
+    private var mood: MascotState {
+        MascotState(
+            totalCleanableBytes: coordinator?.totalCleanableBytes ?? model.cleanableBytes,
+            stage: stage,
+            isCleaningAll: coordinator?.isCleaningAll ?? false
+        )
+    }
+
+    private var gaze: Double {
+        guard let rows = coordinator?.editorRows else { return 0 }
+        return MascotState.gaze(activeIndex: rows.firstIndex(where: \.isActive), count: rows.count)
+    }
+}
+
+/// Glass capsule with a minimal face. Eyes and mouth are animatable shapes, so a mood change is one
+/// interruptible spring and nothing redraws between changes. The only loop is the sleeping breath, run by a
+/// keyframe animator that stops (and settles at 1.0) as soon as the mascot wakes or Reduce Motion turns on.
 struct MascotView: View {
     let state: MascotState
     /// -1...1, where the eyes look while awake (towards the chosen editor chip).
     var gaze: Double = 0
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var breathing = false
 
+    /// Height matches the editor chips' rhythm (caption + 3 pt padding, ~19 pt) plus a little presence;
+    /// the header row is always this tall, so moods never shift the layout.
+    static let size = CGSize(width: 38, height: 24)
     static let moodSpring = Animation.spring(response: 0.35, dampingFraction: 0.7)
+    private static let indigo = Color(red: 0.36, green: 0.31, blue: 0.92)
 
-    private var spec: FaceSpec { FaceSpec(state) }
+    private var face: FaceSpec { FaceSpec(state) }
+    /// Reduce Motion: mood changes snap; there is no loop at all.
+    private var moodAnimation: Animation? { reduceMotion ? nil : Self.moodSpring }
 
     var body: some View {
-        face
-            .frame(width: 44, height: 30)
-            .background(glass)
-            .scaleEffect(scale)
-            .shadow(color: Color(red: 0.42, green: 0.36, blue: 0.95).opacity(0.35), radius: 6, y: 2)
-            .animation(reduceMotion ? nil : Self.moodSpring, value: state)
-            .animation(reduceMotion ? nil : Self.moodSpring, value: gaze)
-            .onChange(of: state, initial: true) { _, new in updateBreathing(new) }
+        faceLayer
+            .frame(width: Self.size.width, height: Self.size.height)
+            .background(capsule)
+            .compositingGroup()
+            .scaleEffect(face.scale)
+            .animation(moodAnimation, value: state)
+            .animation(moodAnimation, value: gaze)
+            .keyframeAnimator(initialValue: CGFloat(1), repeating: state.breathes && !reduceMotion) { content, breath in
+                content.scaleEffect(breath)
+            } keyframes: { _ in
+                CubicKeyframe(1.03, duration: 2.4)
+                CubicKeyframe(1.0, duration: 2.4)
+            }
+            .allowsHitTesting(false)
             .accessibilityElement()
             .accessibilityLabel(Self.accessibilityText(state))
     }
 
-    private var scale: CGFloat {
-        switch state {
-        case .sleeping: breathing ? 1.03 : 1.0
-        case .interacting: 0.96
-        case .celebrating: 1.06
-        case .awake: 1.0
-        }
-    }
-
-    private var face: some View {
+    private var faceLayer: some View {
         ZStack {
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 eye
                 eye
             }
-            .offset(x: CGFloat(gaze) * 3 * spec.gazeFactor, y: -3)
-            MouthShape(smile: spec.smile)
-                .stroke(.white.opacity(0.85), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
-                .frame(width: 10, height: 5)
-                .opacity(spec.mouthOpacity)
-                .offset(y: 7)
+            .offset(x: CGFloat(gaze) * 2.5 * face.gazeFactor, y: -2.5)
+            MouthShape(smile: face.smile)
+                .stroke(.white.opacity(0.9), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                .frame(width: 8, height: 4)
+                .opacity(face.mouthOpacity)
+                .offset(y: 6)
         }
     }
 
+    /// Filled and stroked with the same path: open, it reads as a solid eye; closed, the fill is empty and the
+    /// stroke is the `‿` / `^` line. One path the whole way, so it morphs without a pop.
     private var eye: some View {
-        EyeShape(openness: spec.openness, bend: spec.bend)
-            .stroke(.white, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-            .frame(width: 9, height: 9)
+        let shape = EyeShape(openness: face.openness, bend: face.bend)
+        return shape.fill(.white)
+            .overlay(shape.stroke(.white, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round)))
+            .frame(width: 7, height: 7)
     }
 
-    private var glass: some View {
-        Capsule()
-            .fill(.ultraThinMaterial)
-            .overlay(
-                Capsule().fill(
-                    LinearGradient(
-                        colors: [Color(white: 0.22).opacity(0.75), Color(red: 0.36, green: 0.30, blue: 0.85).opacity(0.55)],
-                        startPoint: .topLeading, endPoint: .bottomTrailing
-                    )
+    /// The panel behind is opaque black, so a backdrop material would only blur black at the cost of a blur
+    /// pass. The "glass" is drawn instead: a charcoal-to-indigo body, a top specular sheen and a hairline rim.
+    private var capsule: some View {
+        Capsule(style: .continuous)
+            .fill(
+                LinearGradient(
+                    colors: [Color(white: 0.20), Self.indigo.opacity(0.85)],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
                 )
             )
             .overlay(
-                // Inner glow: a soft light rim just inside the edge.
-                Capsule().strokeBorder(
-                    LinearGradient(colors: [.white.opacity(0.35), .white.opacity(0.04)], startPoint: .top, endPoint: .bottom),
-                    lineWidth: 1
+                Capsule(style: .continuous)
+                    .fill(LinearGradient(colors: [.white.opacity(0.18), .clear], startPoint: .top, endPoint: .center))
+            )
+            .overlay(
+                // Inner glow: a light rim just inside the edge, brighter on top like light from above.
+                Capsule(style: .continuous).strokeBorder(
+                    LinearGradient(colors: [.white.opacity(0.4), .white.opacity(0.06)], startPoint: .top, endPoint: .bottom),
+                    lineWidth: 0.75
                 )
             )
-    }
-
-    private func updateBreathing(_ new: MascotState) {
-        guard new == .sleeping, !reduceMotion else {
-            withAnimation(Self.moodSpring) { breathing = false }
-            return
-        }
-        withAnimation(.easeInOut(duration: 2.6).repeatForever(autoreverses: true)) { breathing = true }
+            .shadow(color: Self.indigo.opacity(0.45), radius: 5, y: 1)
     }
 
     static func accessibilityText(_ state: MascotState) -> String {
@@ -100,28 +127,30 @@ struct MascotView: View {
 private struct FaceSpec {
     /// 0 = closed line, 1 = round open eye.
     let openness: CGFloat
-    /// Arc of a closed eye: +1 `‿` (asleep), -1 `^` (happy).
+    /// Arc of the eye's midline: +1 `‿` (asleep), -1 `^` (happy), 0 straight.
     let bend: CGFloat
     /// Mouth curve: 0 flat, 1 wide smile.
     let smile: CGFloat
     let mouthOpacity: Double
     let gazeFactor: Double
+    let scale: CGFloat
 
     init(_ state: MascotState) {
         switch state {
         case .sleeping:
-            (openness, bend, smile, mouthOpacity, gazeFactor) = (0, 0.5, 0, 0, 0)
+            (openness, bend, smile, mouthOpacity, gazeFactor, scale) = (0, 0.6, 0, 0, 0, 1)
         case .awake:
-            (openness, bend, smile, mouthOpacity, gazeFactor) = (1, 0, 0.25, 1, 1)
+            (openness, bend, smile, mouthOpacity, gazeFactor, scale) = (1, 0, 0.3, 1, 1, 1)
         case .interacting:
-            (openness, bend, smile, mouthOpacity, gazeFactor) = (0.35, 0, 0.1, 1, 0)
+            (openness, bend, smile, mouthOpacity, gazeFactor, scale) = (0.3, 0, 0.1, 1, 0, 0.96)
         case .celebrating:
-            (openness, bend, smile, mouthOpacity, gazeFactor) = (0, -1, 1, 1, 0)
+            (openness, bend, smile, mouthOpacity, gazeFactor, scale) = (0, -1, 1, 1, 0, 1.06)
         }
     }
 }
 
-/// An eye that morphs between an open ellipse (`openness` 1) and a closed arc (`openness` 0, shape by `bend`).
+/// A lens between two quadratic curves sharing their end points. `openness` pulls the curves apart into a
+/// round eye; at 0 they coincide into one arc whose direction is `bend`. Pure vector: crisp at any scale.
 private struct EyeShape: Shape {
     var openness: CGFloat
     var bend: CGFloat
@@ -132,19 +161,17 @@ private struct EyeShape: Shape {
     }
 
     func path(in rect: CGRect) -> Path {
-        var path = Path()
         let midY = rect.midY
-        if openness > 0.02 {
-            let h = max(1.5, rect.height * openness)
-            path.addEllipse(in: CGRect(x: rect.minX + rect.width * 0.15, y: midY - h / 2, width: rect.width * 0.7, height: h))
-        }
-        // The closed arc fades into the ellipse as it opens, by shrinking its curve to the midline.
-        let arc = max(0, 1 - openness * 3)
-        if arc > 0 {
-            let depth = bend * rect.height * 0.45 * arc
-            path.move(to: CGPoint(x: rect.minX, y: midY))
-            path.addQuadCurve(to: CGPoint(x: rect.maxX, y: midY), control: CGPoint(x: rect.midX, y: midY + depth * 2))
-        }
+        // A quad curve peaks at half its control offset, so the controls go twice as far as the visible arc.
+        let arc = bend * rect.height * 0.4
+        let spread = openness * rect.height
+        let left = CGPoint(x: rect.minX, y: midY)
+        let right = CGPoint(x: rect.maxX, y: midY)
+        var path = Path()
+        path.move(to: left)
+        path.addQuadCurve(to: right, control: CGPoint(x: rect.midX, y: midY + arc - spread))
+        path.addQuadCurve(to: left, control: CGPoint(x: rect.midX, y: midY + arc + spread))
+        path.closeSubpath()
         return path
     }
 }
@@ -159,9 +186,9 @@ private struct MouthShape: Shape {
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        path.move(to: CGPoint(x: rect.minX, y: rect.minY + 1))
-        let control = CGPoint(x: rect.midX, y: rect.minY + 1 + rect.height * smile * 1.6)
-        path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY + 1), control: control)
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        let control = CGPoint(x: rect.midX, y: rect.minY + rect.height * smile * 2)
+        path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY), control: control)
         return path
     }
 }

@@ -184,17 +184,8 @@ struct NotchPanelContent: View {
             } else {
                 Spacer(minLength: 0)
             }
-            MascotView(state: mascotState, gaze: mascotGaze)
+            NotchMascot(model: model, stage: stage, coordinator: coordinator)
         }
-    }
-
-    private var mascotState: MascotState {
-        MascotState(totalCleanableBytes: coordinator?.totalCleanableBytes ?? model.cleanableBytes, stage: stage)
-    }
-
-    private var mascotGaze: Double {
-        guard let rows = coordinator?.editorRows else { return 0 }
-        return MascotState.gaze(activeIndex: rows.firstIndex(where: \.isActive), count: rows.count)
     }
 
     @ViewBuilder

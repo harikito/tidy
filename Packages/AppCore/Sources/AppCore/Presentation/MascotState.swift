@@ -12,16 +12,27 @@ public enum MascotState: Sendable, Equatable {
     /// The clean finished; stays until the undo window closes.
     case celebrating
 
-    public init(totalCleanableBytes: Int64, stage: CleaningStageModel.Stage) {
+    /// Priority: stage (`success` > in-flight) > a running "clean all" > total size. `success` wins over an
+    /// empty cache, since the cache is already 0 B for the whole undo window. During "clean all" the card
+    /// shows briefly between two editors; `isCleaningAll` keeps the mascot busy there instead of letting it
+    /// flick to awake or asleep and back.
+    public init(totalCleanableBytes: Int64, stage: CleaningStageModel.Stage, isCleaningAll: Bool = false) {
         switch stage {
-        case .dragging, .committing, .progress:
-            self = .interacting
         case .success:
             self = .celebrating
+        case .dragging, .committing, .progress:
+            self = .interacting
         case .card, .restoring, .restored:
-            self = totalCleanableBytes > 0 ? .awake : .sleeping
+            if isCleaningAll {
+                self = .interacting
+            } else {
+                self = totalCleanableBytes > 0 ? .awake : .sleeping
+            }
         }
     }
+
+    /// Only the sleeping mascot breathes; every other mood is still between changes.
+    public var breathes: Bool { self == .sleeping }
 
     /// Horizontal eye offset, -1 (first chip) ... 1 (last chip); 0 for a single or unknown editor.
     public static func gaze(activeIndex: Int?, count: Int) -> Double {
