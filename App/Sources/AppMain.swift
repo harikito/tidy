@@ -48,6 +48,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { await DebugSnapshot.run(in: directory, settings: settings) }
             return
         }
+        if let directory = DebugStateGallery.outputDirectory {
+            Task { await DebugStateGallery.run(in: directory, settings: settings) }
+            return
+        }
         #endif
         startWatchingCaches()
         statusItem = StatusItemController(
