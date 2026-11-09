@@ -14,11 +14,16 @@ enum NotchMotion {
     static let open = Animation.spring(openSpring)
     static let close = Animation.spring(closeSpring)
 
-    /// Content fades and scales in after the shape has a head start, and leaves before the shape closes.
+    /// Content fades and scales in after the shape has a head start, and leaves (fading and shrinking the same
+    /// 4 %) before the shape closes.
     static let contentIn = Animation.smooth(duration: 0.3)
     static let contentInDelay: Double = 0.07
     static let contentOut = Animation.easeOut(duration: 0.12)
     static let contentInScale: CGFloat = 0.96
+
+    /// Editor chips: size and status symbol cross-fade (numbers roll), width and selection follow on one spring.
+    static let chip = Animation.spring(response: 0.3, dampingFraction: 0.8)
+    static let chipSymbolScale: CGFloat = 0.8
 
     /// "Что удалится": the shape height grows continuously; rows cascade in.
     static let details = Animation.smooth(duration: 0.36)

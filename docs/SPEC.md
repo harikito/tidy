@@ -14,8 +14,3 @@
 - Нотаризация
 - Dropzone
 - Авто-правила очистки
-
-## Маскот у выреза (`MascotView` / `MascotState`)
-Glassmorphism-персонаж в шапке панели Notch (справа от чипов редакторов), реагирует на суммарный объём кеша и на действия пользователя.
-- `MascotState` (AppCore, чистая функция от `totalCleanableBytes` и `CleaningStageModel.Stage`): `.sleeping` — кеш всех редакторов 0 Б; `.awake` — кеш > 0, взгляд следует за выбранным чипом; `.interacting` — свайп (`dragging`) и очистка (`committing`/`progress`); `.celebrating` — `success`, пока открыто окно Undo. После Undo или конца окна — снова `.awake`/`.sleeping`.
-- `MascotView` (App): капсула `.ultraThinMaterial` + градиент тёмно-серый → сине-фиолетовый, inner glow, лицо из `Shape` (глаза, рот). Переходы — `.spring(response: 0.35, dampingFraction: 0.7)`; единственная бесконечная анимация — «дыхание» 1.0…1.03 в `.sleeping`, при Reduce Motion отключена.

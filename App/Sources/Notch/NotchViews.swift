@@ -35,6 +35,15 @@ struct NotchRootView: View {
         let shapeOpacity: Double = collapsedVisible || p > 0.001 ? 1 : 0
 
         ZStack(alignment: .top) {
+            // While closed, an invisible copy keeps `contentHeight` measured, so the very first open grows
+            // straight to the real height instead of to the 110 pt guess and then again (the first-hover jerk).
+            // Layout only: never drawn, never hit, and no animation (the swipe hint's loop) runs inside it.
+            if !state.isExpanded, state.renderProgress == nil {
+                content
+                    .hidden()
+                    .allowsHitTesting(false)
+                    .transaction { $0.disablesAnimations = true; $0.animation = nil }
+            }
             // Content lives inside the shape and is clipped by it, so it never spills out mid-animation.
             Color.black
                 .frame(width: width, height: height)
@@ -71,7 +80,8 @@ struct NotchRootView: View {
         return .asymmetric(
             insertion: .opacity.combined(with: .scale(scale: NotchMotion.contentInScale, anchor: .top))
                 .animation(NotchMotion.contentIn.delay(NotchMotion.contentInDelay)),
-            removal: .opacity.animation(NotchMotion.contentOut)
+            removal: .opacity.combined(with: .scale(scale: NotchMotion.contentInScale, anchor: .top))
+                .animation(NotchMotion.contentOut)
         )
     }
 
@@ -176,15 +186,11 @@ struct NotchPanelContent: View {
         .onPreferenceChange(ContentHeightKey.self) { height in MainActor.assumeIsolated { state.contentHeight = height } }
     }
 
-    /// Editor chips on the left, the mascot on the right; its mood comes from the total cache and the stage.
+    /// Editor chips; nothing when there is only one editor to choose from.
+    @ViewBuilder
     private var header: some View {
-        HStack(spacing: 8) {
-            if let coordinator, coordinator.hasChoice {
-                NotchEditorsBlock(coordinator: coordinator)
-            } else {
-                Spacer(minLength: 0)
-            }
-            NotchMascot(model: model, stage: stage, coordinator: coordinator)
+        if let coordinator, coordinator.hasChoice {
+            NotchEditorsBlock(coordinator: coordinator)
         }
     }
 
@@ -232,11 +238,11 @@ struct NotchPanelContent: View {
             }
             .foregroundStyle(.white.opacity(0.12))
         case .empty:
-            CompactStatus(systemImage: "checkmark.circle", title: "Кеш пуст", detail: "Очищать нечего")
+            CompactStatus(systemImage: "checkmark.circle", title: "Кеш пуст")
         case .notFound:
             CompactStatus(systemImage: "questionmark.folder", title: "\(model.provider.displayName) не найден", detail: "Откройте его хотя бы раз")
         case .noAccess:
-            CompactStatus(systemImage: "lock.fill", title: "Нет доступа к папке", detail: "Подробности в меню в строке меню")
+            CompactStatus(systemImage: "lock.fill", title: "Нет доступа к папке", detail: "Подробности — в строке меню")
         case .failed(let detail):
             CompactStatus(systemImage: "exclamationmark.triangle", title: "Не удалось прочитать кеш", detail: detail)
         }
@@ -445,6 +451,10 @@ struct NotchPanelContent: View {
 private struct NotchEditorsBlock: View {
     let coordinator: CleaningCoordinator
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    static let chipSpacing: CGFloat = 4
+
     private var isLocked: Bool { coordinator.activeModel.isBusy || coordinator.isCleaningAll }
 
     /// "Adobe Media Cache" → "Adobe", "After Effects 26.0" → "AE 26.0"; other names are kept.
@@ -455,19 +465,19 @@ private struct NotchEditorsBlock: View {
     }
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Self.chipSpacing) {
             ForEach(coordinator.editorRows) { row in
                 Button {
                     coordinator.select(providerID: row.id)
                 } label: {
-                    HStack(spacing: 4) {
+                    HStack(spacing: 3) {
                         Text(Self.shortTitle(row.title))
-                        Text(row.detail).monospacedDigit().foregroundStyle(.secondary)
+                        ChipIndicator(row: row)
                     }
                     .font(.caption)
                     .lineLimit(1)
                     .fixedSize()
-                    .padding(.horizontal, 8)
+                    .padding(.horizontal, 6)
                     .padding(.vertical, 3)
                     .background(row.isActive ? Color.accentColor.opacity(0.35) : Color.white.opacity(0.08), in: Capsule())
                     .opacity(row.cleanableBytes == 0 ? 0.5 : 1)
@@ -475,9 +485,56 @@ private struct NotchEditorsBlock: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(isLocked && !row.isActive)
+                .help(row.detail)
+                .accessibilityLabel("\(row.title), \(row.detail)")
                 .accessibilityAddTraits(row.isActive ? .isSelected : [])
             }
             Spacer(minLength: 0)
+        }
+        // On the row, not per chip: a chip that widens and the chips it pushes move on the same spring.
+        .animation(NotchMotion.choose(NotchMotion.chip, reduceMotion: reduceMotion), value: coordinator.editorRows)
+    }
+}
+
+/// The trailing part of an editor chip: the size when there is one, otherwise a small symbol instead of a
+/// status phrase. The full wording ("Проверяем…", "Нет доступа") stays in the tooltip and VoiceOver label.
+/// Symbol ↔ size cross-fades with a slight scale; one size to the next rolls its digits. Animated by the
+/// chip's spring (`NotchMotion.chip`), a plain fade with Reduce Motion.
+private struct ChipIndicator: View {
+    let row: CleaningCoordinator.EditorRow
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Group {
+            if let symbol {
+                Image(systemName: symbol)
+                    .imageScale(.small)
+                    .id(symbol)
+                    .transition(symbolTransition)
+            } else {
+                Text(row.detail)
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .transition(symbolTransition)
+            }
+        }
+        .foregroundStyle(.secondary)
+        .accessibilityHidden(true)
+    }
+
+    private var symbolTransition: AnyTransition {
+        reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: NotchMotion.chipSymbolScale))
+    }
+
+    private var symbol: String? {
+        switch row.status {
+        case .ready: nil
+        case .checking: "ellipsis"
+        case .empty: "checkmark"
+        case .notFound: "minus"
+        case .noAccess: "lock.fill"
+        case .failed: "exclamationmark.triangle.fill"
         }
     }
 }
@@ -508,14 +565,17 @@ private struct CascadeIn: ViewModifier {
 private struct CompactStatus: View {
     let systemImage: String
     let title: String
-    let detail: String
+    /// Only where it tells the user what to do; a plain state ("Кеш пуст") is the title alone.
+    var detail: String?
 
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: systemImage).font(.title2).foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.headline)
-                Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                if let detail {
+                    Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                }
             }
             Spacer(minLength: 0)
         }
