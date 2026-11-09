@@ -64,7 +64,7 @@ final class NotchGestures {
         let alreadyShown = defaults.bool(forKey: Self.hintShownKey)
         guard FirstUseHint.shouldShow(alreadyShown: alreadyShown, panelOpen: panelOpen, canClean: model.canCleanByGesture) else { return }
         defaults.set(true, forKey: Self.hintShownKey)
-        withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) { isHintVisible = true }
+        withAnimation(reduceMotion ? nil : NotchMotion.hintSettle) { isHintVisible = true }
         let duration = tuning.hintDuration
         hintTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(duration))
@@ -77,7 +77,7 @@ final class NotchGestures {
         hintTask?.cancel()
         hintTask = nil
         guard isHintVisible else { return }
-        withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) { isHintVisible = false }
+        withAnimation(reduceMotion ? nil : NotchMotion.hintSettle) { isHintVisible = false }
     }
 
     #if DEBUG

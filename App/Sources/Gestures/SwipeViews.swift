@@ -9,7 +9,7 @@ struct SwipeToClean<Content: View>: View {
 
     let cleaner: SwipeCleaner
     var kind: Kind = .clean
-    var cornerRadius: CGFloat = 12
+    var cornerRadius: CGFloat = NotchTheme.Radius.card
     var compact = false
     /// Names the capture view (debug gesture simulation finds targets by it).
     var identifier = "swipe"
@@ -19,9 +19,9 @@ struct SwipeToClean<Content: View>: View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         // The zone is a background, so it takes exactly the content's size (a gradient alone would grow).
         content
-            .background(Color.black, in: shape)
+            .background(NotchTheme.Palette.surface, in: shape)
             .offset(x: cleaner.offset)
-            .background { zone.opacity(min(1, cleaner.progress * 2.5)) }
+            .background { zone.opacity(min(1, cleaner.progress * NotchMotion.swipeZoneRevealRate)) }
             .clipShape(shape)
         .overlay { ScrollCapture(identifier: identifier, onScroll: cleaner.handle) }
         .background {
@@ -35,38 +35,35 @@ struct SwipeToClean<Content: View>: View {
 
     private var zone: some View {
         let clean = kind == .clean
-        let colors = clean
-            ? [Color(red: 0.95, green: 0.42, blue: 0.16), Color(red: 0.88, green: 0.16, blue: 0.2)]
-            : [Color(red: 0.16, green: 0.42, blue: 0.95), Color(red: 0.28, green: 0.58, blue: 0.98)]
-        return LinearGradient(colors: clean ? colors : colors.reversed(), startPoint: .leading, endPoint: .trailing)
+        return (clean ? NotchTheme.Palette.cleanZone : NotchTheme.Palette.undoZone)
             .overlay(alignment: clean ? .trailing : .leading) {
-                HStack(spacing: 6) {
+                HStack(spacing: NotchTheme.Spacing.s) {
                     if !clean { zoneIcon }
                     Text(label)
-                        .font(compact ? .caption.weight(.semibold) : .callout.weight(.semibold))
+                        .font(compact ? NotchTheme.Typography.captionStrong : NotchTheme.Typography.bodyStrong)
                         .contentTransition(.opacity)
                     if clean { zoneIcon }
                 }
-                .foregroundStyle(.white)
-                .padding(clean ? .trailing : .leading, compact ? 10 : 16)
+                .foregroundStyle(NotchTheme.Palette.onZone)
+                .padding(clean ? .trailing : .leading, compact ? NotchTheme.Spacing.m : NotchTheme.Spacing.l)
                 .lineLimit(1)
                 .fixedSize()
-                .animation(.smooth(duration: 0.2), value: cleaner.isBeyondThreshold)
+                .animation(NotchMotion.swipeLabel, value: cleaner.isBeyondThreshold)
             }
             .accessibilityHidden(true)
     }
 
     private var label: String {
         switch kind {
-        case .clean: cleaner.isBeyondThreshold ? "Отпусти, чтобы очистить" : "Очистить"
-        case .undo: cleaner.isBeyondThreshold ? "Отпусти, чтобы отменить" : "Отменить"
+        case .clean: cleaner.isBeyondThreshold ? "Отпусти" : "Очистить"
+        case .undo: cleaner.isBeyondThreshold ? "Отпусти" : "Отменить"
         }
     }
 
     private var zoneIcon: some View {
         Image(systemName: kind == .clean ? "trash.fill" : "arrow.uturn.backward")
-            .font(compact ? .caption : .title3)
-            .scaleEffect(cleaner.isBeyondThreshold ? 1.15 : 1)
+            .font(compact ? NotchTheme.Typography.captionStrong : NotchTheme.Typography.title)
+            .scaleEffect(cleaner.isBeyondThreshold ? NotchMotion.swipeIconScale : 1)
     }
 }
 

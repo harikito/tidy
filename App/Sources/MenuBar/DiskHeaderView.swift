@@ -1,23 +1,29 @@
 import SwiftUI
 import AppCore
 
+/// Free space on the disk: one quiet line and a thin bar. Neutral while there is room, never green.
 struct DiskHeaderView: View {
     let diskSpace: DiskSpace?
     var freedNotice: FreedNotice?
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
+        let fraction = DiskUsageLevel.clampedFraction(diskSpace?.usedFraction ?? 0)
+        VStack(alignment: .leading, spacing: NotchTheme.Spacing.s) {
+            HStack(spacing: NotchTheme.Spacing.s) {
                 Text(diskSpace?.text ?? "Свободное место неизвестно")
-                    .font(.headline)
-                    .monospacedDigit()
+                    .font(NotchTheme.Typography.captionDigits)
+                    .foregroundStyle(NotchTheme.Palette.textSecondary)
                     .contentTransition(.numericText())
-                    .animation(NotchMotion.counter, value: diskSpace?.availableBytes)
-                FreedBadge(notice: freedNotice, font: .callout.weight(.semibold))
+                    .animation(reduceMotion ? nil : NotchMotion.counter, value: diskSpace?.availableBytes)
+                FreedBadge(notice: freedNotice)
+                Spacer(minLength: 0)
             }
-            ProgressView(value: diskSpace?.usedFraction ?? 0)
-                .progressViewStyle(.linear)
-                .tint((diskSpace?.usedFraction ?? 0) > 0.9 ? .red : .accentColor)
+            ProgressBar(
+                fraction: fraction, tint: DiskUsageLevel(usedFraction: fraction).color,
+                height: NotchTheme.Size.meterBar
+            )
         }
     }
 }
@@ -25,7 +31,6 @@ struct DiskHeaderView: View {
 /// "+432 МБ" after the final deletion; fades in and out with the view model's `freedNotice`.
 struct FreedBadge: View {
     let notice: FreedNotice?
-    var font: Font = .caption2.weight(.semibold)
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -33,11 +38,12 @@ struct FreedBadge: View {
         ZStack {
             if let notice {
                 Text(notice.text)
-                    .font(font)
-                    .monospacedDigit()
-                    .foregroundStyle(.green)
+                    .font(NotchTheme.Typography.captionStrong.monospacedDigit())
+                    .foregroundStyle(NotchTheme.Palette.success)
                     .fixedSize()
-                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 3)))
+                    .transition(
+                        reduceMotion ? .opacity : .opacity.combined(with: .offset(y: NotchMotion.freedBadgeOffset))
+                    )
                     .accessibilityLabel("Освобождено \(notice.text)")
             }
         }

@@ -5,12 +5,12 @@ import AppCore
 struct ProgressBar: View {
     let fraction: Double
     let tint: Color
-    var height: CGFloat = 8
+    var height: CGFloat = NotchTheme.Size.progressBar
 
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
-                Capsule().fill(.primary.opacity(0.12))
+                Capsule().fill(NotchTheme.Palette.track)
                 Capsule()
                     .fill(tint)
                     .frame(width: max(height, proxy.size.width * min(1, max(0, fraction))))

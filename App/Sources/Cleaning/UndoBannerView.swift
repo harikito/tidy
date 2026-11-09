@@ -1,16 +1,18 @@
 import SwiftUI
 import AppCore
 
-/// The undo banner, shared by the notch panel and the menu bar: a drawn check mark and "Освобождено N МБ" on
-/// the left, a clear "Отменить" pill with a circular countdown on the right, and a thin strip underneath.
-/// The strip and the ring are read from the view model's real undo deadline on every frame, never from a
-/// separate animation, so they cannot drift from the window that actually closes.
+/// Done, and still undoable. Shared by the notch panel and the menu bar: the freed amount where the card had
+/// "можно освободить", a drawn check mark with "освобождено" under it, and a quiet "Отменить" capsule with a
+/// countdown ring on the right. The ring is read from the view model's real undo deadline on every frame,
+/// never from a separate animation, so it cannot drift from the window that actually closes.
 struct UndoBannerView: View {
     let model: CleaningViewModel
     let haptics: any HapticsProviding
     var tuning: GestureTuning = .standard
     /// Swipe right on the banner undoes; `nil` leaves the banner without the gesture.
     var swipe: SwipeCleaner?
+    var minHeight: CGFloat = NotchTheme.Size.card
+    var isCompact = false
     /// Debug snapshots: freeze the countdown at this many seconds remaining / show this amount / force the
     /// Reduce Motion look.
     var remainingOverride: TimeInterval?
@@ -20,21 +22,24 @@ struct UndoBannerView: View {
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     private var reduceMotion: Bool { reduceMotionOverride ?? systemReduceMotion }
 
+    /// Only for a frozen debug frame without a live window; the real length comes from the view model.
+    private static let placeholderWindow: TimeInterval = 5
+
     private var isRewinding: Bool { model.cleaningStage.stage == .restoring }
     private var freedText: String {
-        "Освобождено \(SizeFormatter.string(fromBytes: freedBytesOverride ?? model.undoBanner?.freedBytes ?? 0))"
+        SizeFormatter.string(fromBytes: freedBytesOverride ?? model.undoBanner?.freedBytes ?? 0)
     }
 
     var body: some View {
-        let banner = content
-            .padding(.horizontal, 12)
-            .padding(.top, 10)
-            .padding(.bottom, 9)
+        let banner = content.padding(.horizontal, NotchTheme.Spacing.cardInset)
         Group {
             if let swipe {
                 SwipeToClean(cleaner: swipe, kind: .undo, identifier: "swipe.undo") { banner }
             } else {
-                banner.background(Color.black, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                banner.background(
+                    NotchTheme.Palette.surface,
+                    in: RoundedRectangle(cornerRadius: NotchTheme.Radius.card, style: .continuous)
+                )
             }
         }
         .accessibilityElement(children: .contain)
@@ -43,43 +48,55 @@ struct UndoBannerView: View {
     @ViewBuilder
     private var content: some View {
         if reduceMotion {
-            TimelineView(.periodic(from: .now, by: 0.25)) { _ in rows }
+            TimelineView(.periodic(from: .now, by: NotchMotion.reducedCountdownStep)) { _ in rows }
         } else {
             TimelineView(.animation) { _ in rows }
         }
     }
 
     private var rows: some View {
-        let countdown = model.undoCountdown ?? UndoCountdown(total: 5)
+        let countdown = model.undoCountdown ?? UndoCountdown(total: Self.placeholderWindow)
         let remaining = remainingOverride ?? model.undoRemaining ?? 0
-        let fraction = isRewinding ? 1 : countdown.fraction(remaining: remaining)
-        let warmth = isRewinding ? 0 : countdown.warmth(remaining: remaining)
-        return VStack(spacing: 8) {
-            HStack(spacing: 10) {
-                AnimatedCheckmark(forceInstant: reduceMotion)
-                Text(freedText)
-                    .font(.callout.weight(.semibold))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-                Spacer(minLength: 6)
+        let seconds = countdown.seconds(remaining: remaining)
+        // Reduce Motion: no smooth drain, the ring only moves with the whole seconds.
+        let shown = reduceMotion ? countdown.fraction(remaining: Double(seconds)) : countdown.fraction(remaining: remaining)
+        let rewind = Animation.easeOut(duration: tuning.undoRewindDuration)
+        return VStack(alignment: .leading, spacing: NotchTheme.Spacing.xs) {
+            HStack(spacing: NotchTheme.Spacing.m) {
+                VStack(alignment: .leading, spacing: 0) {
+                    HeroAmount(text: freedText, isCompact: isCompact)
+                    status
+                }
+                Spacer(minLength: NotchTheme.Spacing.s)
                 UndoPill(
-                    fraction: fraction, warmth: warmth, seconds: countdown.seconds(remaining: remaining),
-                    isEnabled: model.canUndo || remainingOverride != nil, smooth: !reduceMotion, rewind: tuning.undoRewindDuration
+                    fraction: isRewinding ? 1 : shown,
+                    warmth: isRewinding ? 0 : countdown.warmth(remaining: remaining),
+                    seconds: seconds, isEnabled: model.canUndo || remainingOverride != nil
                 ) {
                     haptics.perform(.generic)
                     Task { await model.undo() }
                 }
-                .animation(.easeOut(duration: tuning.undoRewindDuration), value: isRewinding)
+                .animation(rewind, value: isRewinding)
             }
-            CountdownStrip(fraction: fraction, warmth: warmth)
-                .animation(.easeOut(duration: tuning.undoRewindDuration), value: isRewinding)
+            .frame(minHeight: minHeight)
             if swipe != nil { UndoSwipeCaption() }
         }
     }
+
+    /// One text slot under the amount: "освобождено" with its check mark, "возвращаем…" during an undo.
+    private var status: some View {
+        HStack(spacing: NotchTheme.Spacing.xs) {
+            if !isRewinding { AnimatedCheckmark(forceInstant: reduceMotion) }
+            Text(isRewinding ? "возвращаем…" : "освобождено")
+                .font(NotchTheme.Typography.caption)
+                .foregroundStyle(isRewinding ? NotchTheme.Palette.textSecondary : NotchTheme.Palette.success)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(isRewinding ? "Возвращаем" : "Освобождено \(freedText)")
+    }
 }
 
-/// Green check drawn as a stroke in about 0.3 s (instantly with Reduce Motion).
+/// Check mark drawn as a stroke in about 0.3 s (instantly with Reduce Motion).
 struct AnimatedCheckmark: View {
     var forceInstant = false
     @State private var drawn: CGFloat = 0
@@ -87,18 +104,18 @@ struct AnimatedCheckmark: View {
     private var reduceMotion: Bool { forceInstant || systemReduceMotion }
 
     var body: some View {
-        ZStack {
-            Circle().fill(Color.green.opacity(0.2))
-            CheckShape()
-                .trim(from: 0, to: drawn)
-                .stroke(Color.green, style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
-                .padding(7)
-        }
-        .frame(width: 26, height: 26)
-        .onAppear {
-            if reduceMotion { drawn = 1 } else { withAnimation(NotchMotion.checkDraw) { drawn = 1 } }
-        }
-        .accessibilityHidden(true)
+        CheckShape()
+            .trim(from: 0, to: drawn)
+            .stroke(
+                NotchTheme.Palette.success,
+                style: StrokeStyle(lineWidth: NotchTheme.Size.checkmarkLine, lineCap: .round, lineJoin: .round)
+            )
+            .padding(NotchTheme.Size.checkmarkLine * 2)
+            .frame(width: NotchTheme.Size.checkmark, height: NotchTheme.Size.checkmark)
+            .onAppear {
+                if reduceMotion { drawn = 1 } else { withAnimation(NotchMotion.checkDraw) { drawn = 1 } }
+            }
+            .accessibilityHidden(true)
     }
 
     private struct CheckShape: Shape {
@@ -112,38 +129,27 @@ struct AnimatedCheckmark: View {
     }
 }
 
-/// "Отменить" with a ring that drains over the undo window and the whole seconds left inside it.
+/// "Отменить": a quiet capsule with the countdown ring and the whole seconds left inside it.
 struct UndoPill: View {
     let fraction: Double
     let warmth: Double
     let seconds: Int
     let isEnabled: Bool
-    let smooth: Bool
-    let rewind: TimeInterval
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 7) {
-                Text("Отменить").font(.callout.weight(.semibold))
-                ZStack {
-                    Circle().stroke(.white.opacity(0.25), lineWidth: 2.2)
-                    Circle()
-                        .trim(from: 0, to: smooth ? fraction : steppedFraction)
-                        .stroke(.white, style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                    Text("\(seconds)")
-                        .font(.system(size: 10, weight: .bold))
-                        .monospacedDigit()
-                }
-                .frame(width: 22, height: 22)
+            HStack(spacing: NotchTheme.Spacing.s) {
+                Text("Отменить")
+                    .font(NotchTheme.Typography.bodyStrong)
+                    .foregroundStyle(NotchTheme.Palette.textPrimary)
+                    .fixedSize()
+                CountdownRing(fraction: fraction, warmth: warmth, seconds: seconds)
             }
-            .foregroundStyle(.white)
-            .padding(.leading, 12)
-            .padding(.trailing, 6)
-            .padding(.vertical, 5)
-            .background(Capsule().fill(CountdownColor.pill(warmth: warmth)))
-            .opacity(isEnabled ? 1 : 0.55)
+            .padding(.leading, NotchTheme.Spacing.buttonSide)
+            .padding([.trailing, .vertical], NotchTheme.Spacing.xs)
+            .background(NotchTheme.Palette.fillStrong, in: Capsule())
+            .opacity(isEnabled ? 1 : NotchTheme.Opacity.disabled)
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -151,37 +157,4 @@ struct UndoPill: View {
         .accessibilityLabel("Отменить очистку")
         .accessibilityValue("\(seconds) с")
     }
-
-    /// Reduce Motion: no smooth drain, the ring only moves with the whole seconds.
-    private var steppedFraction: Double { min(1, Double(seconds) / 5) }
-}
-
-/// Thin strip that is full at the start of the window and drains from right to left; it warms up over
-/// the last stretch of the window.
-struct CountdownStrip: View {
-    let fraction: Double
-    let warmth: Double
-
-    var body: some View {
-        GeometryReader { proxy in
-            ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.12))
-                Capsule()
-                    .fill(CountdownColor.strip(warmth: warmth))
-                    .frame(width: max(0, proxy.size.width * fraction))
-            }
-        }
-        .frame(height: 3)
-        .accessibilityHidden(true)
-    }
-}
-
-/// Calm green-blue → warm orange for the last seconds.
-enum CountdownColor {
-    private static func mix(_ a: (Double, Double, Double), _ b: (Double, Double, Double), _ t: Double) -> Color {
-        Color(red: a.0 + (b.0 - a.0) * t, green: a.1 + (b.1 - a.1) * t, blue: a.2 + (b.2 - a.2) * t)
-    }
-
-    static func strip(warmth: Double) -> Color { mix((0.22, 0.78, 0.40), (1.0, 0.58, 0.12), warmth) }
-    static func pill(warmth: Double) -> Color { mix((0.18, 0.46, 0.96), (0.95, 0.45, 0.14), warmth) }
 }

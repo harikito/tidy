@@ -25,33 +25,40 @@ struct HoldToCleanButton: View {
     private var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
 
     var body: some View {
+        // The one prominent action: an ink capsule. While it is held, a ring of the same ink runs around it.
+        let gap = NotchTheme.Size.holdRingGap
         Text("Очистить")
-            .font(isLarge ? .body.weight(.semibold) : .callout.weight(.semibold))
-            .foregroundStyle(.white)
-            .padding(.horizontal, isLarge ? 16 : 12)
-            .padding(.vertical, isLarge ? 7 : 4)
-            .background(Color.accentColor.opacity(isEnabled ? 1 : 0.35), in: Capsule())
-            .scaleEffect(hold.isHolding ? 0.97 : 1)
+            .font(NotchTheme.Typography.bodyStrong)
+            .lineLimit(1)
+            .foregroundStyle(isEnabled ? NotchTheme.Palette.onAction : NotchTheme.Palette.textTertiary)
+            .padding(.horizontal, isLarge ? NotchTheme.Spacing.l : NotchTheme.Spacing.buttonSide)
+            .frame(minHeight: NotchTheme.Size.minHit)
+            .background(isEnabled ? NotchTheme.Palette.action : NotchTheme.Palette.fill, in: Capsule())
+            .scaleEffect(hold.isHolding ? NotchMotion.pressScale : 1)
             .overlay {
                 CapsuleOutline()
                     .trim(from: 0, to: ringOverride ?? ring)
-                    .stroke(.white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                    .padding(-4)
+                    .stroke(
+                        NotchTheme.Palette.action,
+                        style: StrokeStyle(lineWidth: NotchTheme.Size.holdRingLine, lineCap: .round)
+                    )
+                    .padding(-gap)
                     .opacity((ringOverride ?? ring) > 0 ? 1 : 0)
             }
-            .padding(4)
+            .padding(gap)
             .contentShape(Capsule())
             .background { GeometryReader { proxy in Color.clear.onAppear { size = proxy.size } } }
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
                         if !hold.isHolding, ring == 0 { begin() }
-                        let inside = CGRect(origin: .zero, size: size).insetBy(dx: -8, dy: -8).contains(value.location)
+                        let reach = NotchTheme.Spacing.s
+                        let inside = CGRect(origin: .zero, size: size).insetBy(dx: -reach, dy: -reach).contains(value.location)
                         if !inside { finish(hold.pointerExited()) }
                     }
                     .onEnded { _ in finish(hold.release(now: now)) }
             )
-            .animation(.smooth(duration: 0.15), value: hold.isHolding)
+            .animation(NotchMotion.press, value: hold.isHolding)
             .help("Удерживайте, чтобы очистить")
             .accessibilityElement()
             .accessibilityLabel("Очистить")

@@ -11,7 +11,7 @@ struct SwipeArrow: View {
     @State private var nudged = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var travel: CGFloat { direction == .left ? -5 : 5 }
+    private var travel: CGFloat { direction == .left ? -NotchMotion.hintArrowDistance : NotchMotion.hintArrowDistance }
 
     var body: some View {
         Image(systemName: direction == .left ? "arrow.left" : "arrow.right")
@@ -25,9 +25,9 @@ struct SwipeArrow: View {
     private func update(active: Bool) {
         guard !reduceMotion else { nudged = false; return }
         if active {
-            withAnimation(.easeInOut(duration: 0.65).repeatForever(autoreverses: true)) { nudged = true }
+            withAnimation(NotchMotion.hintArrow.repeatForever(autoreverses: true)) { nudged = true }
         } else {
-            withAnimation(.smooth(duration: 0.2)) { nudged = false }
+            withAnimation(NotchMotion.hintSettle) { nudged = false }
         }
     }
 }
@@ -41,19 +41,19 @@ struct SwipeHint: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: NotchTheme.Spacing.xs) {
             Image(systemName: "hand.draw")
             Text("Смахни влево, чтобы очистить")
         }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            // Moves strictly to the left (0 → -8 pt) and back, the direction of the gesture.
-            .offset(x: swayed ? -8 : 0)
-            .opacity(swayed || isEmphasized ? 1 : 0.7)
+            .font(NotchTheme.Typography.caption)
+            .foregroundStyle(NotchTheme.Palette.textSecondary)
+            // Moves strictly to the left and back, the direction of the gesture.
+            .offset(x: swayed ? NotchMotion.hintSwayDistance : 0)
+            .opacity(swayed || isEmphasized ? 1 : NotchTheme.Opacity.hintRest)
             .frame(maxWidth: .infinity, alignment: .leading)
             .onAppear {
                 guard !reduceMotion else { return }
-                withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { swayed = true }
+                withAnimation(NotchMotion.hintSway.repeatForever(autoreverses: true)) { swayed = true }
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Смахни влево двумя пальцами, чтобы очистить")
@@ -61,26 +61,24 @@ struct SwipeHint: View {
 }
 
 /// Under the undo banner's countdown: one quiet line, "Свайпни вправо, чтобы вернуть" with an arrow. For the
-/// first seconds it is a little brighter and the arrow nudges; then it settles to the secondary tone. No
-/// background, so the banner keeps its height and the dark panel stays calm.
+/// first seconds it is a little brighter and the arrow nudges; then it settles to the quietest tone. No
+/// background, so the dark panel stays calm.
 struct UndoSwipeCaption: View {
-    var emphasisDuration: TimeInterval = 3.5
+    var emphasisDuration: TimeInterval = NotchMotion.undoHintEmphasis
 
     @State private var isEmphasized = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: NotchTheme.Spacing.xs) {
             Text("Свайпни вправо, чтобы вернуть")
             SwipeArrow(direction: .right, isActive: isEmphasized)
         }
-        .font(.caption2)
-        .foregroundStyle(isEmphasized ? Color.primary.opacity(0.7) : Color.secondary)
+        .font(NotchTheme.Typography.caption)
+        .foregroundStyle(isEmphasized ? NotchTheme.Palette.textSecondary : NotchTheme.Palette.textTertiary)
         .lineLimit(1)
-        .minimumScaleFactor(0.8)
-        .frame(maxWidth: .infinity)
-        .frame(height: 16)
-        .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: isEmphasized)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .animation(reduceMotion ? nil : NotchMotion.hintSettle, value: isEmphasized)
         .task {
             try? await Task.sleep(for: .seconds(emphasisDuration))
             isEmphasized = false

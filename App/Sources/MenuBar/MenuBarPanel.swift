@@ -12,22 +12,25 @@ struct MenuBarPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if coordinator.hasChoice {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: NotchTheme.Spacing.m) {
+                    if AppEnvironment.isSandbox { SandboxBanner() }
                     EditorListView(coordinator: coordinator)
                     CleanAllView(coordinator: coordinator)
                 }
-                .padding(.horizontal, 14)
-                .padding(.top, 14)
-                Divider().padding(.top, 10)
+                .padding(.horizontal, NotchTheme.Spacing.popover)
+                .padding(.top, NotchTheme.Spacing.popover)
+                Divider().padding(.top, NotchTheme.Spacing.m)
             }
             EditorPanel(
                 model: coordinator.activeModel, settings: settings, haptics: haptics,
-                windows: windows, launchAtLogin: launchAtLogin
+                windows: windows, launchAtLogin: launchAtLogin,
+                // With several editors the big number above is their total; with one, it is this editor's.
+                isStandalone: !coordinator.hasChoice
             )
             // A fresh panel per editor: its own undo gesture, scroll position and lifecycle.
             .id(coordinator.activeModel.provider.id)
         }
-        .frame(width: 340)
+        .frame(width: NotchTheme.Size.popoverWidth)
         .task { await coordinator.prepareAll() }
     }
 }
@@ -39,6 +42,8 @@ struct EditorPanel: View {
     let haptics: any HapticsProviding
     let windows: WindowPresenter?
     let launchAtLogin: LaunchAtLoginModel?
+    /// The only editor: the panel carries the big number and the sandbox banner itself.
+    let isStandalone: Bool
     /// Swipe right on the undo banner, same gesture as in the notch panel.
     @State private var undoSwipe: SwipeCleaner
     @State private var diagnosticsNotice: String?
@@ -46,34 +51,46 @@ struct EditorPanel: View {
 
     init(
         model: CleaningViewModel, settings: AppSettings, haptics: any HapticsProviding,
-        windows: WindowPresenter? = nil, launchAtLogin: LaunchAtLoginModel? = nil
+        windows: WindowPresenter? = nil, launchAtLogin: LaunchAtLoginModel? = nil, isStandalone: Bool = true
     ) {
         self.model = model
         self.settings = settings
         self.haptics = haptics
         self.windows = windows
         self.launchAtLogin = launchAtLogin
+        self.isStandalone = isStandalone
         _undoSwipe = State(initialValue: SwipeCleaner(
             direction: .right, tuning: .standard, haptics: haptics, isEnabled: { model.canUndo }
         ) { await model.undo() })
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if AppEnvironment.isSandbox { SandboxBanner() }
-            DiskHeaderView(diskSpace: model.diskSpace, freedNotice: model.freedNotice)
-            Divider()
+        VStack(alignment: .leading, spacing: NotchTheme.Spacing.m) {
+            if isStandalone, AppEnvironment.isSandbox { SandboxBanner() }
+            if isStandalone, model.state == .ready { hero }
             content
+            Divider()
+            DiskHeaderView(diskSpace: model.diskSpace, freedNotice: model.freedNotice)
             Divider()
             footer
         }
-        .padding(14)
-        .frame(width: 340)
+        .padding(NotchTheme.Spacing.popover)
+        .frame(width: NotchTheme.Size.popoverWidth)
         .task { await model.panelDidAppear() }
         .onDisappear { model.panelDidClose() }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             Task { await model.panelDidAppear() }
         }
+    }
+
+    private var hero: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HeroAmount(text: SizeFormatter.string(fromBytes: model.cleanableBytes))
+            Text("можно освободить")
+                .font(NotchTheme.Typography.caption)
+                .foregroundStyle(NotchTheme.Palette.textSecondary)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder
@@ -82,21 +99,25 @@ struct EditorPanel: View {
         case .loading:
             LoadingSkeleton()
         case .notFound:
-            StatusMessage(
+            StatusBlock(
                 systemImage: "questionmark.folder",
                 title: "\(model.provider.displayName) не найден",
-                detail: "Папка кеша не найдена. Установите \(model.provider.displayName) и откройте его хотя бы раз."
+                detail: "Папка кеша не найдена. Установите \(model.provider.displayName) и откройте его хотя бы раз.",
+                tone: .muted
             )
         case .noAccess:
             NoAccessView(isChecking: model.isScanning) { await model.rescan() }
         case .failed(let detail):
-            StatusMessage(systemImage: "exclamationmark.triangle", title: "Не удалось прочитать кеш", detail: detail)
+            StatusBlock(
+                systemImage: "exclamationmark.triangle.fill", title: "Не удалось прочитать кеш", detail: detail,
+                tone: .danger
+            )
         case .empty:
-            StatusMessage(systemImage: "checkmark.circle", title: "Кеш пуст", detail: "Очищать нечего.")
+            StatusBlock(systemImage: "checkmark", title: "Кеш пуст")
             ProjectsSectionView(rows: model.projectRows)
         case .ready:
-            HintedScrollView(maxHeight: 420) {
-                VStack(alignment: .leading, spacing: 14) {
+            HintedScrollView(maxHeight: NotchTheme.Size.popoverListHeight) {
+                VStack(alignment: .leading, spacing: NotchTheme.Spacing.l) {
                     CacheSectionView(model: model)
                     ProjectsSectionView(rows: model.projectRows)
                 }
@@ -109,35 +130,29 @@ struct EditorPanel: View {
     }
 
     private var footer: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Toggle("Показывать панель у выреза (⌥⌘K)", isOn: $settings.showNotchPanel)
-                .toggleStyle(.checkbox)
-                .font(.caption)
-            Toggle("Открывать при наведении в полноэкранных приложениях", isOn: $settings.openOnHoverInFullScreen)
-                .toggleStyle(.checkbox)
-                .font(.caption)
-                .disabled(!settings.showNotchPanel)
-            Toggle("Подтверждать двумя нажатиями вместо удержания", isOn: $settings.confirmWithTwoClicks)
-                .toggleStyle(.checkbox)
-                .font(.caption)
-            Toggle("Тактильный отклик при жестах", isOn: $settings.hapticsEnabled)
-                .toggleStyle(.checkbox)
-                .font(.caption)
-                .disabled(!settings.showNotchPanel)
-            if let launchAtLogin {
-                Toggle("Запускать при входе в систему", isOn: Binding(
-                    get: { launchAtLogin.isOn }, set: { launchAtLogin.setOn($0) }
-                ))
-                .toggleStyle(.checkbox)
-                .font(.caption)
-                LoginItemNotes(model: launchAtLogin)
+        VStack(alignment: .leading, spacing: NotchTheme.Spacing.s) {
+            Group {
+                Toggle("Показывать панель у выреза (⌥⌘K)", isOn: $settings.showNotchPanel)
+                Toggle("Открывать при наведении в полноэкранных приложениях", isOn: $settings.openOnHoverInFullScreen)
+                    .disabled(!settings.showNotchPanel)
+                Toggle("Подтверждать двумя нажатиями вместо удержания", isOn: $settings.confirmWithTwoClicks)
+                Toggle("Тактильный отклик при жестах", isOn: $settings.hapticsEnabled)
+                    .disabled(!settings.showNotchPanel)
+                if let launchAtLogin {
+                    Toggle("Запускать при входе в систему", isOn: Binding(
+                        get: { launchAtLogin.isOn }, set: { launchAtLogin.setOn($0) }
+                    ))
+                    LoginItemNotes(model: launchAtLogin)
+                }
             }
+            .toggleStyle(.checkbox)
+            .font(NotchTheme.Typography.caption)
             HStack {
                 Button("Показать приветствие") { windows?.showWelcome() }
                 Button("О программе") { windows?.showAbout() }
             }
             .buttonStyle(.link)
-            .font(.caption)
+            .font(NotchTheme.Typography.caption)
             diagnosticsSection
             footerButtons
         }
@@ -145,17 +160,17 @@ struct EditorPanel: View {
 
     private var diagnosticsSection: some View {
         let actions = DiagnosticsActions(model: model, settings: settings)
-        return VStack(alignment: .leading, spacing: 4) {
+        return VStack(alignment: .leading, spacing: NotchTheme.Spacing.xs) {
             HStack {
                 Button("Сообщить об ошибке…") { diagnosticsNotice = actions.reportBug() }
                 Button("Сохранить диагностику на рабочий стол") { diagnosticsNotice = actions.saveToDesktop() }
             }
             .buttonStyle(.link)
-            .font(.caption)
+            .font(NotchTheme.Typography.caption)
             if let diagnosticsNotice {
                 Text(diagnosticsNotice)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .font(NotchTheme.Typography.caption)
+                    .foregroundStyle(NotchTheme.Palette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

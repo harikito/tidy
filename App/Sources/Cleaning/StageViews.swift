@@ -13,15 +13,20 @@ extension AnyTransition {
     }
 }
 
-/// Everything that replaces the card while a clean runs: the committing zone and progress bar, then the
-/// undo banner. Exactly one of them is on screen; the notch panel and the menu bar both use this view.
+/// Everything that replaces the card while a clean runs: the progress, then the undo banner. Exactly one of
+/// them is on screen; the notch panel and the menu bar both use this view.
+///
+/// Both keep the card's layout (a big value on the left, the action on the right) and its height, so the
+/// panel does not jump between stages.
 struct CleaningStatusArea: View {
     let model: CleaningViewModel
     let haptics: any HapticsProviding
     var tuning: GestureTuning = .standard
     let undoSwipe: SwipeCleaner
-    /// Height of the card the red zone grew from, so the zone and the card line up.
-    var cardHeight: CGFloat = 66
+    /// Height of the card these stages replace.
+    var cardHeight: CGFloat = NotchTheme.Size.card
+    /// The popover's smaller type.
+    var isCompact = false
     /// Debug snapshots: draw this stage / progress / countdown instead of the live ones.
     var stageOverride: CleaningStageModel.Stage?
     var progressOverride: CleaningProgress?
@@ -39,13 +44,14 @@ struct CleaningStatusArea: View {
             if stage == .committing || stage == .progress {
                 StageProgressView(
                     isCommitting: stage == .committing, progress: progressOverride ?? model.cleaningProgress,
-                    cardHeight: cardHeight
+                    minHeight: cardHeight, isCompact: isCompact
                 )
                 .transition(transition)
             }
             if stage == .success || stage == .restoring {
                 UndoBannerView(
-                    model: model, haptics: haptics, tuning: tuning, swipe: undoSwipe, remainingOverride: remainingOverride,
+                    model: model, haptics: haptics, tuning: tuning, swipe: undoSwipe, minHeight: cardHeight,
+                    isCompact: isCompact, remainingOverride: remainingOverride,
                     freedBytesOverride: freedBytesOverride, reduceMotionOverride: reduceMotionOverride
                 )
                 .transition(transition)
@@ -55,72 +61,42 @@ struct CleaningStatusArea: View {
     }
 }
 
-/// The red zone (committing) that turns into the accent progress bar. The shape, height, corners and colour
-/// all animate with one value, and the two labels never share the screen: the zone's label leaves first,
-/// then the "Освобождено X из Y" text appears under the bar.
+/// Cleaning in progress: the percentage in the place of the amount, what has been freed so far next to it,
+/// and one bar that fills from 0 to 100 %. Before the first real progress arrives it reads "0 %".
 struct StageProgressView: View {
     let isCommitting: Bool
     let progress: CleaningProgress?
-    let cardHeight: CGFloat
+    var minHeight: CGFloat = NotchTheme.Size.card
+    var isCompact = false
 
-    static let barHeight: CGFloat = 10
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    var body: some View {
-        let fraction = isCommitting ? 1 : (progress?.fraction ?? 0)
-        let morph = NotchMotion.choose(NotchMotion.zoneToBar, reduceMotion: reduceMotion)
-        VStack(alignment: .leading, spacing: 6) {
-            GeometryReader { proxy in
-                let height = isCommitting ? cardHeight : Self.barHeight
-                let radius = isCommitting ? 12 : Self.barHeight / 2
-                ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: radius, style: .continuous)
-                        .fill(.white.opacity(isCommitting ? 0 : 0.12))
-                    // Red zone below, accent bar fading in on top of the same shape: the colour flows from
-                    // red to accent without passing through a dark in-between.
-                    ZStack {
-                        RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Self.zoneGradient)
-                        RoundedRectangle(cornerRadius: radius, style: .continuous)
-                            .fill(Color.accentColor)
-                            .opacity(isCommitting ? 0 : 1)
-                    }
-                    .frame(width: max(height, proxy.size.width * fraction))
-                    Label("Очищаю…", systemImage: "trash.fill")
-                        .font(.callout.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .opacity(isCommitting ? 1 : 0)
-                        .animation(NotchMotion.zoneLabelOut, value: isCommitting)
-                }
-                .frame(height: height)
-                .animation(morph, value: isCommitting)
-            }
-            .frame(height: isCommitting ? cardHeight : Self.barHeight)
-            .animation(morph, value: isCommitting)
-
-            // A different view once the progress exists, so the first text fades in instead of rolling in.
-            // The wrapper is stable, so its opacity (and delay) animates even when the text inside is replaced.
-            ZStack(alignment: .topLeading) {
-                if let progress {
-                    // No insertion transition: the opacity below (with its delay) is the only fade.
-                    Text(progress.text).contentTransition(.numericText()).transition(.identity)
-                } else {
-                    Text(" ").transition(.identity)
-                }
-            }
-            .font(.callout)
-            .monospacedDigit()
-            .lineLimit(2)
-            .opacity(isCommitting ? 0 : 1)
-            .animation(isCommitting ? NotchMotion.zoneLabelOut : NotchMotion.progressLabelIn, value: isCommitting)
-            .frame(height: isCommitting ? 0 : nil, alignment: .top)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityValue("\(Int((fraction * 100).rounded())) %")
+    private var detail: String {
+        guard !isCommitting, let progress else { return "Очищаем…" }
+        return progress.text
     }
 
-    private static let zoneGradient = LinearGradient(
-        colors: [Color(red: 0.95, green: 0.42, blue: 0.16), Color(red: 0.88, green: 0.16, blue: 0.2)],
-        startPoint: .leading, endPoint: .trailing
-    )
+    var body: some View {
+        let fraction = isCommitting ? 0 : (progress?.fraction ?? 0)
+        let percent = Int((fraction * 100).rounded())
+        VStack(alignment: .leading, spacing: NotchTheme.Spacing.s) {
+            HStack(alignment: .firstTextBaseline, spacing: NotchTheme.Spacing.s) {
+                HeroAmount(text: "\(percent) %", isCompact: isCompact)
+                    .layoutPriority(1)
+                Spacer(minLength: 0)
+                Text(detail)
+                    .font(NotchTheme.Typography.captionDigits)
+                    .foregroundStyle(NotchTheme.Palette.textSecondary)
+                    .lineLimit(1)
+                    .contentTransition(.numericText())
+            }
+            ProgressBar(fraction: fraction, tint: NotchTheme.Palette.action, height: NotchTheme.Size.progressBar)
+        }
+        .frame(minHeight: minHeight)
+        .padding(.horizontal, NotchTheme.Spacing.cardInset)
+        .animation(reduceMotion ? nil : NotchMotion.progressFill, value: fraction)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(detail)
+        .accessibilityValue("\(percent) %")
+    }
 }

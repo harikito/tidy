@@ -34,10 +34,10 @@ struct HintedScrollView<Content: View>: View {
                         colors: [Color(nsColor: .windowBackgroundColor).opacity(0), Color(nsColor: .windowBackgroundColor)],
                         startPoint: .top, endPoint: .bottom
                     )
-                    .frame(height: 28)
+                    .frame(height: NotchTheme.Size.scrollFade)
                     Image(systemName: "chevron.compact.down")
-                        .foregroundStyle(.secondary)
-                        .padding(.bottom, 2)
+                        .foregroundStyle(NotchTheme.Palette.textSecondary)
+                        .padding(.bottom, NotchTheme.Spacing.xxs)
                 }
                 .allowsHitTesting(false)
                 .transition(.opacity)

@@ -35,8 +35,10 @@ final class NotchState {
     var renderProgress: Double?
     /// Debug snapshots only: content opacity for that frame.
     var renderContentOpacity: Double?
-    /// Height of the card, so the committing zone grows from the same size.
-    var cardHeight: CGFloat = 66
+    /// Height of the card, so the stages that replace it keep the same size.
+    var cardHeight: CGFloat = NotchTheme.Size.card
+    /// Debug snapshots only: show this screen (loading, empty, error…) instead of the view model's.
+    var screenOverride: CleaningViewModel.ScreenState?
     /// Debug snapshots only: show this stage / undo countdown instead of the view model's.
     var stageOverride: CleaningStageModel.Stage?
     var remainingOverride: TimeInterval?
@@ -47,9 +49,9 @@ final class NotchState {
     /// Debug snapshots only: show this "+N МБ" instead of the view model's.
     var freedNoticeOverride: FreedNotice?
 
-    static let bottomPadding: CGFloat = 16
-
-    var expandedHeight: CGFloat { min(contentTopPadding + contentHeight + Self.bottomPadding, maxPanelHeight) }
+    var expandedHeight: CGFloat {
+        min(contentTopPadding + contentHeight + NotchTheme.Spacing.panelBottom, maxPanelHeight)
+    }
 
     var panelSize: CGSize { CGSize(width: panelWidth, height: maxPanelHeight) }
 

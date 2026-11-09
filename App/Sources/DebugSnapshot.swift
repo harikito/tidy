@@ -215,7 +215,7 @@ enum DebugSnapshot {
         await shooter.capture(notchHost, name: "z0-committing-settled", size: canvas)
         let clock = ContinuousClock()
         let start = clock.now
-        withAnimation(NotchMotion.zoneToBar) {
+        withAnimation(NotchMotion.progressFill) {
             state.progressOverride = CleaningProgress(stage: .freeing, fraction: 0.3, totalBytes: total)
             state.stageOverride = .progress
         }

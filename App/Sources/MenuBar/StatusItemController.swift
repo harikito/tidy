@@ -42,15 +42,37 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         return size.isEmpty ? "" : " " + size
     }
 
+    /// The icon is the panel itself in miniature: a small solid pill, like the island it opens. A template
+    /// image, so the system draws it dark or light with the menu bar.
+    static func islandIcon(accessibilityDescription: String) -> NSImage {
+        let canvas = NotchTheme.Size.menuBarIcon
+        let pill = NotchTheme.Size.menuBarPill
+        let image = NSImage(size: canvas, flipped: false) { rect in
+            let frame = NSRect(
+                x: rect.midX - pill.width / 2, y: rect.midY - pill.height / 2, width: pill.width, height: pill.height
+            )
+            NSColor.black.setFill()
+            NSBezierPath(roundedRect: frame, xRadius: pill.height / 2, yRadius: pill.height / 2).fill()
+            return true
+        }
+        image.accessibilityDescription = accessibilityDescription
+        return image
+    }
+
     private func updateButton() {
         guard let button = statusItem.button else { return }
         let total = coordinator.totalCleanableBytes
-        let symbol = AppEnvironment.isSandbox ? "testtube.2" : "internaldrive"
         let name = AppEnvironment.displayName
-        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: name)
+        let image = AppEnvironment.isSandbox
+            ? NSImage(systemSymbolName: "testtube.2", accessibilityDescription: name)
+            : Self.islandIcon(accessibilityDescription: name)
         image?.isTemplate = true
         button.image = image
-        button.title = Self.title(totalBytes: total, isSandbox: AppEnvironment.isSandbox)
+        // Same digits as the panel: monospaced, so the icon does not shift as the size changes.
+        let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.menuBarFont(ofSize: 0).pointSize, weight: .regular)
+        button.attributedTitle = NSAttributedString(
+            string: Self.title(totalBytes: total, isSandbox: AppEnvironment.isSandbox), attributes: [.font: font]
+        )
         let detail = total > 0 ? "можно освободить \(SizeFormatter.string(fromBytes: total))" : "кеш чист"
         button.toolTip = "\(name): \(detail)"
         button.setAccessibilityLabel("\(name), \(detail)")

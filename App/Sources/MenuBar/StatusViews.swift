@@ -4,45 +4,33 @@ import AppCore
 /// Debug run on a test copy: impossible to mistake for the real data.
 struct SandboxBanner: View {
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: NotchTheme.Spacing.s) {
             SandboxTag()
             Text("Тестовая копия: \(AppEnvironment.sandboxPathText)")
-                .font(.caption)
+                .font(NotchTheme.Typography.caption)
+                .foregroundStyle(NotchTheme.Palette.textSecondary)
                 .lineLimit(1)
                 .truncationMode(.middle)
         }
-        .padding(8)
+        .padding(NotchTheme.Spacing.s)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.orange.opacity(0.18), in: RoundedRectangle(cornerRadius: 6))
+        .background(
+            NotchTheme.Palette.fill,
+            in: RoundedRectangle(cornerRadius: NotchTheme.Radius.row, style: .continuous)
+        )
     }
 }
 
 struct SandboxTag: View {
     var body: some View {
         Text("SANDBOX")
-            .font(.caption2.weight(.heavy))
-            .foregroundStyle(.black)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(.orange, in: Capsule())
+            .font(NotchTheme.Typography.captionStrong)
+            .foregroundStyle(NotchTheme.Palette.onSandbox)
+            .padding(.horizontal, NotchTheme.Spacing.s)
+            .padding(.vertical, NotchTheme.Spacing.xxs)
+            .background(NotchTheme.Palette.sandbox, in: Capsule())
             .fixedSize()
             .accessibilityLabel("Песочница, тестовая копия данных")
-    }
-}
-
-struct StatusMessage: View {
-    let systemImage: String
-    let title: String
-    let detail: String
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: systemImage).font(.title2).foregroundStyle(.secondary)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.headline)
-                Text(detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-        }
     }
 }
 
@@ -51,34 +39,46 @@ struct NoAccessView: View {
     let recheck: () async -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            StatusMessage(
+        VStack(alignment: .leading, spacing: NotchTheme.Spacing.s) {
+            StatusBlock(
                 systemImage: "lock.fill",
                 title: "Нет доступа к папке",
-                detail: "Разрешите приложению доступ к файлам в «Конфиденциальность и безопасность» → «Полный доступ к диску»."
+                detail: "Разрешите приложению доступ к файлам в «Конфиденциальность и безопасность» → «Полный доступ к диску».",
+                tone: .warning
             )
-            if let url = PrivacySettings.fullDiskAccessURL {
-                Button("Открыть настройки конфиденциальности") { NSWorkspace.shared.open(url) }
+            HStack(spacing: NotchTheme.Spacing.s) {
+                if let url = PrivacySettings.fullDiskAccessURL {
+                    Button("Открыть настройки") { NSWorkspace.shared.open(url) }
+                        .buttonStyle(CapsuleButtonStyle(kind: .primary))
+                }
+                Button("Проверить снова") { Task { await recheck() } }
+                    .buttonStyle(CapsuleButtonStyle(kind: .quiet))
+                    .disabled(isChecking)
             }
-            Button("Проверить снова") { Task { await recheck() } }
-                .disabled(isChecking)
         }
     }
 }
 
-/// Placeholder rows while the first scan runs.
+/// Placeholder while the first scan runs: the place of the amount, then a few rows.
 struct LoadingSkeleton: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ForEach(0..<5, id: \.self) { index in
+        VStack(alignment: .leading, spacing: NotchTheme.Spacing.m) {
+            MeasuringPlaceholder()
+            ForEach(0..<NotchTheme.Size.skeletonRows, id: \.self) { index in
                 HStack {
-                    RoundedRectangle(cornerRadius: 3).frame(width: 120 + CGFloat(index % 3) * 30, height: 10)
+                    bar(width: NotchTheme.Size.skeletonNames[index % NotchTheme.Size.skeletonNames.count])
                     Spacer()
-                    RoundedRectangle(cornerRadius: 3).frame(width: 48, height: 10)
+                    bar(width: NotchTheme.Size.skeletonValue)
                 }
             }
         }
-        .foregroundStyle(.quaternary)
-        .accessibilityLabel("Загрузка")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Считаем кеш")
+    }
+
+    private func bar(width: CGFloat) -> some View {
+        RoundedRectangle(cornerRadius: NotchTheme.Radius.icon, style: .continuous)
+            .fill(NotchTheme.Palette.fill)
+            .frame(width: width, height: NotchTheme.Size.skeletonLine)
     }
 }

@@ -6,29 +6,35 @@ struct ProjectsSectionView: View {
     let rows: [ProjectRow]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Проекты").font(.headline)
+        VStack(alignment: .leading, spacing: NotchTheme.Spacing.s) {
+            Text("Проекты")
+                .font(NotchTheme.Typography.title)
+                .foregroundStyle(NotchTheme.Palette.textPrimary)
             if rows.isEmpty {
-                Text("Проекты не найдены").font(.caption).foregroundStyle(.secondary)
+                Text("Проекты не найдены")
+                    .font(NotchTheme.Typography.caption)
+                    .foregroundStyle(NotchTheme.Palette.textSecondary)
             }
             ForEach(rows) { row in
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: NotchTheme.Spacing.xxs) {
                     Text(row.name)
+                        .font(NotchTheme.Typography.body)
+                        .foregroundStyle(NotchTheme.Palette.textPrimary)
                     HStack {
                         Text(row.ageText)
                         Spacer()
                         if row.isProtected {
                             Label("Защищено", systemImage: "lock.shield.fill")
                                 .labelStyle(.titleAndIcon)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 1)
-                                .background(.quaternary, in: Capsule())
+                                .padding(.horizontal, NotchTheme.Spacing.s)
+                                .padding(.vertical, NotchTheme.Spacing.xxs)
+                                .background(NotchTheme.Palette.fill, in: Capsule())
                         } else {
                             Text(row.sizeText).monospacedDigit()
                         }
                     }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(NotchTheme.Typography.caption)
+                    .foregroundStyle(NotchTheme.Palette.textSecondary)
                 }
             }
         }

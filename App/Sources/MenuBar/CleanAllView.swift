@@ -6,8 +6,10 @@ import AppCore
 struct CleanAllView: View {
     let coordinator: CleaningCoordinator
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: NotchTheme.Spacing.s) {
             switch coordinator.cleanAllState {
             case .idle:
                 idle
@@ -19,97 +21,104 @@ struct CleanAllView: View {
                 finished(summary)
             }
         }
-        .animation(.default, value: coordinator.cleanAllState)
+        .animation(NotchMotion.choose(NotchMotion.popoverStep, reduceMotion: reduceMotion), value: coordinator.cleanAllState)
+    }
+
+    private func note(_ text: String, _ color: Color = NotchTheme.Palette.textSecondary) -> some View {
+        Text(text)
+            .font(NotchTheme.Typography.caption)
+            .foregroundStyle(color)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var idle: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Button {
-                coordinator.requestCleanAll()
-            } label: {
-                Label("Очистить всё безопасное", systemImage: "sparkles")
-                    .frame(maxWidth: .infinity)
-            }
-            .controlSize(.large)
-            .disabled(!coordinator.canRequestCleanAll)
-            if coordinator.totalCleanableBytes == 0 {
-                Text("Очищать нечего").font(.caption2).foregroundStyle(.tertiary)
-            } else if coordinator.isAnyBusy {
-                Text("Дождитесь окончания текущей очистки").font(.caption2).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: NotchTheme.Spacing.xs) {
+            // Quiet on purpose: the one prominent action is "Очистить" of the shown editor below.
+            Button("Очистить всё безопасное") { coordinator.requestCleanAll() }
+                .buttonStyle(CapsuleButtonStyle(kind: .quiet, fillsWidth: true))
+                .disabled(!coordinator.canRequestCleanAll)
+            if coordinator.totalCleanableBytes > 0, coordinator.isAnyBusy {
+                note("Дождитесь окончания текущей очистки")
             }
         }
     }
 
     private func confirming(_ plan: CleanAllPlan) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: NotchTheme.Spacing.s) {
             Text("Очистить \(SizeFormatter.string(fromBytes: plan.totalBytes)) (редакторов: \(plan.entries.count))?")
-                .font(.callout.weight(.semibold))
+                .font(NotchTheme.Typography.bodyStrong)
+                .foregroundStyle(NotchTheme.Palette.textPrimary)
             ForEach(plan.entries) { entry in
                 HStack {
                     Text(entry.title)
+                        .font(NotchTheme.Typography.body)
+                        .foregroundStyle(NotchTheme.Palette.textPrimary)
                     Spacer()
-                    Text(SizeFormatter.string(fromBytes: entry.bytes)).monospacedDigit().foregroundStyle(.secondary)
+                    Text(SizeFormatter.string(fromBytes: entry.bytes))
+                        .font(NotchTheme.Typography.bodyDigits)
+                        .foregroundStyle(NotchTheme.Palette.textSecondary)
                 }
-                .font(.caption)
             }
             ForEach(plan.skipped) { item in
-                Text("Пропустим: \(item.title) — \(item.reason)").font(.caption2).foregroundStyle(.orange)
+                note("Пропустим: \(item.title) — \(item.reason)", NotchTheme.Palette.warning)
             }
-            Text("Только безопасный кеш. Для каждого редактора будет окно отмены; шаблоны, плагины и проекты не трогаем.")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            note("Только безопасный кеш. Для каждого редактора будет окно отмены; шаблоны, плагины и проекты не трогаем.")
             HStack {
                 Button("Отмена") { coordinator.cancelCleanAll() }
+                    .buttonStyle(CapsuleButtonStyle(kind: .quiet))
                     .keyboardShortcut(.cancelAction)
                 Spacer()
-                Button("Очистить всё", role: .destructive) { Task { await coordinator.confirmCleanAll() } }
+                Button("Очистить всё") { Task { await coordinator.confirmCleanAll() } }
+                    .buttonStyle(CapsuleButtonStyle(kind: .danger))
                     .keyboardShortcut(.defaultAction)
             }
         }
-        .padding(8)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
+        .padding(NotchTheme.Spacing.s)
+        .background(
+            NotchTheme.Palette.fill,
+            in: RoundedRectangle(cornerRadius: NotchTheme.Radius.row, style: .continuous)
+        )
     }
 
     private func running(current: String, index: Int, total: Int) -> some View {
         let title = coordinator.model(forProviderID: current)?.provider.displayName ?? current
-        return HStack(spacing: 8) {
+        return HStack(spacing: NotchTheme.Spacing.s) {
             ProgressView().controlSize(.small)
-            Text("Очищаем: \(title) (\(index) из \(total))").font(.callout)
+            Text("Очищаем: \(title) (\(index) из \(total))")
+                .font(NotchTheme.Typography.body)
+                .foregroundStyle(NotchTheme.Palette.textPrimary)
             Spacer()
             Button("Остановить") { coordinator.cancelCleanAll() }
-                .buttonStyle(.link)
-                .font(.caption)
+                .buttonStyle(CapsuleButtonStyle(kind: .quiet))
         }
     }
 
     private func finished(_ summary: CleanAllSummary) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: NotchTheme.Spacing.xs) {
             Label(
                 summary.items.isEmpty ? "Ничего не очищено" : "Освобождено \(SizeFormatter.string(fromBytes: summary.freedBytes))",
-                systemImage: summary.freedBytes > 0 ? "checkmark.circle.fill" : "info.circle"
+                systemImage: summary.freedBytes > 0 ? "checkmark" : "info.circle"
             )
-            .font(.callout.weight(.semibold))
-            .foregroundStyle(summary.freedBytes > 0 ? Color.green : Color.primary)
+            .font(NotchTheme.Typography.bodyStrong)
+            .foregroundStyle(summary.freedBytes > 0 ? NotchTheme.Palette.success : NotchTheme.Palette.textPrimary)
             ForEach(summary.items) { item in
                 switch item.outcome {
                 case .cleaned(let bytes):
-                    Text("\(item.title): \(SizeFormatter.string(fromBytes: bytes))").font(.caption)
+                    note("\(item.title): \(SizeFormatter.string(fromBytes: bytes))", NotchTheme.Palette.textPrimary)
                 case .undone:
-                    Text("\(item.title): отменено, всё на месте").font(.caption).foregroundStyle(.secondary)
+                    note("\(item.title): отменено, всё на месте")
                 case .failed(let reason):
-                    Text("\(item.title): \(reason)").font(.caption).foregroundStyle(.red)
+                    note("\(item.title): \(reason)", NotchTheme.Palette.danger)
                 }
             }
             ForEach(summary.skipped) { item in
-                Text("Пропущено: \(item.title) — \(item.reason)").font(.caption).foregroundStyle(.orange)
+                note("Пропущено: \(item.title) — \(item.reason)", NotchTheme.Palette.warning)
             }
             if summary.stoppedEarly {
-                Text("Остановлено, остальное не тронуто.").font(.caption2).foregroundStyle(.secondary)
+                note("Остановлено, остальное не тронуто.")
             }
             Button("Готово") { coordinator.dismissCleanAllResult() }
-                .buttonStyle(.link)
-                .font(.caption)
+                .buttonStyle(CapsuleButtonStyle(kind: .quiet))
         }
     }
 }
