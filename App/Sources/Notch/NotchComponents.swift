@@ -132,7 +132,7 @@ struct EditorChips: View {
                 Button { coordinator.toggleChecked(providerID: row.id) } label: {
                     label.opacity(isLocked ? NotchTheme.Opacity.locked : 1)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(ChipButtonStyle())
                 .disabled(isLocked)
                 .accessibilityValue(row.isChecked ? PanelText.rowChecked : PanelText.rowUnchecked)
                 .accessibilityAddTraits(row.isChecked ? .isSelected : [])
@@ -142,6 +142,15 @@ struct EditorChips: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(row.title), \(row.statusText ?? row.detail)")
+    }
+}
+
+/// A chip answers a press with the same soft scale as the capsule buttons; the fill changes with the selection.
+private struct ChipButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? NotchMotion.pressScale : 1)
+            .animation(NotchMotion.press, value: configuration.isPressed)
     }
 }
 
@@ -158,31 +167,32 @@ private struct EditorChipLabel: View {
                 .frame(width: NotchTheme.Size.chipIcon, height: NotchTheme.Size.chipIcon)
                 .clipped()
             Text(row.title)
-                .font(NotchTheme.Typography.caption)
+                .font(NotchTheme.Typography.chipLabel)
                 .foregroundStyle(isOn || !row.canBeChecked ? palette.textPrimary : palette.textSecondary)
                 .lineLimit(1)
                 .fixedSize()
             if let status = row.statusText {
                 Text(status)
-                    .font(NotchTheme.Typography.caption)
+                    .font(NotchTheme.Typography.chipDetail)
                     .foregroundStyle(row.status == .failed ? palette.danger : palette.warning)
                     .lineLimit(1)
                     .fixedSize()
             } else {
                 Text(row.detail)
-                    .font(NotchTheme.Typography.captionDigits)
+                    .font(NotchTheme.Typography.chipDigits)
                     .foregroundStyle(isOn ? palette.textPrimary : palette.textTertiary)
                     .lineLimit(1)
                     .fixedSize()
             }
             if row.canBeChecked {
                 Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
-                    .font(NotchTheme.Typography.caption)
+                    .font(NotchTheme.Typography.chipDetail)
                     .foregroundStyle(isOn ? palette.textPrimary : palette.textTertiary)
                     .accessibilityHidden(true)
             }
         }
-        .padding(.horizontal, NotchTheme.Spacing.s)
+        .padding(.leading, NotchTheme.Spacing.chipLeading)
+        .padding(.trailing, NotchTheme.Spacing.chipTrailing)
         .frame(height: NotchTheme.Size.editorChip)
         // A capsule like every other control of the panel (one row of buttons next to "Очистить").
         .modifier(ControlCapsule(isOn: isOn, onFill: palette.controlOn))

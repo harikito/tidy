@@ -90,6 +90,11 @@ enum NotchTheme {
         static let caption = Font.system(size: 11)
         static let captionStrong = Font.system(size: 11, weight: .semibold)
         static let captionDigits = Font.system(size: 11).monospacedDigit()
+        /// Editor chips of the notch panel: the name no lighter than medium (Dynamic Island text), the size
+        /// and short statuses regular.
+        static let chipLabel = Font.system(size: 12, weight: .medium)
+        static let chipDetail = Font.system(size: 12)
+        static let chipDigits = Font.system(size: 12).monospacedDigit()
         /// Seconds inside the countdown ring.
         static let ringDigits = Font.system(size: 11, weight: .bold).monospacedDigit()
         static let icon = Font.system(size: 13, weight: .medium)
@@ -111,6 +116,10 @@ enum NotchTheme {
         /// never clip the text.
         static let cardInset: CGFloat = 8
         static let buttonSide: CGFloat = 14
+        /// The app icon sits in a chip with the same margin on its top, bottom and leading side, so it is
+        /// concentric with the capsule's rounded end.
+        static let chipLeading: CGFloat = (Size.editorChip - Size.chipIcon) / 2
+        static let chipTrailing: CGFloat = s
     }
 
     /// Continuous corners everywhere. Notch panel rule (ТЗ №3.1): everything you press or that labels
