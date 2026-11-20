@@ -5,6 +5,7 @@
 #   Scripts/dev-sandbox.sh reset    same as setup: throw the sandbox away (fake files too) and clone again
 #   Scripts/dev-sandbox.sh fill     add ~700 MB of fake cache (random 5 MB files) inside the sandbox's Cache
 #   Scripts/dev-sandbox.sh run      build Debug and run it on the sandbox (marked "SANDBOX" in the UI)
+#                                   e.g. APP_DEBUG_PANEL_SIZE=360x300 Scripts/dev-sandbox.sh run  (panel size, 280-420 x 240-440)
 #   Scripts/dev-sandbox.sh status   sizes of the sandbox and of the real data; changes nothing
 #
 # The real data is only ever read (cp is its source). The only thing this script deletes is the sandbox
@@ -14,7 +15,7 @@
 set -euo pipefail
 
 usage() {
-    sed -n '4,8p' "$0" | sed 's/^# //'
+    sed -n '4,9p' "$0" | sed 's/^# //'
     exit 2
 }
 

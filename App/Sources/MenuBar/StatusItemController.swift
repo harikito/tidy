@@ -100,6 +100,12 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         }
     }
 
+    /// Shows the popover (a second launch or a re-open asks for it); does nothing when it is already open.
+    func showPopover() {
+        guard !popover.isShown, let button = statusItem.button else { return }
+        togglePopover(relativeTo: button)
+    }
+
     private func togglePopover(relativeTo button: NSStatusBarButton) {
         if popover.isShown {
             popover.performClose(nil)

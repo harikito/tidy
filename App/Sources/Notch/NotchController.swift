@@ -328,6 +328,7 @@ final class NotchController {
         let shownMenuBarHeight = max(lastMenuBarHeight, screen.safeAreaInsets.top, NSStatusBar.system.thickness)
         applyLayout(NotchGeometry.layout(
             for: ScreenDescriptor(screen),
+            expandedSize: AppEnvironment.panelSizeOverride ?? NotchGeometry.defaultExpandedSize,
             topInset: NotchPolicy.topInset(menuBarVisible: menuBarVisible, menuBarHeight: shownMenuBarHeight)
         ))
     }

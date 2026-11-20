@@ -43,6 +43,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var watchers: [CacheWatchController] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Before anything is created or scanned: a second copy asks the first one to show itself and quits.
+        guard SingleInstance.claim() else { return }
         #if DEBUG
         if let directory = DebugSnapshot.outputDirectory {
             Task { await DebugSnapshot.run(in: directory, settings: settings) }
@@ -65,6 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         notch.start()
         self.notch = notch
         windows.showWelcomeIfFirstLaunch()
+        SingleInstance.onShowRequest = { [weak self] in self?.statusItem?.showPopover() }
         #if DEBUG
         if DebugStress.isEnabled {
             Task { await DebugStress.run(controller: notch, model: model) }
@@ -72,6 +75,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { await DebugGestureSim.run(controller: notch, model: model) }
         }
         #endif
+    }
+}
+
+extension AppDelegate {
+    /// Opening the app again (double click on the running one) shows the panel, like the menu bar icon.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        statusItem?.showPopover()
+        return false
     }
 }
 
@@ -122,6 +133,26 @@ enum AppEnvironment {
         return .seconds(5)
     }
 
+    /// Debug builds run from `dev-sandbox.sh` only: `APP_DEBUG_PANEL_SIZE=360x300` replaces the panel's maximum
+    /// size. Release never reads it.
+    static var panelSizeOverride: CGSize? {
+        #if DEBUG
+        guard capCutUserDataOverride != nil else { return nil }
+        return PanelSizeOverride.parse(ProcessInfo.processInfo.environment["APP_DEBUG_PANEL_SIZE"])
+        #else
+        return nil
+        #endif
+    }
+
+    /// Modes that must not hand over to a running copy: the sandbox and the (self-quitting) state gallery.
+    static var isSingleInstanceExempt: Bool {
+        #if DEBUG
+        return capCutUserDataOverride != nil || DebugStateGallery.outputDirectory != nil
+        #else
+        return false
+        #endif
+    }
+
     /// Running on a test copy instead of the real data (Debug builds with the override only).
     static var isSandbox: Bool { capCutUserDataOverride != nil }
 
@@ -130,5 +161,36 @@ enum AppEnvironment {
         let path = capCutUserDataOverride?.path ?? ""
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         return path.hasPrefix(home) ? "~" + path.dropFirst(home.count) : path
+    }
+}
+
+/// One copy of the app per bundle ID, whatever its path (build/, /Applications, a Debug build).
+@MainActor
+enum SingleInstance {
+    /// Posted by a second copy; carries no data.
+    static let showRequest = Notification.Name("\(Bundle.main.bundleIdentifier ?? "app").showPanelRequest")
+    static var onShowRequest: (() -> Void)?
+    private static var observer: NSObjectProtocol?
+
+    /// `true`: this copy goes on (and listens for requests). `false`: an older copy runs, it was asked to show
+    /// its panel, and this one is quitting.
+    static func claim() -> Bool {
+        let center = DistributedNotificationCenter.default()
+        let ownPID = ProcessInfo.processInfo.processIdentifier
+        let running = Bundle.main.bundleIdentifier.map { NSRunningApplication.runningApplications(withBundleIdentifier: $0) } ?? []
+        let own = running.first { $0.processIdentifier == ownPID }
+        let decision = SingleInstancePolicy.decide(
+            running: running.map { RunningInstance(pid: $0.processIdentifier, launchDate: $0.launchDate) },
+            ownPID: ownPID, ownLaunchDate: own?.launchDate, isExempt: AppEnvironment.isSingleInstanceExempt
+        )
+        if decision == .yieldToExisting {
+            center.postNotificationName(showRequest, object: nil, userInfo: nil, deliverImmediately: true)
+            NSApp.terminate(nil)
+            return false
+        }
+        observer = center.addObserver(forName: showRequest, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { onShowRequest?() }
+        }
+        return true
     }
 }
