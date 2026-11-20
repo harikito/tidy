@@ -5,9 +5,9 @@ import AppCore
 /// cutout size into the panel size and fades the content in slightly after it.
 struct NotchRootView: View {
     let state: NotchState
+    /// The editor whose cleaning stages (progress, undo window) are shown: `coordinator.activeModel`.
     let model: CleaningViewModel
-    /// Set in the app (the editor rows); `nil` in debug snapshots.
-    var coordinator: CleaningCoordinator?
+    let coordinator: CleaningCoordinator
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -58,7 +58,7 @@ struct NotchRootView: View {
                 .offset(x: lerp(state.notchOffsetX, 0, p))
                 .scaleEffect(state.nudgeScale, anchor: .top)
                 .opacity(shapeOpacity)
-                .animation(NotchMotion.choose(NotchMotion.details, reduceMotion: reduceMotion), value: state.contentHeight)
+                .animation(NotchMotion.choose(NotchMotion.contentHeight, reduceMotion: reduceMotion), value: state.contentHeight)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .ignoresSafeArea()
@@ -138,43 +138,35 @@ struct NotchBlobShape: Shape {
     }
 }
 
-/// The panel, top to bottom: one cleaning area (the card with the big amount and "Очистить", or exactly one
-/// of the stages that replace it), the editors, the "Что удалится" list that folds away while a clean runs,
-/// and the free-space row pinned at the bottom.
+/// The panel, top to bottom: one cleaning area (the card with the checked amount and "Очистить", exactly
+/// one of the stages that replace it while a clean runs, or a calm "Всё чисто"), the shown editors with
+/// their checkboxes, and the free-space row pinned at the bottom. The same screen in every mode.
 struct NotchPanelContent: View {
     let state: NotchState
     let model: CleaningViewModel
-    var coordinator: CleaningCoordinator?
+    let coordinator: CleaningCoordinator
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHoveringCard = false
 
     private var stage: CleaningStageModel.Stage { state.stageOverride ?? model.cleaningStage.stage }
-    private var screen: CleaningViewModel.ScreenState { state.screenOverride ?? model.state }
+    private var content: CleaningCoordinator.PanelContent { state.contentOverride ?? coordinator.panelContent }
     private var layoutAnimation: Animation { NotchMotion.choose(NotchMotion.stageLayout, reduceMotion: reduceMotion) }
-    private var hasDetails: Bool { screen == .ready && !model.cleanableCategories.isEmpty }
-
-    /// The toggle and the list exist only on the card; they fold away for confirmation, progress and undo,
-    /// and come back after (the user's open/closed choice is remembered in `state.isDetailsExpanded`).
-    private var detailsAllowed: Bool { hasDetails && stage.showsCard && !model.isConfirming }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             main
-            if let coordinator, coordinator.hasChoice {
-                // The selected row's background reaches past the text column, so the icons line up with the amount.
+            if content == .editors {
+                // The rows' inset matches the card's, so the icons line up with the amount.
                 EditorRows(coordinator: coordinator)
                     .padding(.horizontal, -NotchTheme.Spacing.cardInset)
                     .padding(.top, NotchTheme.Spacing.m)
-            }
-            if hasDetails {
-                detailsGroup.padding(.top, detailsAllowed ? NotchTheme.Spacing.s : 0)
+                    .transition(.opacity)
             }
             footer.padding(.top, NotchTheme.Spacing.m)
         }
         .animation(layoutAnimation, value: stage)
-        .animation(layoutAnimation, value: detailsAllowed)
-        .animation(layoutAnimation, value: screen)
+        .animation(layoutAnimation, value: content)
         .background(
             GeometryReader { proxy in Color.clear.preference(key: ContentHeightKey.self, value: proxy.size.height) }
         )
@@ -183,37 +175,25 @@ struct NotchPanelContent: View {
 
     // MARK: Main area: one state at a time
 
+    /// A running clean is always shown, even when its editor has just left the list (its cache is gone).
     @ViewBuilder
     private var main: some View {
-        switch screen {
-        case .ready:
-            readyArea.transition(.opacity)
-        case .loading:
-            MeasuringPlaceholder().transition(.opacity)
-        case .empty:
-            StatusBlock(systemImage: "checkmark", title: "Кеш пуст").transition(.opacity)
-        case .notFound:
-            StatusBlock(
-                systemImage: "questionmark.folder", title: "\(model.provider.displayName) не найден",
-                detail: "Откройте его хотя бы раз", tone: .muted
-            )
-            .transition(.opacity)
-        case .noAccess:
-            StatusBlock(
-                systemImage: "lock.fill", title: "Нет доступа к папке", detail: "Подробности — в строке меню",
-                tone: .warning
-            )
-            .transition(.opacity)
-        case .failed(let detail):
-            StatusBlock(
-                systemImage: "exclamationmark.triangle.fill", title: "Не удалось прочитать кеш", detail: detail,
-                tone: .danger
-            )
-            .transition(.opacity)
+        if !stage.showsCard {
+            cleaningArea.transition(.opacity)
+        } else {
+            switch content {
+            case .editors:
+                cleaningArea.transition(.opacity)
+            case .measuring:
+                MeasuringPlaceholder().transition(.opacity)
+            case .allClean:
+                StatusBlock(systemImage: "checkmark", title: PanelText.allCleanTitle, detail: PanelText.allCleanDetail)
+                    .transition(.opacity)
+            }
         }
     }
 
-    private var readyArea: some View {
+    private var cleaningArea: some View {
         VStack(alignment: .leading, spacing: NotchTheme.Spacing.xs) {
             ZStack(alignment: .top) {
                 if stage.showsCard {
@@ -232,14 +212,14 @@ struct NotchPanelContent: View {
             }
             .animation(layoutAnimation, value: stage.showsCard)
             // One line under the card, never two: what blocks the clean, or else how to swipe.
-            if stage.showsCard, !model.isConfirming {
+            if stage.showsCard, !coordinator.isConfirmingClean {
                 if let line = statusLine {
                     Text(line)
                         .font(NotchTheme.Typography.caption)
-                        .foregroundStyle(model.isAppRunning ? NotchTheme.Palette.warning : NotchTheme.Palette.textSecondary)
+                        .foregroundStyle(isBlockedByRunningEditor ? NotchTheme.Palette.warning : NotchTheme.Palette.textSecondary)
                         .lineLimit(2)
                         .transition(.opacity)
-                } else if let gestures = state.gestures, model.canCleanByGesture {
+                } else if let gestures = state.gestures, coordinator.canCleanByGesture {
                     SwipeHint(isEmphasized: gestures.isHintVisible || isHoveringCard)
                         .transition(.opacity)
                 }
@@ -257,25 +237,29 @@ struct NotchPanelContent: View {
         )
     }
 
-    /// "432 МБ / можно освободить" on the left, the one action on the right. A swipe left on the card cleans
-    /// the checked rows too. With the two-click setting the same card asks "Удалить 432 МБ?".
+    /// "432 МБ / можно освободить" (the checked editors) on the left, the one action on the right. A swipe
+    /// left on the card cleans the same editors. With the two-click setting the card asks "Удалить 432 МБ?".
     private var card: some View {
         HStack(spacing: NotchTheme.Spacing.s) {
-            if model.isConfirming {
-                Text(model.confirmShortText)
-                    .font(NotchTheme.Typography.title)
-                    .foregroundStyle(NotchTheme.Palette.textPrimary)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .layoutPriority(1)
-                Spacer(minLength: 0)
-                Button("Отмена") { model.cancelClean() }
-                    .buttonStyle(CapsuleButtonStyle(kind: .quiet))
-                Button("Удалить") { Task { await model.confirmClean() } }
-                    .buttonStyle(CapsuleButtonStyle(kind: .danger))
+            if let bytes = coordinator.confirmingBytes {
+                // The question above the buttons: side by side they do not fit the panel's width.
+                VStack(alignment: .leading, spacing: NotchTheme.Spacing.s) {
+                    Text(PanelText.confirmShort(bytes: bytes))
+                        .font(NotchTheme.Typography.title)
+                        .foregroundStyle(NotchTheme.Palette.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                    HStack(spacing: NotchTheme.Spacing.s) {
+                        Spacer(minLength: 0)
+                        Button("Отмена") { coordinator.cancelCleanAll() }
+                            .buttonStyle(CapsuleButtonStyle(kind: .quiet))
+                        Button("Удалить") { Task { await coordinator.confirmCleanAll() } }
+                            .buttonStyle(CapsuleButtonStyle(kind: .danger))
+                    }
+                }
             } else {
                 VStack(alignment: .leading, spacing: 0) {
-                    HeroAmount(text: model.selectedSizeText)
+                    HeroAmount(text: SizeFormatter.string(fromBytes: coordinator.checkedBytes))
                     // One text slot: "можно освободить" turns into "Вернул N МБ" for a moment after an undo.
                     Text(model.restoredNotice?.text ?? "можно освободить")
                         .font(NotchTheme.Typography.caption)
@@ -300,16 +284,16 @@ struct NotchPanelContent: View {
         let mode = ConfirmMode.current(twoClicksSetting: state.confirmWithTwoClicks, reduceMotion: reduceMotion)
         if let gestures = state.gestures, mode == .hold {
             HoldToCleanButton(
-                model: model, haptics: gestures.haptics, tuning: gestures.tuning,
+                coordinator: coordinator, haptics: gestures.haptics, tuning: gestures.tuning,
                 onHoldingChange: { gestures.isHolding = $0 }, ringOverride: state.holdRingOverride
             )
         } else {
             Button("Очистить") {
                 state.gestures?.dismissHint()
-                model.requestClean()
+                coordinator.requestCleanAll()
             }
             .buttonStyle(CapsuleButtonStyle(kind: .primary))
-            .disabled(!model.canClean)
+            .disabled(!coordinator.canClean)
         }
     }
 
@@ -330,125 +314,15 @@ struct NotchPanelContent: View {
         }
     }
 
-    /// Running app, transient messages, nothing checked.
+    /// Nothing can be cleaned because a checked editor is open.
+    private var isBlockedByRunningEditor: Bool {
+        coordinator.checkedModels.isEmpty && coordinator.runningCheckedModel != nil
+    }
+
+    /// A running editor, nothing checked, a transient message of the shown editor.
     private var statusLine: String? {
-        if model.isAppRunning { return model.appRunningText }
-        if let message = model.message { return message }
-        return model.selectedCategories.isEmpty ? "Отметьте, что очистить" : nil
-    }
-
-    // MARK: Details
-
-    @ViewBuilder
-    private var detailsGroup: some View {
-        let rows = model.cleanableCategories
-        if rows.count <= NotchTheme.Size.detailsAccordionThreshold {
-            if detailsAllowed {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(rows) { category in
-                        detailRow(category).help(category.url.path)
-                    }
-                }
-                .transition(.opacity)
-            }
-        } else {
-            let shown = state.isDetailsExpanded && detailsAllowed
-            VStack(alignment: .leading, spacing: 0) {
-                if detailsAllowed { detailsToggle.transition(.opacity) }
-                details(shown: shown)
-            }
-        }
-    }
-
-    private var selectAllButton: some View {
-        Button(model.areAllCleanableSelected ? "Снять всё" : "Выбрать всё") {
-            state.gestures?.dismissHint()
-            model.toggleSelectAll()
-        }
-        .buttonStyle(.plain)
-        .font(NotchTheme.Typography.captionStrong)
-        .foregroundStyle(NotchTheme.Palette.textPrimary)
-        .frame(minHeight: NotchTheme.Size.minHit)
-        .contentShape(Rectangle())
-        .disabled(model.isBusy)
-    }
-
-    private var detailsToggle: some View {
-        HStack {
-            Button {
-                state.gestures?.dismissHint()
-                withAnimation(NotchMotion.choose(NotchMotion.details, reduceMotion: reduceMotion)) { state.isDetailsExpanded.toggle() }
-            } label: {
-                HStack(spacing: NotchTheme.Spacing.xs) {
-                    Text("Что удалится")
-                    Image(systemName: "chevron.down")
-                        .rotationEffect(.degrees(state.isDetailsExpanded ? 180 : 0))
-                }
-                .font(NotchTheme.Typography.caption)
-                .foregroundStyle(NotchTheme.Palette.textSecondary)
-                .frame(minHeight: NotchTheme.Size.minHit)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityValue(state.isDetailsExpanded ? "развёрнуто" : "свёрнуто")
-            Spacer()
-            if state.isDetailsExpanded {
-                selectAllButton
-                .transition(.opacity)
-            }
-        }
-    }
-
-    /// Always in the layout with an animated height, so folding it never leaves rows floating over the
-    /// free-space row below.
-    private func details(shown: Bool) -> some View {
-        let rows = model.cleanableCategories
-        let visible = min(rows.count, NotchTheme.Size.maxDetailRows)
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(rows.enumerated()), id: \.element.id) { index, category in
-                    detailRow(category)
-                        .help(category.url.path)
-                        .modifier(CascadeIn(index: index, active: shown, reduceMotion: reduceMotion))
-                }
-            }
-        }
-        .frame(height: shown ? CGFloat(visible) * NotchTheme.Size.detailRow : 0)
-        .clipped()
-        .opacity(shown ? 1 : 0)
-        .allowsHitTesting(shown)
-        .animation(NotchMotion.choose(NotchMotion.details, reduceMotion: reduceMotion), value: shown)
-    }
-
-    /// A checkbox row: checked rows are what the next clean takes, and they make up the amount.
-    private func detailRow(_ category: CacheCategory) -> some View {
-        let isOn = model.isSelected(category)
-        let palette = NotchTheme.Palette.self
-        return Button {
-            state.gestures?.dismissHint()
-            model.toggle(category)
-        } label: {
-            HStack(spacing: NotchTheme.Spacing.s) {
-                Image(systemName: isOn ? "checkmark.square.fill" : "square")
-                    .font(NotchTheme.Typography.icon)
-                    .foregroundStyle(isOn ? palette.textPrimary : palette.textTertiary)
-                    .frame(width: NotchTheme.Size.appIcon)
-                Text(category.name)
-                    .font(NotchTheme.Typography.body)
-                    .foregroundStyle(isOn ? palette.textPrimary : palette.textSecondary)
-                    .lineLimit(1)
-                Spacer(minLength: NotchTheme.Spacing.s)
-                Text(SizeFormatter.string(fromBytes: category.allocatedBytes))
-                    .font(NotchTheme.Typography.bodyDigits)
-                    .foregroundStyle(isOn ? palette.textSecondary : palette.textTertiary)
-                    .fixedSize()
-            }
-            .frame(height: NotchTheme.Size.detailRow)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(model.isBusy)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
+        if let reason = coordinator.cleanDisabledReason { return reason }
+        return model.message
     }
 
     // MARK: Free space (pinned at the bottom)
@@ -484,29 +358,6 @@ struct NotchPanelContent: View {
             }
         }
         .animation(NotchMotion.contentOut, value: model.commitFraction == nil)
-    }
-}
-
-/// Row appears with a small per-index delay (capped) when the list opens, so it reads as a cascade, and
-/// leaves at once when the list folds away.
-private struct CascadeIn: ViewModifier {
-    let index: Int
-    let active: Bool
-    let reduceMotion: Bool
-    @State private var shown = false
-
-    func body(content: Content) -> some View {
-        content
-            .opacity(shown ? 1 : 0)
-            .offset(y: shown || reduceMotion ? 0 : NotchMotion.rowInOffset)
-            .onChange(of: active, initial: true) { _, isActive in
-                if isActive {
-                    let delay = Double(min(index, NotchMotion.maxStaggeredRows)) * NotchMotion.rowStagger
-                    withAnimation(NotchMotion.choose(NotchMotion.rowIn, reduceMotion: reduceMotion).delay(delay)) { shown = true }
-                } else {
-                    withAnimation(NotchMotion.contentOut) { shown = false }
-                }
-            }
     }
 }
 

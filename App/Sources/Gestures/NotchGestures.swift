@@ -16,19 +16,18 @@ final class SystemHaptics: HapticsProviding {
     }
 }
 
-/// Gesture state of the notch panel: the card's and each row's swipe, the hold button and the hint.
-/// Owned by `NotchController`; views read it through `NotchState`.
+/// Gesture state of the notch panel: the card's swipe (it cleans the checked editors), the undo swipe of
+/// one editor, the hold button and the hint. Owned by `NotchController`; views read it through `NotchState`.
 @MainActor
 @Observable
 final class NotchGestures {
     @ObservationIgnored let haptics: any HapticsProviding
-    @ObservationIgnored private let model: CleaningViewModel
+    @ObservationIgnored private let coordinator: CleaningCoordinator
     @ObservationIgnored let tuning: GestureTuning
 
     let card: SwipeCleaner
     /// Swipe right on the undo banner.
     let undo: SwipeCleaner
-    private(set) var rows: [URL: SwipeCleaner] = [:]
     /// Hold-to-confirm in progress on the clean button.
     var isHolding = false {
         didSet { if isHolding { dismissHint() } }
@@ -39,16 +38,17 @@ final class NotchGestures {
     @ObservationIgnored private var hintTask: Task<Void, Never>?
     static let hintShownKey = "gestureHintShown"
 
+    /// `model` is the editor whose undo window this state's undo swipe serves.
     init(
-        model: CleaningViewModel, haptics: any HapticsProviding, tuning: GestureTuning = .standard,
-        defaults: UserDefaults = .standard
+        model: CleaningViewModel, coordinator: CleaningCoordinator, haptics: any HapticsProviding,
+        tuning: GestureTuning = .standard, defaults: UserDefaults = .standard
     ) {
-        self.model = model
+        self.coordinator = coordinator
         self.haptics = haptics
         self.tuning = tuning
         self.defaults = defaults
-        card = SwipeCleaner(tuning: tuning, haptics: haptics, isEnabled: { model.canCleanByGesture }) {
-            await model.cleanFromGesture()
+        card = SwipeCleaner(tuning: tuning, haptics: haptics, isEnabled: { coordinator.canCleanByGesture }) {
+            await coordinator.cleanCheckedFromGesture()
         }
         undo = SwipeCleaner(direction: .right, tuning: tuning, haptics: haptics, isEnabled: { model.canUndo }) {
             await model.undo()
@@ -62,7 +62,8 @@ final class NotchGestures {
     /// Call once the open panel has its scan: shows the hint the very first time there is something to clean.
     func showHintIfNeeded(panelOpen: Bool, reduceMotion: Bool) {
         let alreadyShown = defaults.bool(forKey: Self.hintShownKey)
-        guard FirstUseHint.shouldShow(alreadyShown: alreadyShown, panelOpen: panelOpen, canClean: model.canCleanByGesture) else { return }
+        let canClean = coordinator.canCleanByGesture
+        guard FirstUseHint.shouldShow(alreadyShown: alreadyShown, panelOpen: panelOpen, canClean: canClean) else { return }
         defaults.set(true, forKey: Self.hintShownKey)
         withAnimation(reduceMotion ? nil : NotchMotion.hintSettle) { isHintVisible = true }
         let duration = tuning.hintDuration
@@ -84,35 +85,19 @@ final class NotchGestures {
     func debugShowHint(_ visible: Bool) { isHintVisible = visible }
     #endif
 
-    /// One swipe per row of "Что удалится"; it cleans only that category.
-    func row(for category: CacheCategory) -> SwipeCleaner {
-        if let existing = rows[category.url] { return existing }
-        let model = self.model
-        let cleaner = SwipeCleaner(tuning: tuning, haptics: haptics, isEnabled: {
-            model.canCleanByGesture && category.safety == .safeToClear && model.isSelected(category)
-        }) {
-            await model.cleanFromGesture(only: category)
-        }
-        cleaner.onInteraction = { [weak self] in self?.dismissHint() }
-        cleaner.attachStage(to: model)
-        rows[category.url] = cleaner
-        return cleaner
-    }
-
     /// A swipe or hold is in progress: the panel must not close under the fingers.
-    var isInteracting: Bool { isHolding || card.isActive || undo.isActive || rows.values.contains(where: \.isActive) }
+    var isInteracting: Bool { isHolding || card.isActive || undo.isActive }
 
     /// Panel closed: drop gestures in progress without firing.
     func cancelAll() {
         dismissHint()
         card.cancel()
         undo.cancel()
-        rows.values.forEach { $0.cancel() }
     }
 }
 
-/// One swipe-to-clean target (the card or a row): feeds scroll events to `SwipeGestureModel`, moves the
-/// view, plays haptics and, when the model fires, starts the normal clean through the view model.
+/// One swipe target (the card, or the undo banner): feeds scroll events to `SwipeGestureModel`, moves the
+/// view, plays haptics and, when the model fires, runs its action (the usual clean, or the undo).
 @MainActor
 @Observable
 final class SwipeCleaner {
@@ -148,7 +133,7 @@ final class SwipeCleaner {
         gesture = SwipeGestureModel(width: 300, direction: direction, tuning: tuning)
     }
 
-    /// The card and rows report their drags to the cleaning stage; the undo banner does not.
+    /// The card reports its drags to the cleaning stage; the undo banner does not.
     func attachStage(to model: CleaningViewModel) {
         onDragBegan = { [weak model] in model?.gestureDragBegan() }
         onDragEnded = { [weak model] in model?.gestureDragCancelled() }

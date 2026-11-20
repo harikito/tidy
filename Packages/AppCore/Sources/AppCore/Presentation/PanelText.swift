@@ -11,6 +11,9 @@ public enum PanelText {
     public static let rowRunning = "запущен"
     public static let rowNoAccess = "нет доступа"
     public static let rowFailed = "ошибка чтения"
+    /// VoiceOver value of a row's checkbox.
+    public static let rowChecked = "отмечен"
+    public static let rowUnchecked = "не отмечен"
 
     /// Why "Очистить" is unavailable.
     public static let nothingChecked = "Отметьте, что очистить"
@@ -18,4 +21,7 @@ public enum PanelText {
     public static let cleaningInProgress = "Идёт очистка"
     public static let waitForUndoWindow = "Дождитесь окончания окна отмены"
     public static let pleaseWait = "Подождите…"
+
+    /// The two-click confirmation on the card, e.g. "Удалить 432 МБ?".
+    public static func confirmShort(bytes: Int64) -> String { "Удалить \(SizeFormatter.string(fromBytes: bytes))?" }
 }

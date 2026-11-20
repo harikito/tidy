@@ -136,13 +136,13 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
 
     func popoverWillShow(_ notification: Notification) {
         Task {
-            await coordinator.activeModel.panelDidAppear()
-            await coordinator.prepareAll()
+            for editor in coordinator.models { await editor.panelDidAppear() }
             await coordinator.refreshAll(reason: .manual)
         }
     }
 
     func popoverDidClose(_ notification: Notification) {
-        coordinator.activeModel.panelDidClose()
+        for editor in coordinator.models { editor.panelDidClose() }
+        if coordinator.isConfirmingClean { coordinator.cancelCleanAll() }
     }
 }

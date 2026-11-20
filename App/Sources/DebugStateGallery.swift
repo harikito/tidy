@@ -31,9 +31,9 @@ enum DebugStateGallery {
     @MainActor
     enum Panel: String, CaseIterable {
         case measuring = "01-measuring"
-        case empty = "02-empty"
+        case allClean = "02-all-clean"
         case ready = "03-ready"
-        case readyList = "04-ready-list"
+        case unchecked = "04-nothing-checked"
         case holding = "05-hold-to-clean"
         case confirming = "06-confirm-two-clicks"
         case swiping = "07-swipe-to-clean"
@@ -44,21 +44,19 @@ enum DebugStateGallery {
         case undoLastSecond = "12-undo-last-second"
         case undoReduceMotion = "13-undo-reduce-motion"
         case doneFreed = "14-done-freed"
-        case notFound = "15-editor-not-found"
-        case noAccess = "16-no-access"
-        case failed = "17-error"
 
-        func apply(to state: NotchState, model: CleaningViewModel) {
-            let total = model.selectedBytes
+        func apply(to state: NotchState, coordinator: CleaningCoordinator) {
+            let total = coordinator.checkedBytes
             switch self {
-            case .measuring: state.screenOverride = .loading
-            case .empty: state.screenOverride = .empty
+            case .measuring: state.contentOverride = .measuring
+            case .allClean: state.contentOverride = .allClean
             case .ready: break
-            case .readyList: state.isDetailsExpanded = true
+            case .unchecked:
+                for row in coordinator.shownEditorRows { coordinator.toggleChecked(providerID: row.id) }
             case .holding: state.holdRingOverride = 0.6
             case .confirming:
                 state.confirmWithTwoClicks = true
-                model.requestClean()
+                coordinator.requestCleanAll()
             case .swiping: state.gestures?.card.debugShow(offsetFraction: 0.45, beyond: true)
             case .cleaningStart: state.stageOverride = .committing
             case .cleaningHalf, .cleaningEnd:
@@ -72,21 +70,18 @@ enum DebugStateGallery {
                 state.remainingOverride = self == .undoLastSecond ? 0.8 : 4.2
                 state.reduceMotionOverride = self == .undoReduceMotion ? true : nil
             case .doneFreed:
-                state.screenOverride = .empty
+                state.contentOverride = .allClean
                 state.freedNoticeOverride = FreedNotice(bytes: total)
-            case .notFound: state.screenOverride = .notFound
-            case .noAccess: state.screenOverride = .noAccess
-            case .failed: state.screenOverride = .failed("Папка кеша недоступна для чтения")
             }
         }
 
-        static func reset(_ state: NotchState, model: CleaningViewModel) {
-            model.cancelClean()
+        static func reset(_ state: NotchState, coordinator: CleaningCoordinator) {
+            if coordinator.isConfirmingClean { coordinator.cancelCleanAll() }
+            for id in coordinator.uncheckedEditorIDs { coordinator.toggleChecked(providerID: id) }
             state.gestures?.card.debugShow(offsetFraction: 0, beyond: false)
             state.confirmWithTwoClicks = false
-            state.isDetailsExpanded = false
             state.holdRingOverride = nil
-            state.screenOverride = nil
+            state.contentOverride = nil
             state.stageOverride = nil
             state.progressOverride = nil
             state.remainingOverride = nil
@@ -101,73 +96,76 @@ enum DebugStateGallery {
         let userData = AppEnvironment.capCutUserDataOverride ?? GalleryFixture.capCutUserData()
         print("gallery: CapCut data at \(userData.path)")
 
-        let model = GalleryFixture.model(userData: userData)
-        await model.panelDidAppear()
-        let state = GalleryFixture.openState(for: model)
-        let host = PanelHostingView(rootView: NotchRootView(state: state, model: model).background(backdrop))
-        hold(host)
+        let single = GalleryFixture.single(GalleryFixture.model(userData: userData))
+        let state = await open(single)
+        let host = notchHost(state: state, coordinator: single)
         for panel in Panel.allCases {
-            panel.apply(to: state, model: model)
+            panel.apply(to: state, coordinator: single)
             await capture(host, state: state, name: "notch-\(panel.rawValue)", in: directory)
-            Panel.reset(state, model: model)
+            Panel.reset(state, coordinator: single)
         }
 
+        // Rows that ask for attention (no access to a folder, a read error); four rows in all.
+        let attention = GalleryFixture.attentionCoordinator(capCutUserData: userData)
+        await capture(attention, name: "notch-15-no-access-and-error", in: directory)
+
         // The editor is running: the clean is refused and the panel says why.
-        let running = GalleryFixture.model(userData: userData, isRunning: true)
-        await running.panelDidAppear()
-        let runningState = GalleryFixture.openState(for: running)
-        let runningHost = PanelHostingView(rootView: NotchRootView(state: runningState, model: running).background(backdrop))
-        hold(runningHost)
-        await capture(runningHost, state: runningState, name: "notch-18-editor-running", in: directory)
+        let running = GalleryFixture.single(GalleryFixture.model(userData: userData, isRunning: true))
+        await capture(running, name: "notch-18-editor-running", in: directory)
 
         // Several editors: CapCut plus an Adobe cache from a synthetic home folder in the temporary folder.
         let editors = GalleryFixture.coordinator(capCutUserData: userData)
-        await editors.prepareAll()
-        let editorsState = GalleryFixture.openState(for: editors.activeModel)
-        let editorsHost = PanelHostingView(
-            rootView: NotchRootView(state: editorsState, model: editors.activeModel, coordinator: editors).background(backdrop)
-        )
-        hold(editorsHost)
-        await capture(editorsHost, state: editorsState, name: "notch-19-editors", in: directory)
+        await capture(editors, name: "notch-19-editors", in: directory)
 
-        // The first editor is not installed: its row is grey and says nothing.
+        // The first editor is not installed and the After Effects cache is empty: neither has a row.
         let missing = GalleryFixture.coordinator(capCutUserData: GalleryFixture.missingUserData)
-        await missing.prepareAll()
-        let missingState = GalleryFixture.openState(for: missing.activeModel)
-        let missingHost = PanelHostingView(
-            rootView: NotchRootView(state: missingState, model: missing.activeModel, coordinator: missing).background(backdrop)
-        )
-        hold(missingHost)
-        await capture(missingHost, state: missingState, name: "notch-20-editors-one-missing", in: directory)
+        await capture(missing, name: "notch-20-editors-one-missing", in: directory)
 
-        await capturePopover(editors: editors, model: model, settings: settings, in: directory)
+        let empty = GalleryFixture.single(GalleryFixture.model(userData: GalleryFixture.missingUserData))
+        for editor in empty.models { await editor.panelDidAppear() }
+        await capturePopover(editors: editors, single: single, empty: empty, settings: settings, in: directory)
         print("gallery: done, \(directory.path)")
         NSApplication.shared.terminate(nil)
     }
 
+    private static func open(_ coordinator: CleaningCoordinator) async -> NotchState {
+        for editor in coordinator.models { await editor.panelDidAppear() }
+        return GalleryFixture.openState(for: coordinator)
+    }
+
+    private static func notchHost(state: NotchState, coordinator: CleaningCoordinator) -> NSView {
+        let host = PanelHostingView(
+            rootView: NotchRootView(state: state, model: coordinator.activeModel, coordinator: coordinator).background(backdrop)
+        )
+        hold(host)
+        return host
+    }
+
+    /// The open panel of `coordinator` as it is, no overrides.
+    private static func capture(_ coordinator: CleaningCoordinator, name: String, in directory: URL) async {
+        let state = await open(coordinator)
+        await capture(notchHost(state: state, coordinator: coordinator), state: state, name: name, in: directory)
+    }
+
     /// The popover in the light and the dark menu bar, and the menu bar icon in both.
     private static func capturePopover(
-        editors: CleaningCoordinator, model: CleaningViewModel, settings: AppSettings, in directory: URL
+        editors: CleaningCoordinator, single: CleaningCoordinator, empty: CleaningCoordinator, settings: AppSettings,
+        in directory: URL
     ) async {
         for (appearance, suffix) in [(NSAppearance.Name.aqua, "light"), (.darkAqua, "dark")] {
             let look = NSAppearance(named: appearance)
-            let single = fixedHost(
-                EditorPanel(model: model, settings: settings, haptics: SystemHaptics())
+            for (coordinator, name) in [(single, "menu-one-editor"), (editors, "menu-editors"), (empty, "menu-all-clean")] {
+                let host = fixedHost(
+                    MenuBarPanel(
+                        coordinator: coordinator, settings: settings, haptics: SystemHaptics(), windows: nil, launchAtLogin: nil
+                    )
                     .background(Color(nsColor: .windowBackgroundColor)),
-                appearance: look
-            )
-            await capture(single, name: "menu-one-editor-\(suffix)", in: directory)
-
-            let several = fixedHost(
-                MenuBarPanel(
-                    coordinator: editors, settings: settings, haptics: SystemHaptics(), windows: nil, launchAtLogin: nil
+                    appearance: look
                 )
-                .background(Color(nsColor: .windowBackgroundColor)),
-                appearance: look
-            )
-            await capture(several, name: "menu-editors-\(suffix)", in: directory)
+                await capture(host, name: "\(name)-\(suffix)", in: directory)
+            }
 
-            let icon = fixedHost(MenuBarIconSample(totalBytes: model.cleanableBytes), appearance: look)
+            let icon = fixedHost(MenuBarIconSample(totalBytes: single.totalCleanableBytes), appearance: look)
             await capture(icon, name: "menu-icon-\(suffix)", in: directory)
         }
     }
@@ -294,6 +292,47 @@ enum GalleryFixture {
         )
     }
 
+    /// A scan that always fails with `error`: a row that needs attention. Its folder is never created or read.
+    private struct FailingProvider: CacheProvider {
+        let id: String
+        let displayName: String
+        let location: CacheLocation
+        let error: Error
+
+        init(name: String, root: URL, error: Error) {
+            id = name
+            displayName = name
+            location = CacheLocation(
+                rootURL: root.appendingPathComponent("failing/\(name)", isDirectory: true), appBundleID: nil, displayName: name
+            )
+            self.error = error
+        }
+
+        func scan() async throws -> ProviderScan { throw error }
+        func safety(ofCacheItemNamed name: String) -> CacheSafety { .unknown }
+    }
+
+    /// One editor, the way the app looks with only CapCut installed.
+    static func single(_ model: CleaningViewModel) -> CleaningCoordinator {
+        CleaningCoordinator(registry: ProviderRegistry(model.provider)) { _ in model }
+    }
+
+    /// CapCut plus two editors whose folders are locked and one whose cache cannot be read: four rows, the
+    /// most the panel shows before the list scrolls.
+    static func attentionCoordinator(capCutUserData: URL) -> CleaningCoordinator {
+        let base = ProviderRegistry(CapCutProvider(userDataURL: capCutUserData))
+        let registry = (try? base
+            .adding(FailingProvider(name: "Premiere Pro", root: root, error: CocoaError(.fileReadNoPermission)))
+            .adding(FailingProvider(name: "DaVinci Resolve", root: root, error: CocoaError(.fileReadCorruptFile)))
+            .adding(FailingProvider(name: "Final Cut Pro", root: root, error: CocoaError(.fileReadNoPermission)))) ?? base
+        return CleaningCoordinator(registry: registry) { provider in
+            CleaningViewModel(
+                provider: provider, service: CleaningService(), runningChecker: FixedRunning(value: false),
+                diskSpaceProvider: VolumeDiskSpaceProvider()
+            )
+        }
+    }
+
     static func coordinator(capCutUserData: URL) -> CleaningCoordinator {
         CleaningCoordinator(
             registry: ProviderRegistry.builtIn(capCutUserDataURL: capCutUserData, adobeHomeURL: adobeHome())
@@ -306,10 +345,10 @@ enum GalleryFixture {
     }
 
     /// An open panel on the MacBook cutout, with gestures that keep their one-time hint apart from the real one.
-    static func openState(for model: CleaningViewModel) -> NotchState {
+    static func openState(for coordinator: CleaningCoordinator) -> NotchState {
         let state = NotchState()
         state.gestures = NotchGestures(
-            model: model, haptics: HapticsLog(name: "gallery"),
+            model: coordinator.activeModel, coordinator: coordinator, haptics: HapticsLog(name: "gallery"),
             defaults: UserDefaults(suiteName: "debug-gesture-runs") ?? .standard
         )
         state.apply(NotchGeometry.layout(for: DebugStateGallery.macBook))
@@ -322,28 +361,28 @@ enum GalleryFixture {
 
 private struct PanelPreview: View {
     let panel: DebugStateGallery.Panel
-    @State private var model = GalleryFixture.model()
+    @State private var coordinator = GalleryFixture.single(GalleryFixture.model())
     @State private var state: NotchState?
 
     var body: some View {
         ZStack(alignment: .top) {
             DebugStateGallery.backdrop
-            if let state { NotchRootView(state: state, model: model) }
+            if let state { NotchRootView(state: state, model: coordinator.activeModel, coordinator: coordinator) }
         }
         .frame(width: DebugStateGallery.canvasWidth, height: NotchGeometry.defaultExpandedSize.height)
         .task {
-            await model.panelDidAppear()
-            let open = GalleryFixture.openState(for: model)
-            panel.apply(to: open, model: model)
+            await coordinator.activeModel.panelDidAppear()
+            let open = GalleryFixture.openState(for: coordinator)
+            panel.apply(to: open, coordinator: coordinator)
             state = open
         }
     }
 }
 
 #Preview("Считаем кеш") { PanelPreview(panel: .measuring) }
-#Preview("Пусто") { PanelPreview(panel: .empty) }
+#Preview("Всё чисто") { PanelPreview(panel: .allClean) }
 #Preview("Есть что чистить") { PanelPreview(panel: .ready) }
-#Preview("Список «Что удалится»") { PanelPreview(panel: .readyList) }
+#Preview("Ничего не отмечено") { PanelPreview(panel: .unchecked) }
 #Preview("Удержание") { PanelPreview(panel: .holding) }
 #Preview("Подтверждение двумя нажатиями") { PanelPreview(panel: .confirming) }
 #Preview("Свайп") { PanelPreview(panel: .swiping) }
@@ -354,7 +393,4 @@ private struct PanelPreview: View {
 #Preview("Отмена, последняя секунда") { PanelPreview(panel: .undoLastSecond) }
 #Preview("Отмена, Reduce Motion") { PanelPreview(panel: .undoReduceMotion) }
 #Preview("Готово, освобождено") { PanelPreview(panel: .doneFreed) }
-#Preview("Редактор не найден") { PanelPreview(panel: .notFound) }
-#Preview("Нет доступа") { PanelPreview(panel: .noAccess) }
-#Preview("Ошибка") { PanelPreview(panel: .failed) }
 #endif

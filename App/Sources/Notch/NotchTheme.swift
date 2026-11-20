@@ -117,12 +117,8 @@ enum NotchTheme {
         /// Smallest height (and width) of anything clickable.
         static let minHit: CGFloat = 28
         static let editorRow: CGFloat = 30
-        static let detailRow: CGFloat = 28
-        /// Rows shown before the editor list and the "Что удалится" list start to scroll.
+        /// Rows shown before the editor list starts to scroll.
         static let maxEditorRows = 4
-        static let maxDetailRows = 6
-        /// Up to this many rows "Что удалится" is a plain list with no toggle.
-        static let detailsAccordionThreshold = 2
         static let appIcon: CGFloat = 20
         static let statusBadge: CGFloat = 32
         static let checkmark: CGFloat = 16
@@ -187,18 +183,11 @@ enum NotchMotion {
     static let contentOut = Animation.easeOut(duration: 0.12)
     static let contentInScale: CGFloat = 0.96
 
-    /// Editor rows: size and status symbol cross-fade (numbers roll), the selection follows on one spring.
+    /// Editor rows: sizes roll, checkboxes and statuses cross-fade, rows come and go on one spring.
     static let row = Animation.smooth(duration: 0.3)
-    static let rowSymbolScale: CGFloat = 0.8
 
-    /// "Что удалится": the shape height grows continuously; rows cascade in.
-    static let details = Animation.smooth(duration: 0.36)
-    static let rowIn = Animation.smooth(duration: 0.26)
-    /// Delay between consecutive rows (15–25 ms reads as a cascade, not a wait).
-    static let rowStagger: Double = 0.02
-    /// Rows after this index appear together with the last staggered one.
-    static let maxStaggeredRows = 8
-    static let rowInOffset: CGFloat = -4
+    /// The open shape follows the content height continuously (rows appearing or leaving).
+    static let contentHeight = Animation.smooth(duration: 0.36)
 
     /// Space switch with the panel open: the panel stays and answers with one soft scale 0.98 → 1.
     /// Switches closer together than `spaceNudgeDebounce` count as one series (one nudge). None with Reduce Motion.
@@ -220,7 +209,7 @@ enum NotchMotion {
     static let stageIn = Animation.smooth(duration: 0.28)
     static let stageInDelay: Double = 0.1
     static let stageScale: CGFloat = 0.98
-    /// Layout follows the stage change (the list folding away).
+    /// Layout follows the stage change.
     static let stageLayout = Animation.smooth(duration: 0.34)
     /// After an undo the card slides back in from the left.
     static let restoredCardIn = Animation.smooth(duration: 0.38, extraBounce: 0.18)

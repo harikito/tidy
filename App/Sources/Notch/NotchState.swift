@@ -6,7 +6,6 @@ import AppCore
 @Observable
 final class NotchState {
     var isExpanded = false
-    var isDetailsExpanded = false
     var kind: NotchKind = .virtual
     /// Grown out of the cutout (menu bar visible) or floating below a hidden menu bar.
     var isAttached = true
@@ -37,8 +36,8 @@ final class NotchState {
     var renderContentOpacity: Double?
     /// Height of the card, so the stages that replace it keep the same size.
     var cardHeight: CGFloat = NotchTheme.Size.card
-    /// Debug snapshots only: show this screen (loading, empty, error…) instead of the view model's.
-    var screenOverride: CleaningViewModel.ScreenState?
+    /// Debug snapshots only: show this screen (measuring, all clean) instead of the coordinator's.
+    var contentOverride: CleaningCoordinator.PanelContent?
     /// Debug snapshots only: show this stage / undo countdown instead of the view model's.
     var stageOverride: CleaningStageModel.Stage?
     var remainingOverride: TimeInterval?

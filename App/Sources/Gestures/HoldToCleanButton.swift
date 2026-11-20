@@ -3,11 +3,11 @@ import SwiftUI
 import AppCore
 
 /// "Очистить": press and hold for `GestureTuning.holdDuration` while a ring fills around the button; at
-/// 100 % the usual clean starts (with progress and the undo window). Releasing or leaving earlier rolls the
+/// 100 % the usual clean of the checked editors starts (with progress and the undo window). Releasing or leaving earlier rolls the
 /// ring back and nothing happens. With VoiceOver, Reduce Motion or the "two clicks" setting the classic
 /// two-step confirmation is used instead (`ConfirmMode.twoStep`).
 struct HoldToCleanButton: View {
-    let model: CleaningViewModel
+    let coordinator: CleaningCoordinator
     let haptics: any HapticsProviding
     var tuning: GestureTuning = .standard
     var isLarge = true
@@ -21,7 +21,7 @@ struct HoldToCleanButton: View {
     @State private var size: CGSize = .zero
     @State private var watcher: Task<Void, Never>?
 
-    private var isEnabled: Bool { model.canCleanByGesture }
+    private var isEnabled: Bool { coordinator.canCleanByGesture }
     private var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
 
     var body: some View {
@@ -63,7 +63,7 @@ struct HoldToCleanButton: View {
             .accessibilityElement()
             .accessibilityLabel("Очистить")
             .accessibilityAddTraits(.isButton)
-            .accessibilityAction { model.requestClean() }
+            .accessibilityAction { coordinator.requestCleanAll() }
             .onDisappear { cancelSilently() }
     }
 
@@ -88,7 +88,7 @@ struct HoldToCleanButton: View {
         case .confirmed:
             haptics.perform(.levelChange)
             Task {
-                await model.cleanFromGesture()
+                await coordinator.cleanCheckedFromGesture()
                 ring = 0
             }
         case .cancelled:

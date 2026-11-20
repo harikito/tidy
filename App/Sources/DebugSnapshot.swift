@@ -27,11 +27,15 @@ enum DebugSnapshot {
     static func run(in directory: URL, settings: AppSettings) async {
         let override = AppEnvironment.capCutUserDataOverride
         let model = CleaningViewModel.capCut(userDataURL: override)
+        let coordinator = GalleryFixture.single(model)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let shooter = Shooter(directory: directory)
 
         let menuHost = NSHostingView(
-            rootView: EditorPanel(model: model, settings: settings, haptics: SystemHaptics()).background(Color(nsColor: .windowBackgroundColor))
+            rootView: MenuBarPanel(
+                coordinator: coordinator, settings: settings, haptics: SystemHaptics(), windows: nil, launchAtLogin: nil
+            )
+            .background(Color(nsColor: .windowBackgroundColor))
         )
         hold(menuHost, size: CGSize(width: 340, height: 700))
         await model.panelDidAppear()
@@ -39,10 +43,13 @@ enum DebugSnapshot {
 
         let state = NotchState()
         let gestures = NotchGestures(
-            model: model, haptics: HapticsLog(name: "snapshot"), defaults: UserDefaults(suiteName: "debug-gesture-runs") ?? .standard
+            model: model, coordinator: coordinator, haptics: HapticsLog(name: "snapshot"),
+            defaults: UserDefaults(suiteName: "debug-gesture-runs") ?? .standard
         )
         state.gestures = gestures
-        let notchHost = PanelHostingView(rootView: NotchRootView(state: state, model: model).background(Color(white: 0.55)))
+        let notchHost = PanelHostingView(
+            rootView: NotchRootView(state: state, model: model, coordinator: coordinator).background(Color(white: 0.55))
+        )
         hold(notchHost, size: CGSize(width: 440, height: 520))
         let canvas = CGSize(width: 440, height: 300)
 
@@ -67,20 +74,12 @@ enum DebugSnapshot {
         state.isExpanded = true
         await shooter.capture(notchHost, name: "n2-compact", size: canvas)
 
-        // Swipe-to-clean: card dragged ~20 %, past the threshold, gone; then one row of the list.
+        // Swipe-to-clean: card dragged ~20 %, past the threshold, gone.
         for (fraction, beyond, name) in [(0.2, false, "g1-swipe-20"), (0.52, true, "g2-swipe-beyond-threshold"), (1.1, true, "g3-swipe-gone")] {
             gestures.card.debugShow(offsetFraction: fraction, beyond: beyond)
             await shooter.capture(notchHost, name: name, size: canvas)
         }
         gestures.card.debugShow(offsetFraction: 0, beyond: false)
-        if let row = model.selectedCategories.first {
-            state.isDetailsExpanded = true
-            await shooter.capture(notchHost, name: "g4-details-before-row-swipe", size: CGSize(width: 440, height: 400))
-            gestures.row(for: row).debugShow(offsetFraction: 0.5, beyond: true)
-            await shooter.capture(notchHost, name: "g5-row-swipe-\(row.name)", size: CGSize(width: 440, height: 400))
-            gestures.row(for: row).debugShow(offsetFraction: 0, beyond: false)
-            state.isDetailsExpanded = false
-        }
         // Hold-to-confirm ring at 0, 50 and 100 %.
         for fill in [0.0, 0.5, 1.0] {
             state.holdRingOverride = fill
@@ -126,12 +125,9 @@ enum DebugSnapshot {
             await shooter.capture(notchHost, name: String(format: "s1-space-nudge-%03dms", ms), size: canvas)
         }
         state.nudgeScale = 1
-        state.isDetailsExpanded = true
-        await shooter.capture(notchHost, name: "n3-details", size: CGSize(width: 440, height: 400))
-        state.isDetailsExpanded = false
-        model.requestClean()
+        coordinator.requestCleanAll()
         await shooter.capture(notchHost, name: "n4-confirm", size: canvas)
-        model.cancelClean()
+        coordinator.cancelCleanAll()
 
         state.isExpanded = false
         state.apply(NotchGeometry.layout(for: external))
@@ -239,7 +235,9 @@ enum DebugSnapshot {
         let state = NotchState()
         state.apply(NotchGeometry.layout(for: macBook))
         state.isExpanded = true
-        let host = PanelHostingView(rootView: NotchRootView(state: state, model: model).background(Color(white: 0.55)))
+        let host = PanelHostingView(
+            rootView: NotchRootView(state: state, model: model, coordinator: GalleryFixture.single(model)).background(Color(white: 0.55))
+        )
         hold(host, size: CGSize(width: 440, height: 300))
         await shooter.capture(host, name: "n8-capcut-running", size: CGSize(width: 440, height: 300))
     }

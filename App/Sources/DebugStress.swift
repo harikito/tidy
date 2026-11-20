@@ -46,8 +46,6 @@ enum DebugStress {
             controller.debugToggle()
             await pause(12)
             await gestureSeries(round: round, controller: controller, model: model, allowClean: allowClean)
-            controller.debugToggleDetails()
-            await pause(12)
             model.requestClean()
             await pause(8)
             model.cancelClean()
@@ -235,7 +233,7 @@ enum DebugStress {
         print("stress: 100 space changes done, changed or unsettled states: \(stuck)")
     }
 
-    /// 15 measured cycles of open / list expand / close, each given time to finish its animation.
+    /// 15 measured cycles of open / close, each given time to finish its animation.
     private static func measureFrames(controller: NotchController) async {
         guard let view = controller.debugPanelView else { return }
         let meter = DebugFrameMeter()
@@ -246,12 +244,6 @@ enum DebugStress {
             meter.begin("open")
             controller.debugToggle()
             await pause(600)
-            meter.begin("list")
-            controller.debugToggleDetails()
-            await pause(500)
-            meter.end()
-            controller.debugToggleDetails()
-            await pause(450)
             meter.begin("close")
             controller.debugToggle()
             await pause(500)

@@ -59,9 +59,10 @@ final class PanelEditorsTests: XCTestCase {
 
     private func makeModel(_ provider: any CacheProvider, running: Set<String>) -> CleaningViewModel {
         let log = home.appendingPathComponent("log.jsonl")
+        let deleter = SafeDeleter(runningChecker: FakeApps(running: running), journal: DeletionJournal(fileURL: log))
         return CleaningViewModel(
             provider: provider,
-            service: CleaningService(deleter: SafeDeleter(runningChecker: FakeApps(running: running), journal: DeletionJournal(fileURL: log))),
+            service: CleaningService(deleter: deleter),
             runningChecker: FakeApps(running: running), diskSpaceProvider: FakeDisk(),
             undoWindow: .milliseconds(150), tickInterval: .milliseconds(30), progressMinimumDuration: 0.01
         )

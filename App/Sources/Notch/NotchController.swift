@@ -15,7 +15,8 @@ import AppCore
 @MainActor
 final class NotchController {
     private let coordinator: CleaningCoordinator
-    /// The editor the panel shows; follows `coordinator.activeModel`, the same one the menu bar shows.
+    /// The editor whose cleaning stages the panel shows; follows `coordinator.activeModel` (during a clean,
+    /// the editor being cleaned).
     private var model: CleaningViewModel
     private let settings: AppSettings
     private let haptics: any HapticsProviding
@@ -48,7 +49,7 @@ final class NotchController {
         self.haptics = haptics
         let model = coordinator.activeModel
         self.model = model
-        let gestures = NotchGestures(model: model, haptics: haptics, defaults: Self.hintDefaults)
+        let gestures = NotchGestures(model: model, coordinator: coordinator, haptics: haptics, defaults: Self.hintDefaults)
         self.gestures = gestures
         gesturesByProvider[model.provider.id] = gestures
         state.gestures = gestures
@@ -67,8 +68,11 @@ final class NotchController {
         return .standard
     }
 
-    /// Open panel must stay while a clean, an undo window or a gesture is in progress.
-    private var isBusy: Bool { model.isBusy || gestures.isInteracting }
+    /// Open panel must stay while a confirmation, a clean (of any editor), an undo window or a gesture is in
+    /// progress.
+    private var isBusy: Bool {
+        coordinator.isAnyBusy || coordinator.isCleaningAll || coordinator.isConfirmingClean || gestures.isInteracting
+    }
 
     func start() {
         settings.onNotchSettingsChange = { [weak self] in self?.applySettings() }
@@ -97,28 +101,25 @@ final class NotchController {
         }
     }
 
-    /// Shows the editor the menu bar switched to. An open panel hands over like a close followed by an open.
+    /// Follows the editor the coordinator cleans next. Every editor is on screen (the rows), so only the
+    /// cleaning stages and the undo swipe hand over; a drag on the previous editor's card is dropped.
     private func activeModelDidChange() {
         let next = coordinator.activeModel
         guard next !== model else { return }
-        let wasOpen = state.isExpanded
-        if wasOpen {
+        if state.isExpanded {
             gestures.cancelAll()
-            model.panelDidClose()
-            if model.isConfirming { model.cancelClean() }
+            model.gestureDragCancelled()
         }
         model = next
         if let known = gesturesByProvider[next.provider.id] {
             gestures = known
         } else {
-            let created = NotchGestures(model: next, haptics: haptics, defaults: Self.hintDefaults)
+            let created = NotchGestures(model: next, coordinator: coordinator, haptics: haptics, defaults: Self.hintDefaults)
             gesturesByProvider[next.provider.id] = created
             gestures = created
         }
         state.gestures = gestures
-        state.isDetailsExpanded = false
         host?.rootView = NotchRootView(state: state, model: next, coordinator: coordinator)
-        if wasOpen { Task { await next.panelDidAppear() } }
     }
 
     // MARK: - Enabling
@@ -286,17 +287,17 @@ final class NotchController {
         case .open:
             withAnimation(NotchMotion.choose(NotchMotion.open, reduceMotion: reduceMotion)) { state.isExpanded = true }
             Task {
-                await model.panelDidAppear()
+                // Every editor's row is on screen: each one refreshes its running state and scans once.
+                for editor in coordinator.models { await editor.panelDidAppear() }
                 gestures.showHintIfNeeded(panelOpen: intent.isOpen, reduceMotion: reduceMotion)
             }
         case .close:
             panel?.ignoresMouseEvents = true
             gestures.cancelAll()
-            model.panelDidClose()
-            if model.isConfirming { model.cancelClean() }
+            for editor in coordinator.models { editor.panelDidClose() }
+            if coordinator.isConfirmingClean { coordinator.cancelCleanAll() }
             withAnimation(NotchMotion.choose(NotchMotion.close, reduceMotion: reduceMotion)) {
                 state.isExpanded = false
-                state.isDetailsExpanded = false
             }
         }
     }
@@ -365,11 +366,6 @@ extension NotchController {
     var debugIsSettled: Bool { intent.isOpen == state.isExpanded && state.nudgeScale == 1 }
 
     var debugIsExpanded: Bool { state.isExpanded }
-
-    /// Same animation the "Что удалится" button uses.
-    func debugToggleDetails() {
-        withAnimation(NotchMotion.choose(NotchMotion.details, reduceMotion: reduceMotion)) { state.isDetailsExpanded.toggle() }
-    }
 
     /// Simulates a screen / Space change without touching real displays.
     func debugRelayout(screen: ScreenDescriptor, menuBarVisible visible: Bool) {

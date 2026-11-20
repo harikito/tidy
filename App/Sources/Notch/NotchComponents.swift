@@ -79,18 +79,19 @@ struct CapsuleButtonStyle: ButtonStyle {
     }
 }
 
-/// The editors the app knows, one compact row each: the app's own icon, its name and what it can free.
-/// Tapping a row shows that editor; rows are locked while the shown editor is cleaning, so a switch cannot
-/// hide an undo window. Shared by the notch panel and the popover, which follow the same coordinator.
+/// The editors the panel shows (`CleaningCoordinator.shownEditorRows`), one row each: the app's own icon,
+/// its name, what it can free (or a short status such as "запущен") and a checkbox. The checked editors are
+/// what "Очистить" cleans. Rows are locked while a confirmation, a clean or an undo window is in progress.
+/// Shared by the notch panel and the popover, which follow the same coordinator.
 struct EditorRows: View {
     let coordinator: CleaningCoordinator
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var isLocked: Bool { coordinator.activeModel.isBusy || coordinator.isCleaningAll }
+    private var isLocked: Bool { coordinator.isAnyBusy || coordinator.isCleaningAll || coordinator.isConfirmingClean }
 
     var body: some View {
-        let rows = coordinator.editorRows
+        let rows = coordinator.shownEditorRows
         if rows.count > NotchTheme.Size.maxEditorRows {
             ScrollView { list(rows) }
                 .frame(height: CGFloat(NotchTheme.Size.maxEditorRows) * NotchTheme.Size.editorRow)
@@ -108,111 +109,91 @@ struct EditorRows: View {
     private func list(_ rows: [CleaningCoordinator.EditorRow]) -> some View {
         VStack(spacing: 0) {
             ForEach(rows) { row in
-                let isDisabled = isLocked && !row.isActive
-                Button {
-                    coordinator.select(providerID: row.id)
-                } label: {
-                    EditorRowLabel(
-                        row: row,
-                        bundleIDs: iconBundleIDs(forProviderID: row.id)
-                    )
-                    .opacity(isDisabled ? NotchTheme.Opacity.locked : 1)
+                let label = EditorRowLabel(row: row, bundleIDs: iconBundleIDs(forProviderID: row.id))
+                Group {
+                    if row.canBeChecked {
+                        Button {
+                            coordinator.toggleChecked(providerID: row.id)
+                        } label: {
+                            label.opacity(isLocked ? NotchTheme.Opacity.locked : 1)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(isLocked)
+                        .accessibilityValue(row.isChecked ? PanelText.rowChecked : PanelText.rowUnchecked)
+                        .accessibilityAddTraits(row.isChecked ? .isSelected : [])
+                    } else {
+                        label
+                    }
                 }
-                .buttonStyle(.plain)
-                .disabled(isDisabled)
-                .help(row.detail)
-                .accessibilityLabel("\(row.title), \(row.detail)\(row.isRunning ? ", запущен" : "")")
-                .accessibilityAddTraits(row.isActive ? .isSelected : [])
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(row.title), \(row.statusText ?? row.detail)")
             }
         }
-        // On the list, not per row: the selection and the sizes move on the same spring.
+        // On the list, not per row: sizes, checkboxes and rows coming and going move on the same spring.
         .animation(NotchMotion.choose(NotchMotion.row, reduceMotion: reduceMotion), value: rows)
     }
 }
 
+/// Icon, name, size (or a short status) and the checkbox at the right end. A row that needs attention has
+/// no checkbox, only an empty slot of the same width, so the sizes stay aligned.
 private struct EditorRowLabel: View {
     let row: CleaningCoordinator.EditorRow
     let bundleIDs: [String]
 
-    private var titleColor: Color {
-        switch row.status {
-        case .notFound: NotchTheme.Palette.textTertiary
-        case .empty, .checking: NotchTheme.Palette.textSecondary
-        case .ready, .noAccess, .failed: NotchTheme.Palette.textPrimary
-        }
-    }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var isOn: Bool { row.canBeChecked && row.isChecked }
 
     var body: some View {
+        let palette = NotchTheme.Palette.self
         HStack(spacing: NotchTheme.Spacing.s) {
-            EditorIcon(bundleIDs: bundleIDs, isDimmed: row.status == .notFound)
+            EditorIcon(bundleIDs: bundleIDs)
             Text(row.title)
                 .font(NotchTheme.Typography.body)
-                .foregroundStyle(titleColor)
+                .foregroundStyle(isOn || !row.canBeChecked ? palette.textPrimary : palette.textSecondary)
                 .lineLimit(1)
-            if row.isRunning {
-                Text("запущен")
-                    .font(NotchTheme.Typography.caption)
-                    .foregroundStyle(NotchTheme.Palette.warning)
-                    .fixedSize()
-            }
             Spacer(minLength: NotchTheme.Spacing.s)
-            EditorRowTrailing(row: row)
+            trailing
+            Group {
+                if row.canBeChecked {
+                    Image(systemName: isOn ? "checkmark.square.fill" : "square")
+                        .font(NotchTheme.Typography.icon)
+                        .foregroundStyle(isOn ? palette.textPrimary : palette.textTertiary)
+                        .contentTransition(.symbolEffect(.replace))
+                } else {
+                    Color.clear
+                }
+            }
+            .frame(width: NotchTheme.Size.appIcon)
+            .accessibilityHidden(true)
         }
         .padding(.horizontal, NotchTheme.Spacing.s)
         .frame(height: NotchTheme.Size.editorRow)
-        .background(
-            row.isActive ? NotchTheme.Palette.fill : .clear,
-            in: RoundedRectangle(cornerRadius: NotchTheme.Radius.row, style: .continuous)
-        )
         .contentShape(Rectangle())
     }
-}
 
-/// The right end of an editor row: the size when there is one, otherwise a small symbol instead of a status
-/// phrase, and nothing at all for an editor that is not installed. The full wording ("Проверяем…",
-/// "Нет доступа") stays in the tooltip and the VoiceOver label.
-private struct EditorRowTrailing: View {
-    let row: CleaningCoordinator.EditorRow
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        Group {
-            switch row.status {
-            case .ready:
-                Text(row.detail)
-                    .font(NotchTheme.Typography.bodyDigits)
-                    .foregroundStyle(row.isActive ? NotchTheme.Palette.textPrimary : NotchTheme.Palette.textSecondary)
-                    .contentTransition(.numericText())
-                    .fixedSize()
-                    .transition(symbolTransition)
-            case .checking: symbol("ellipsis", NotchTheme.Palette.textTertiary)
-            case .empty: symbol("checkmark", NotchTheme.Palette.textTertiary)
-            case .noAccess: symbol("lock.fill", NotchTheme.Palette.warning)
-            case .failed: symbol("exclamationmark.triangle.fill", NotchTheme.Palette.danger)
-            case .notFound: EmptyView()
-            }
+    @ViewBuilder
+    private var trailing: some View {
+        if let status = row.statusText {
+            Text(status)
+                .font(NotchTheme.Typography.caption)
+                .foregroundStyle(row.status == .failed ? NotchTheme.Palette.danger : NotchTheme.Palette.warning)
+                .fixedSize()
+                .transition(.opacity)
+        } else {
+            Text(row.detail)
+                .font(NotchTheme.Typography.bodyDigits)
+                .foregroundStyle(isOn ? NotchTheme.Palette.textPrimary : NotchTheme.Palette.textTertiary)
+                .contentTransition(.numericText())
+                .fixedSize()
+                .transition(.opacity)
         }
-        .accessibilityHidden(true)
-    }
-
-    private func symbol(_ name: String, _ color: Color) -> some View {
-        Image(systemName: name)
-            .font(NotchTheme.Typography.icon)
-            .foregroundStyle(color)
-            .id(name)
-            .transition(symbolTransition)
-    }
-
-    private var symbolTransition: AnyTransition {
-        reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: NotchMotion.rowSymbolScale))
     }
 }
 
-/// The editor's own icon from its app bundle; a quiet placeholder when the app is not installed.
+/// The editor's own icon from its app bundle; a quiet placeholder when the app's icon cannot be found.
 struct EditorIcon: View {
     let bundleIDs: [String]
-    var isDimmed = false
 
     var body: some View {
         Group {
@@ -229,8 +210,6 @@ struct EditorIcon: View {
             }
         }
         .frame(width: NotchTheme.Size.appIcon, height: NotchTheme.Size.appIcon)
-        .saturation(isDimmed ? 0 : 1)
-        .opacity(isDimmed ? NotchTheme.Opacity.locked : 1)
         .accessibilityHidden(true)
     }
 }

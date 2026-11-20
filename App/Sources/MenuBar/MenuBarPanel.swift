@@ -1,7 +1,9 @@
 import SwiftUI
 import AppCore
 
-/// Root of the menu bar panel: the editor list (when there is more than one editor) above the active editor's panel.
+/// Root of the menu bar popover: the same screen as the notch panel (the checked amount with "Очистить",
+/// or "Всё чисто"; the shown editors with their checkboxes), then the projects, the free space and the
+/// settings. Renders `CleaningCoordinator` state; contains no logic of its own.
 struct MenuBarPanel: View {
     let coordinator: CleaningCoordinator
     @Bindable var settings: AppSettings
@@ -9,66 +11,39 @@ struct MenuBarPanel: View {
     let windows: WindowPresenter?
     let launchAtLogin: LaunchAtLoginModel?
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if coordinator.hasChoice {
-                VStack(alignment: .leading, spacing: NotchTheme.Spacing.m) {
-                    if AppEnvironment.isSandbox { SandboxBanner() }
-                    EditorListView(coordinator: coordinator)
-                    CleanAllView(coordinator: coordinator)
-                }
-                .padding(.horizontal, NotchTheme.Spacing.popover)
-                .padding(.top, NotchTheme.Spacing.popover)
-                Divider().padding(.top, NotchTheme.Spacing.m)
-            }
-            EditorPanel(
-                model: coordinator.activeModel, settings: settings, haptics: haptics,
-                windows: windows, launchAtLogin: launchAtLogin,
-                // With several editors the big number above is their total; with one, it is this editor's.
-                isStandalone: !coordinator.hasChoice
-            )
-            // A fresh panel per editor: its own undo gesture, scroll position and lifecycle.
-            .id(coordinator.activeModel.provider.id)
-        }
-        .frame(width: NotchTheme.Size.popoverWidth)
-        .task { await coordinator.prepareAll() }
-    }
-}
-
-/// The panel for one editor. Renders `CleaningViewModel` state; contains no logic of its own.
-struct EditorPanel: View {
-    let model: CleaningViewModel
-    @Bindable var settings: AppSettings
-    let haptics: any HapticsProviding
-    let windows: WindowPresenter?
-    let launchAtLogin: LaunchAtLoginModel?
-    /// The only editor: the panel carries the big number and the sandbox banner itself.
-    let isStandalone: Bool
-    /// Swipe right on the undo banner, same gesture as in the notch panel.
-    @State private var undoSwipe: SwipeCleaner
     @State private var diagnosticsNotice: String?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(
-        model: CleaningViewModel, settings: AppSettings, haptics: any HapticsProviding,
-        windows: WindowPresenter? = nil, launchAtLogin: LaunchAtLoginModel? = nil, isStandalone: Bool = true
-    ) {
-        self.model = model
-        self.settings = settings
-        self.haptics = haptics
-        self.windows = windows
-        self.launchAtLogin = launchAtLogin
-        self.isStandalone = isStandalone
-        _undoSwipe = State(initialValue: SwipeCleaner(
-            direction: .right, tuning: .standard, haptics: haptics, isEnabled: { model.canUndo }
-        ) { await model.undo() })
+    /// The editor whose cleaning stages and free space are shown: the one being cleaned, if any.
+    private var model: CleaningViewModel { coordinator.activeModel }
+    private var projectRows: [ProjectRow] { coordinator.models.flatMap(\.projectRows) }
+    private var isScanning: Bool { coordinator.models.contains(where: \.isScanning) }
+
+    /// The first shown editor whose folder cannot be read: the popover explains how to give access.
+    private var lockedModel: CleaningViewModel? {
+        coordinator.shownEditorRows.first { $0.status == .noAccess }.flatMap { coordinator.model(forProviderID: $0.id) }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: NotchTheme.Spacing.m) {
-            if isStandalone, AppEnvironment.isSandbox { SandboxBanner() }
-            if isStandalone, model.state == .ready { hero }
-            content
+            if AppEnvironment.isSandbox { SandboxBanner() }
+            PopoverCleaningArea(
+                coordinator: coordinator, model: model, haptics: haptics,
+                confirmWithTwoClicks: settings.confirmWithTwoClicks
+            )
+            // A fresh area per editor: its own undo gesture and lifecycle.
+            .id(model.provider.id)
+            if coordinator.panelContent == .editors {
+                EditorRows(coordinator: coordinator)
+                    .padding(.horizontal, -NotchTheme.Spacing.cardInset)
+            }
+            if let lockedModel {
+                NoAccessView(isChecking: lockedModel.isScanning) { await lockedModel.rescan() }
+            }
+            if !projectRows.isEmpty {
+                HintedScrollView(maxHeight: NotchTheme.Size.popoverListHeight) {
+                    ProjectsSectionView(rows: projectRows)
+                }
+            }
             Divider()
             DiskHeaderView(diskSpace: model.diskSpace, freedNotice: model.freedNotice)
             Divider()
@@ -76,57 +51,16 @@ struct EditorPanel: View {
         }
         .padding(NotchTheme.Spacing.popover)
         .frame(width: NotchTheme.Size.popoverWidth)
-        .task { await model.panelDidAppear() }
-        .onDisappear { model.panelDidClose() }
+        .task { await appear() }
+        .onDisappear { for editor in coordinator.models { editor.panelDidClose() } }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
-            Task { await model.panelDidAppear() }
+            Task { await appear() }
         }
     }
 
-    private var hero: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HeroAmount(text: SizeFormatter.string(fromBytes: model.cleanableBytes))
-            Text("можно освободить")
-                .font(NotchTheme.Typography.caption)
-                .foregroundStyle(NotchTheme.Palette.textSecondary)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    @ViewBuilder
-    private var content: some View {
-        switch model.state {
-        case .loading:
-            LoadingSkeleton()
-        case .notFound:
-            StatusBlock(
-                systemImage: "questionmark.folder",
-                title: "\(model.provider.displayName) не найден",
-                detail: "Папка кеша не найдена. Установите \(model.provider.displayName) и откройте его хотя бы раз.",
-                tone: .muted
-            )
-        case .noAccess:
-            NoAccessView(isChecking: model.isScanning) { await model.rescan() }
-        case .failed(let detail):
-            StatusBlock(
-                systemImage: "exclamationmark.triangle.fill", title: "Не удалось прочитать кеш", detail: detail,
-                tone: .danger
-            )
-        case .empty:
-            StatusBlock(systemImage: "checkmark", title: "Кеш пуст")
-            ProjectsSectionView(rows: model.projectRows)
-        case .ready:
-            HintedScrollView(maxHeight: NotchTheme.Size.popoverListHeight) {
-                VStack(alignment: .leading, spacing: NotchTheme.Spacing.l) {
-                    CacheSectionView(model: model)
-                    ProjectsSectionView(rows: model.projectRows)
-                }
-            }
-            CleanControlsView(
-                model: model, haptics: haptics, undoSwipe: undoSwipe,
-                confirmMode: ConfirmMode.current(twoClicksSetting: settings.confirmWithTwoClicks, reduceMotion: reduceMotion)
-            )
-        }
+    /// Every editor's row is on screen: each one refreshes its running state and scans once.
+    private func appear() async {
+        for editor in coordinator.models { await editor.panelDidAppear() }
     }
 
     private var footer: some View {
@@ -178,9 +112,11 @@ struct EditorPanel: View {
 
     private var footerButtons: some View {
         HStack {
-            Button("Обновить") { Task { await model.rescan() } }
-                .disabled(model.isScanning)
-            if model.isScanning { ProgressView().controlSize(.small) }
+            Button("Обновить") {
+                Task { for editor in coordinator.models { await editor.rescan() } }
+            }
+            .disabled(isScanning)
+            if isScanning { ProgressView().controlSize(.small) }
             Spacer()
             Button("Выйти") { NSApplication.shared.terminate(nil) }
                 .keyboardShortcut("q")

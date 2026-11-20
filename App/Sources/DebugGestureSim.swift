@@ -89,32 +89,6 @@ enum DebugGestureSim {
         check(model.selectedBytes == selected, "same size as before")
         await waitFor { model.cleaningStage.stage == .card }
 
-        print("sim: 7. swipe one row of the list")
-        controller.debugToggleDetails()
-        await pause(600)
-        let target = model.selectedCategories.max { $0.allocatedBytes < $1.allocatedBytes }
-        if let target, let row = await waitForCaptureView("swipe.row.\(target.name)", in: controller) {
-            let others = model.selectedBytes - target.allocatedBytes
-            await swipe(row, steps: 30, dx: -12)
-            let rowStaged = await waitFor { model.undoBanner != nil }
-            check(rowStaged && model.undoBanner?.freedBytes == target.allocatedBytes, "only \(target.name) staged")
-            print("sim:    waiting for the undo window to run out and the final delete")
-            let committed = await waitFor(seconds: 12) { model.freedNotice != nil }
-            check(committed, "committed, \(model.freedNotice?.text ?? "no notice") shown")
-            await waitFor { model.selectedBytes == others }
-            check(model.selectedBytes == others, "other categories untouched")
-            check(pendingCount(userData) == 0, "no .pending left")
-
-            print("sim: 9. swipe right after the undo window closed is ignored")
-            check(model.cleaningStage.stage == .card && !model.canUndo, "window over, stage card")
-            await swipe(cleaner: controller.debugGestures.undo, steps: 20, dx: 10, interval: 0.05)
-            await pause(300)
-            check(model.restoredNotice == nil && model.cleaningStage.stage == .card, "nothing restored")
-            check(!FileManager.default.fileExists(atPath: userData.appendingPathComponent("Cache/\(target.name)").path), "\(target.name) stays deleted")
-        } else {
-            check(false, "row capture view found")
-        }
-
         print("sim: done, failures: \(failures)")
         NSApplication.shared.terminate(nil)
     }
@@ -127,7 +101,10 @@ enum DebugGestureSim {
         )
         await model.panelDidAppear()
         let recorder = HapticsLog(name: "running")
-        let gestures = NotchGestures(model: model, haptics: recorder, defaults: UserDefaults(suiteName: "debug-gesture-runs") ?? .standard)
+        let gestures = NotchGestures(
+            model: model, coordinator: GalleryFixture.single(model), haptics: recorder,
+            defaults: UserDefaults(suiteName: "debug-gesture-runs") ?? .standard
+        )
         gestures.card.width = 380
         await swipe(cleaner: gestures.card, steps: 30, dx: -12)
         await model.cleanFromGesture()
