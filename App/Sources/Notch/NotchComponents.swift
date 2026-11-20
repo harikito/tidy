@@ -48,6 +48,7 @@ struct CapsuleButtonStyle: ButtonStyle {
     var fillsWidth = false
 
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.notchSurface) private var surface
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -56,7 +57,7 @@ struct CapsuleButtonStyle: ButtonStyle {
             .foregroundStyle(isEnabled ? foreground : NotchTheme.Palette.textTertiary)
             .padding(.horizontal, NotchTheme.Spacing.buttonSide)
             .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: NotchTheme.Size.minHit)
-            .background(isEnabled ? background : NotchTheme.Palette.fill, in: Capsule())
+            .modifier(ControlCapsule(isOn: isEnabled, onFill: background, surface: surface))
             .contentShape(Capsule())
             .scaleEffect(configuration.isPressed ? NotchMotion.pressScale : 1)
             .animation(NotchMotion.press, value: configuration.isPressed)
@@ -73,9 +74,31 @@ struct CapsuleButtonStyle: ButtonStyle {
     private var background: Color {
         switch kind {
         case .primary: NotchTheme.Palette.action
-        case .quiet: NotchTheme.Palette.fillStrong
+        case .quiet: surface == .notch ? NotchTheme.Palette.controlOn : NotchTheme.Palette.fillStrong
         case .danger: NotchTheme.Palette.cleanZone
         }
+    }
+}
+
+/// The capsule behind a control. "On" (enabled, selected) is filled; "off" is a hairline outline without a
+/// fill in the notch panel, and the quiet grey in the popover, which keeps its look.
+struct ControlCapsule: ViewModifier {
+    let isOn: Bool
+    let onFill: Color
+    var surface: NotchSurface = .notch
+
+    private var isOutlined: Bool { !isOn && surface == .notch }
+
+    func body(content: Content) -> some View {
+        content
+            .background(isOn ? onFill : (isOutlined ? Color.clear : NotchTheme.Palette.fill), in: Capsule())
+            .overlay {
+                if isOutlined {
+                    // Circular ends: the continuous capsule's path has tiny segments whose joins spike out
+                    // past a thin stroke.
+                    Capsule(style: .circular).strokeBorder(NotchTheme.Palette.controlOff, lineWidth: NotchTheme.Size.hairline)
+                }
+            }
     }
 }
 
@@ -162,7 +185,7 @@ private struct EditorChipLabel: View {
         .padding(.horizontal, NotchTheme.Spacing.s)
         .frame(height: NotchTheme.Size.editorChip)
         // A capsule like every other control of the panel (one row of buttons next to "Очистить").
-        .background(isOn ? palette.fillStrong : palette.fill, in: Capsule())
+        .modifier(ControlCapsule(isOn: isOn, onFill: palette.controlOn))
         .contentShape(Capsule())
     }
 }
@@ -283,13 +306,15 @@ private struct EditorRowLabel: View {
 struct EditorIcon: View {
     let bundleIDs: [String]
 
+    @Environment(\.notchSurface) private var surface
+
     var body: some View {
         Group {
             if let icon = EditorIconCache.icon(for: bundleIDs) {
                 Image(nsImage: icon).resizable().interpolation(.high)
             } else {
                 RoundedRectangle(cornerRadius: NotchTheme.Radius.icon, style: .continuous)
-                    .fill(NotchTheme.Palette.fill)
+                    .fill(surface == .notch ? NotchTheme.Palette.controlOn : NotchTheme.Palette.fill)
                     .overlay {
                         Image(systemName: "film")
                             .font(NotchTheme.Typography.caption)
@@ -332,7 +357,7 @@ enum EditorIconCache {
 /// A state with nothing to count: an icon in a quiet circle, a title and, only where it tells the user what
 /// to do, one more line.
 struct StatusBlock: View {
-    enum Tone { case neutral, muted, warning, danger }
+    enum Tone { case neutral, muted, warning, danger, success }
 
     let systemImage: String
     let title: String
@@ -346,8 +371,11 @@ struct StatusBlock: View {
         case .muted: NotchTheme.Palette.textTertiary
         case .warning: NotchTheme.Palette.warning
         case .danger: NotchTheme.Palette.danger
+        case .success: NotchTheme.Palette.success
         }
     }
+
+    private var badge: Color { tone == .success ? NotchTheme.Palette.successBadge : NotchTheme.Palette.fill }
 
     var body: some View {
         HStack(spacing: NotchTheme.Spacing.m) {
@@ -355,7 +383,7 @@ struct StatusBlock: View {
                 .font(NotchTheme.Typography.statusIcon)
                 .foregroundStyle(tint)
                 .frame(width: NotchTheme.Size.statusBadge, height: NotchTheme.Size.statusBadge)
-                .background(NotchTheme.Palette.fill, in: Circle())
+                .background(badge, in: Circle())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: NotchTheme.Spacing.xxs) {
                 Text(title)
@@ -380,11 +408,12 @@ struct StatusBlock: View {
 struct MeasuringPlaceholder: View {
     @State private var isDim = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.notchSurface) private var surface
 
     var body: some View {
         VStack(alignment: .leading, spacing: NotchTheme.Spacing.s) {
             RoundedRectangle(cornerRadius: NotchTheme.Radius.placeholder, style: .continuous)
-                .fill(NotchTheme.Palette.fillStrong)
+                .fill(surface == .notch ? NotchTheme.Palette.controlOn : NotchTheme.Palette.fillStrong)
                 .frame(width: NotchTheme.Size.heroSkeleton.width, height: NotchTheme.Size.heroSkeleton.height)
                 .opacity(isDim ? NotchTheme.Opacity.skeletonLow : 1)
             Text("Считаем кеш…")

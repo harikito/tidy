@@ -22,13 +22,18 @@ struct SandboxBanner: View {
 }
 
 struct SandboxTag: View {
+    @Environment(\.notchSurface) private var surface
+
     var body: some View {
+        // In the notch panel a quiet label (orange on a faint orange), so it does not compete with the
+        // free-space bar, which turns orange when the disk is nearly full.
+        let isQuiet = surface == .notch
         Text("SANDBOX")
             .font(NotchTheme.Typography.captionStrong)
-            .foregroundStyle(NotchTheme.Palette.onSandbox)
+            .foregroundStyle(isQuiet ? NotchTheme.Palette.sandbox : NotchTheme.Palette.onSandbox)
             .padding(.horizontal, NotchTheme.Spacing.s)
             .padding(.vertical, NotchTheme.Spacing.xxs)
-            .background(NotchTheme.Palette.sandbox, in: Capsule())
+            .background(isQuiet ? NotchTheme.Palette.sandboxTint : NotchTheme.Palette.sandbox, in: Capsule())
             .fixedSize()
             .accessibilityLabel("Песочница, тестовая копия данных")
     }

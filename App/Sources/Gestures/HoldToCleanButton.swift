@@ -20,6 +20,7 @@ struct HoldToCleanButton: View {
     @State private var ring: Double = 0
     @State private var size: CGSize = .zero
     @State private var watcher: Task<Void, Never>?
+    @Environment(\.notchSurface) private var surface
 
     private var isEnabled: Bool { coordinator.canCleanByGesture }
     private var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
@@ -33,7 +34,7 @@ struct HoldToCleanButton: View {
             .foregroundStyle(isEnabled ? NotchTheme.Palette.onAction : NotchTheme.Palette.textTertiary)
             .padding(.horizontal, isLarge ? NotchTheme.Spacing.l : NotchTheme.Spacing.buttonSide)
             .frame(minHeight: NotchTheme.Size.minHit)
-            .background(isEnabled ? NotchTheme.Palette.action : NotchTheme.Palette.fill, in: Capsule())
+            .modifier(ControlCapsule(isOn: isEnabled, onFill: NotchTheme.Palette.action, surface: surface))
             .scaleEffect(hold.isHolding ? NotchMotion.pressScale : 1)
             .overlay {
                 CapsuleOutline()

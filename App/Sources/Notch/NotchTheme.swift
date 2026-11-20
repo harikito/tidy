@@ -38,6 +38,17 @@ enum NotchTheme {
         static let fill = ink(dark: 0.1, light: 0.06)
         static let fillStrong = ink(dark: 0.18, light: 0.1)
         static let track = ink(dark: 0.16, light: 0.12)
+        // Notch panel controls (ТЗ №3.1): one fill for what is on, a hairline for what is off. Selection reads
+        // as "filled / outlined", not as two shades of grey. The popover keeps `fill` / `fillStrong`.
+        /// Selected chip, quiet buttons ("Отмена", "Отменить"), placeholders.
+        static let controlOn = ink(dark: 0.16, light: 0.1)
+        /// Outline of an unselected chip and of a disabled "Очистить".
+        static let controlOff = ink(dark: 0.22, light: 0.16)
+        /// Under the "Всё чисто" check mark.
+        static let successBadge = success.opacity(0.16)
+        /// The quiet SANDBOX label of the notch panel: orange text on a faint orange, not a solid orange capsule.
+        static let sandboxTint = sandbox.opacity(0.2)
+
         /// Free-space bar while the disk is not nearly full: neutral, never green.
         static let meter = ink(dark: 0.5, light: 0.45)
 
@@ -128,6 +139,8 @@ enum NotchTheme {
         static let statusBadge: CGFloat = 32
         static let checkmark: CGFloat = 16
         static let checkmarkLine: CGFloat = 2
+        /// Outline of the "off" controls of the notch panel.
+        static let hairline: CGFloat = 1
         static let ring: CGFloat = 22
         static let ringLine: CGFloat = 2
         /// The fill ring that runs around "Очистить" while it is held, and its gap from the capsule.

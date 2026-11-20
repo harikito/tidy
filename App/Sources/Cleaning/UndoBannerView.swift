@@ -155,7 +155,7 @@ struct UndoPill: View {
             }
             .padding(.leading, NotchTheme.Spacing.buttonSide)
             .padding([.trailing, .vertical], ringMargin)
-            .background(NotchTheme.Palette.fillStrong, in: Capsule())
+            .background(surface == .notch ? NotchTheme.Palette.controlOn : NotchTheme.Palette.fillStrong, in: Capsule())
             .opacity(isEnabled ? 1 : NotchTheme.Opacity.disabled)
             .contentShape(Capsule())
         }
