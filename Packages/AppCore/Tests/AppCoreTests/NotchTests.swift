@@ -14,7 +14,7 @@ final class NotchGeometryTests: XCTestCase {
         XCTAssertEqual(layout.kind, .hardware)
         XCTAssertEqual(layout.notchRect, CGRect(x: 650, y: 950, width: 212, height: 32))
         XCTAssertEqual(layout.hitZone, CGRect(x: 650, y: 950, width: 212, height: 32), "hit zone is never narrower than the notch")
-        XCTAssertEqual(layout.panelFrame, CGRect(x: 566, y: 510, width: 380, height: 472))
+        XCTAssertEqual(layout.panelFrame, CGRect(x: 594.5, y: 576, width: 323, height: 406))
         XCTAssertEqual(layout.notchOffsetX, 0)
     }
 
@@ -261,7 +261,7 @@ final class NotchPolicyTests: XCTestCase {
         XCTAssertTrue(layout.isAttached)
         XCTAssertEqual(layout.notchRect.width, 185)
         XCTAssertEqual(layout.contentTopPadding, 40)
-        XCTAssertEqual(layout.windowFrame(height: 150), CGRect(x: 674, y: 967, width: 380, height: 150))
+        XCTAssertEqual(layout.windowFrame(height: 150), CGRect(x: 702.5, y: 967, width: 323, height: 150))
         XCTAssertEqual(layout.windowFrame(height: 10_000).height, layout.panelFrame.height, "never taller than the box")
     }
 

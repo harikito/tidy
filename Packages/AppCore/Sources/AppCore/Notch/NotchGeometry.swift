@@ -61,7 +61,7 @@ public enum NotchGeometry {
     public static let virtualPillWidth: CGFloat = 180
     public static let fallbackPillHeight: CGFloat = 24
     /// Panel width and the maximum height of the area below the cutout.
-    public static let defaultExpandedSize = CGSize(width: 380, height: 440)
+    public static let defaultExpandedSize = CGSize(width: 323, height: 374)
     public static let defaultHitZoneWidth: CGFloat = 200
 
     /// Pointer test for the hover logic: inside the activation zone (top edge included) or, while the panel is
