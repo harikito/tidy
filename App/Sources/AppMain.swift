@@ -147,7 +147,9 @@ enum AppEnvironment {
     /// Modes that must not hand over to a running copy: the sandbox and the (self-quitting) state gallery.
     static var isSingleInstanceExempt: Bool {
         #if DEBUG
-        return capCutUserDataOverride != nil || DebugStateGallery.outputDirectory != nil
+        // Read the variable directly: `DebugStateGallery` is main-actor isolated and cannot be used inside `||`'s autoclosure.
+        let galleryDirectory = ProcessInfo.processInfo.environment["APP_DEBUG_STATE_GALLERY_DIR"] ?? ""
+        return capCutUserDataOverride != nil || !galleryDirectory.isEmpty
         #else
         return false
         #endif
