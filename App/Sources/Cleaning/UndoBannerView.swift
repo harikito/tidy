@@ -137,6 +137,13 @@ struct UndoPill: View {
     let isEnabled: Bool
     let action: () -> Void
 
+    @Environment(\.notchSurface) private var surface
+
+    /// In the notch panel the pill is exactly as tall as "Очистить", with the ring concentric in its end.
+    private var ringMargin: CGFloat {
+        surface == .notch ? (NotchTheme.Size.minHit - NotchTheme.Size.ring) / 2 : NotchTheme.Spacing.xs
+    }
+
     var body: some View {
         Button(action: action) {
             HStack(spacing: NotchTheme.Spacing.s) {
@@ -147,7 +154,7 @@ struct UndoPill: View {
                 CountdownRing(fraction: fraction, warmth: warmth, seconds: seconds)
             }
             .padding(.leading, NotchTheme.Spacing.buttonSide)
-            .padding([.trailing, .vertical], NotchTheme.Spacing.xs)
+            .padding([.trailing, .vertical], ringMargin)
             .background(NotchTheme.Palette.fillStrong, in: Capsule())
             .opacity(isEnabled ? 1 : NotchTheme.Opacity.disabled)
             .contentShape(Capsule())

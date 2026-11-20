@@ -161,8 +161,9 @@ private struct EditorChipLabel: View {
         }
         .padding(.horizontal, NotchTheme.Spacing.s)
         .frame(height: NotchTheme.Size.editorChip)
-        .background(isOn ? palette.fillStrong : palette.fill, in: RoundedRectangle(cornerRadius: NotchTheme.Radius.row, style: .continuous))
-        .contentShape(Rectangle())
+        // A capsule like every other control of the panel (one row of buttons next to "Очистить").
+        .background(isOn ? palette.fillStrong : palette.fill, in: Capsule())
+        .contentShape(Capsule())
     }
 }
 

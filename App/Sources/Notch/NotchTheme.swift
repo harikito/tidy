@@ -102,7 +102,9 @@ enum NotchTheme {
         static let buttonSide: CGFloat = 14
     }
 
-    /// Continuous corners everywhere. The panel is 24; rows inside its 16 pt margin are 8 (24 − 16).
+    /// Continuous corners everywhere. Notch panel rule (ТЗ №3.1): everything you press or that labels
+    /// something is a capsule (buttons, chips, tags, bars); containers are concentric with the panel, so the
+    /// swipe card, 12 pt from the panel's edge, is 24 − 12 = 12. `row` (8) is the popover's rows only.
     enum Radius {
         static let panel: CGFloat = 24
         /// Bottom corners of the physical cutout the panel grows from.
@@ -251,4 +253,15 @@ enum NotchMotion {
     static func choose(_ animation: Animation, reduceMotion: Bool) -> Animation {
         reduceMotion ? reduced : animation
     }
+}
+
+/// Which surface a component shared by both windows is drawn on. The notch panel follows the shape and fill
+/// rules of ТЗ №3.1 (capsules, one fill for "on", a hairline for "off"); the popover keeps its own look.
+enum NotchSurface: Sendable {
+    case popover
+    case notch
+}
+
+extension EnvironmentValues {
+    @Entry var notchSurface: NotchSurface = .popover
 }

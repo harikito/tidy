@@ -170,6 +170,7 @@ struct NotchPanelContent: View {
             GeometryReader { proxy in Color.clear.preference(key: ContentHeightKey.self, value: proxy.size.height) }
         )
         .onPreferenceChange(ContentHeightKey.self) { height in MainActor.assumeIsolated { state.contentHeight = height } }
+        .environment(\.notchSurface, .notch)
     }
 
     // MARK: Main area: one state at a time
@@ -287,6 +288,9 @@ struct NotchPanelContent: View {
                 coordinator: coordinator, haptics: gestures.haptics, tuning: gestures.tuning,
                 onHoldingChange: { gestures.isHolding = $0 }, ringOverride: state.holdRingOverride
             )
+            // The ring's margin reaches past the edge, so the capsule itself lines up with "Отменить" and the
+            // free-space text on the right. The hit area keeps the margin.
+            .padding(.trailing, -NotchTheme.Size.holdRingGap)
         } else {
             Button("Очистить") {
                 state.gestures?.dismissHint()
