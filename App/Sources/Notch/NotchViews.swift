@@ -157,13 +157,12 @@ struct NotchPanelContent: View {
         VStack(alignment: .leading, spacing: 0) {
             main
             if content == .editors {
-                // The rows' inset matches the card's, so the icons line up with the amount.
-                EditorRows(coordinator: coordinator)
-                    .padding(.horizontal, -NotchTheme.Spacing.cardInset)
-                    .padding(.top, NotchTheme.Spacing.m)
+                // One fixed-height row of chips, scrolling sideways: the panel's height does not grow per editor.
+                EditorChips(coordinator: coordinator)
+                    .padding(.top, NotchTheme.Spacing.s)
                     .transition(.opacity)
             }
-            footer.padding(.top, NotchTheme.Spacing.m)
+            footer.padding(.top, NotchTheme.Spacing.s)
         }
         .animation(layoutAnimation, value: stage)
         .animation(layoutAnimation, value: content)
@@ -219,7 +218,8 @@ struct NotchPanelContent: View {
                         .foregroundStyle(isBlockedByRunningEditor ? NotchTheme.Palette.warning : NotchTheme.Palette.textSecondary)
                         .lineLimit(2)
                         .transition(.opacity)
-                } else if let gestures = state.gestures, coordinator.canCleanByGesture {
+                } else if let gestures = state.gestures, coordinator.canCleanByGesture, gestures.isHintVisible {
+                    // Only during the first-use hint (`FirstUseHint`); afterwards the line takes no height.
                     SwipeHint(isEmphasized: gestures.isHintVisible || isHoveringCard)
                         .transition(.opacity)
                 }

@@ -79,6 +79,93 @@ struct CapsuleButtonStyle: ButtonStyle {
     }
 }
 
+/// The notch panel's editors in ONE row of small chips (icon, name, size or a short status, check). A tap
+/// toggles the editor like the checkbox of the popover's rows. The row is a fixed 28 pt tall and scrolls
+/// sideways (no indicators) when the chips do not fit, so the panel's height never depends on the count.
+struct EditorChips: View {
+    let coordinator: CleaningCoordinator
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var isLocked: Bool { coordinator.isAnyBusy || coordinator.isCleaningAll || coordinator.isConfirmingClean }
+
+    var body: some View {
+        let rows = coordinator.shownEditorRows
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: NotchTheme.Spacing.xs) {
+                ForEach(rows) { row in chip(row) }
+            }
+        }
+        .frame(height: NotchTheme.Size.editorChip)
+        .animation(NotchMotion.choose(NotchMotion.row, reduceMotion: reduceMotion), value: rows)
+    }
+
+    @ViewBuilder
+    private func chip(_ row: CleaningCoordinator.EditorRow) -> some View {
+        let ids = Array((coordinator.model(forProviderID: row.id)?.provider.location.allBundleIDs ?? []).prefix(1))
+        let label = EditorChipLabel(row: row, bundleIDs: ids)
+        Group {
+            if row.canBeChecked {
+                Button { coordinator.toggleChecked(providerID: row.id) } label: {
+                    label.opacity(isLocked ? NotchTheme.Opacity.locked : 1)
+                }
+                .buttonStyle(.plain)
+                .disabled(isLocked)
+                .accessibilityValue(row.isChecked ? PanelText.rowChecked : PanelText.rowUnchecked)
+                .accessibilityAddTraits(row.isChecked ? .isSelected : [])
+            } else {
+                label
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(row.title), \(row.statusText ?? row.detail)")
+    }
+}
+
+private struct EditorChipLabel: View {
+    let row: CleaningCoordinator.EditorRow
+    let bundleIDs: [String]
+
+    private var isOn: Bool { row.canBeChecked && row.isChecked }
+
+    var body: some View {
+        let palette = NotchTheme.Palette.self
+        HStack(spacing: NotchTheme.Spacing.xs) {
+            EditorIcon(bundleIDs: bundleIDs)
+                .frame(width: NotchTheme.Size.chipIcon, height: NotchTheme.Size.chipIcon)
+                .clipped()
+            Text(row.title)
+                .font(NotchTheme.Typography.caption)
+                .foregroundStyle(isOn || !row.canBeChecked ? palette.textPrimary : palette.textSecondary)
+                .lineLimit(1)
+                .fixedSize()
+            if let status = row.statusText {
+                Text(status)
+                    .font(NotchTheme.Typography.caption)
+                    .foregroundStyle(row.status == .failed ? palette.danger : palette.warning)
+                    .lineLimit(1)
+                    .fixedSize()
+            } else {
+                Text(row.detail)
+                    .font(NotchTheme.Typography.captionDigits)
+                    .foregroundStyle(isOn ? palette.textPrimary : palette.textTertiary)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            if row.canBeChecked {
+                Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
+                    .font(NotchTheme.Typography.caption)
+                    .foregroundStyle(isOn ? palette.textPrimary : palette.textTertiary)
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.horizontal, NotchTheme.Spacing.s)
+        .frame(height: NotchTheme.Size.editorChip)
+        .background(isOn ? palette.fillStrong : palette.fill, in: RoundedRectangle(cornerRadius: NotchTheme.Radius.row, style: .continuous))
+        .contentShape(Rectangle())
+    }
+}
+
 /// The editors the panel shows (`CleaningCoordinator.shownEditorRows`), one row each: the app's own icon,
 /// its name, what it can free (or a short status such as "запущен") and a checkbox. The checked editors are
 /// what "Очистить" cleans. Rows are locked while a confirmation, a clean or an undo window is in progress.

@@ -93,7 +93,7 @@ enum NotchTheme {
         static let l: CGFloat = 16
         /// Side margin of the notch panel content.
         static let panelSide: CGFloat = 20
-        static let panelBottom: CGFloat = 16
+        static let panelBottom: CGFloat = 10
         /// Margin of the popover content.
         static let popover: CGFloat = 14
         /// The swipeable card is this much wider than the text column on each side, so its rounded corners
@@ -117,6 +117,9 @@ enum NotchTheme {
         /// Smallest height (and width) of anything clickable.
         static let minHit: CGFloat = 28
         static let editorRow: CGFloat = 30
+        /// One editor chip of the notch panel: icon, name, size, check. Never below `minHit`.
+        static let editorChip: CGFloat = minHit
+        static let chipIcon: CGFloat = 16
         /// Rows shown before the editor list starts to scroll.
         static let maxEditorRows = 4
         static let appIcon: CGFloat = 20
