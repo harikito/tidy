@@ -1,0 +1,21 @@
+import Foundation
+
+/// Texts of the one panel screen (the notch panel and the popover share it), kept in one place so they can
+/// move to translation files together.
+public enum PanelText {
+    /// Nothing to show: every editor is empty or not installed.
+    public static let allCleanTitle = "Всё чисто"
+    public static let allCleanDetail = "Кеш видеоредакторов пуст"
+
+    /// Short status at the right end of an editor row, in place of its size.
+    public static let rowRunning = "запущен"
+    public static let rowNoAccess = "нет доступа"
+    public static let rowFailed = "ошибка чтения"
+
+    /// Why "Очистить" is unavailable.
+    public static let nothingChecked = "Отметьте, что очистить"
+    public static let nothingToClean = "Нет данных для очистки"
+    public static let cleaningInProgress = "Идёт очистка"
+    public static let waitForUndoWindow = "Дождитесь окончания окна отмены"
+    public static let pleaseWait = "Подождите…"
+}
