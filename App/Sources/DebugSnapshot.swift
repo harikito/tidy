@@ -3,7 +3,7 @@ import AppKit
 import SwiftUI
 import AppCore
 
-/// Debug-only visual check: renders the real menu bar and notch views off screen and writes PNGs, then quits.
+/// Debug-only visual check: renders the real notch views off screen and writes PNGs, then quits.
 ///
 /// `APP_DEBUG_SNAPSHOT_DIR=<dir>` enables it. Cleaning steps (preview → confirm → clean → undo) run only when
 /// `APP_CAPCUT_USER_DATA` points at a test copy; against the real data folder nothing is changed.
@@ -31,15 +31,7 @@ enum DebugSnapshot {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let shooter = Shooter(directory: directory)
 
-        let menuHost = NSHostingView(
-            rootView: MenuBarPanel(
-                coordinator: coordinator, settings: settings, haptics: SystemHaptics(), windows: nil, launchAtLogin: nil
-            )
-            .background(Color(nsColor: .windowBackgroundColor))
-        )
-        hold(menuHost, size: CGSize(width: 340, height: 700))
         await model.panelDidAppear()
-        await shooter.capture(menuHost, name: "1-menu-bar")
 
         let state = NotchState()
         let gestures = NotchGestures(
@@ -96,12 +88,6 @@ enum DebugSnapshot {
         state.freedNoticeOverride = FreedNotice(bytes: 432_000_000)
         await shooter.capture(notchHost, name: "b1-freed-432", size: canvas)
         state.freedNoticeOverride = nil
-        let header = NSHostingView(rootView: DiskHeaderView(
-            diskSpace: DiskSpace(availableBytes: 153_832_000_000, totalBytes: 494_000_000_000),
-            freedNotice: FreedNotice(bytes: 432_000_000)
-        ).padding(12).frame(width: 340).background(Color(nsColor: .windowBackgroundColor)))
-        hold(header, size: CGSize(width: 340, height: 80))
-        await shooter.capture(header, name: "b2-menu-bar-freed-432")
 
         let total = model.selectedBytes
         let progressCases: [(CleaningProgress, String)] = [
@@ -154,11 +140,9 @@ enum DebugSnapshot {
         await model.confirmClean()
         print("snapshot: cleaned, banner=\(model.undoBanner?.text ?? "none")")
         await shooter.capture(notchHost, name: "n9-undo-banner", size: canvas)
-        await shooter.capture(menuHost, name: "2-menu-bar-undo-banner")
         await model.undo()
         print("snapshot: undo message=\(model.message ?? "none")")
         await shooter.capture(notchHost, name: "n10-after-undo", size: canvas)
-        await shooter.capture(menuHost, name: "3-menu-bar-sandbox")
 
         // Real clean on the test copy: let the 5 s undo window run out and the final deletion finish.
         let before = model.diskSpace?.shortText ?? "?"
@@ -168,7 +152,6 @@ enum DebugSnapshot {
         for _ in 0..<200 where model.freedNotice == nil { try? await Task.sleep(for: .milliseconds(50)) }
         print("snapshot: committed \(selected) bytes, notice=\(model.freedNotice?.text ?? "none"), free \(before) -> \(model.diskSpace?.shortText ?? "?")")
         await shooter.capture(notchHost, name: "b3-live-freed-after-commit", size: canvas)
-        await shooter.capture(menuHost, name: "4-menu-bar-live-freed")
         NSApplication.shared.terminate(nil)
     }
 

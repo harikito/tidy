@@ -3,7 +3,7 @@ import AppKit
 import SwiftUI
 import AppCore
 
-/// Debug-only: draws every state of the notch panel and of the popover off screen, writes one small PNG per
+/// Debug-only: draws every state of the notch panel off screen, writes one small PNG per
 /// state and quits. Nothing is cleaned and nothing is deleted: states are drawn through `NotchState`'s debug
 /// overrides, and the editor is always reported as not running.
 ///
@@ -121,9 +121,7 @@ enum DebugStateGallery {
         let missing = GalleryFixture.coordinator(capCutUserData: GalleryFixture.missingUserData)
         await capture(missing, name: "notch-20-editors-one-missing", in: directory)
 
-        let empty = GalleryFixture.single(GalleryFixture.model(userData: GalleryFixture.missingUserData))
-        for editor in empty.models { await editor.panelDidAppear() }
-        await capturePopover(editors: editors, single: single, empty: empty, settings: settings, in: directory)
+        await captureMenuBarIcon(single: single, in: directory)
         print("gallery: done, \(directory.path)")
         NSApplication.shared.terminate(nil)
     }
@@ -147,24 +145,10 @@ enum DebugStateGallery {
         await capture(notchHost(state: state, coordinator: coordinator), state: state, name: name, in: directory)
     }
 
-    /// The popover in the light and the dark menu bar, and the menu bar icon in both.
-    private static func capturePopover(
-        editors: CleaningCoordinator, single: CleaningCoordinator, empty: CleaningCoordinator, settings: AppSettings,
-        in directory: URL
-    ) async {
+    /// The menu bar icon in the light and the dark menu bar.
+    private static func captureMenuBarIcon(single: CleaningCoordinator, in directory: URL) async {
         for (appearance, suffix) in [(NSAppearance.Name.aqua, "light"), (.darkAqua, "dark")] {
             let look = NSAppearance(named: appearance)
-            for (coordinator, name) in [(single, "menu-one-editor"), (editors, "menu-editors"), (empty, "menu-all-clean")] {
-                let host = fixedHost(
-                    MenuBarPanel(
-                        coordinator: coordinator, settings: settings, haptics: SystemHaptics(), windows: nil, launchAtLogin: nil
-                    )
-                    .background(Color(nsColor: .windowBackgroundColor)),
-                    appearance: look
-                )
-                await capture(host, name: "\(name)-\(suffix)", in: directory)
-            }
-
             let icon = fixedHost(MenuBarIconSample(totalBytes: single.totalCleanableBytes), appearance: look)
             await capture(icon, name: "menu-icon-\(suffix)", in: directory)
         }

@@ -110,8 +110,6 @@ enum NotchTheme {
         /// Side margin of the notch panel content.
         static let panelSide: CGFloat = 20
         static let panelBottom: CGFloat = 10
-        /// Margin of the popover content.
-        static let popover: CGFloat = 14
         /// The swipeable card is this much wider than the text column on each side, so its rounded corners
         /// never clip the text.
         static let cardInset: CGFloat = 8
@@ -138,12 +136,9 @@ enum NotchTheme {
     enum Size {
         /// Smallest height (and width) of anything clickable.
         static let minHit: CGFloat = 28
-        static let editorRow: CGFloat = 30
         /// One editor chip of the notch panel: icon, name, size, check. Never below `minHit`.
         static let editorChip: CGFloat = minHit
         static let chipIcon: CGFloat = 16
-        /// Rows shown before the editor list starts to scroll.
-        static let maxEditorRows = 4
         static let appIcon: CGFloat = 20
         static let statusBadge: CGFloat = 32
         static let checkmark: CGFloat = 16
@@ -161,20 +156,10 @@ enum NotchTheme {
         /// Hero line plus caption: every stage of the cleaning area is at least this tall, so the panel does
         /// not change height between them.
         static let card: CGFloat = 60
-        static let cardCompact: CGFloat = 36
         static let heroSkeleton = CGSize(width: 112, height: 30)
-        /// Placeholder rows of the popover while the first scan runs.
-        static let skeletonRows = 4
-        static let skeletonLine: CGFloat = 10
-        static let skeletonNames: [CGFloat] = [120, 150, 180]
-        static let skeletonValue: CGFloat = 48
-        static let popoverWidth: CGFloat = 340
-        static let popoverListHeight: CGFloat = 420
         /// Concave corners that join the panel to the screen edge: closed and open.
         static let earCollapsed: CGFloat = 6
         static let earExpanded: CGFloat = 10
-        /// Fade at the bottom of the popover's list while more rows are below.
-        static let scrollFade: CGFloat = 28
         static let menuBarIcon = CGSize(width: 18, height: 18)
         static let menuBarPill = CGSize(width: 16, height: 7)
     }
@@ -265,8 +250,6 @@ enum NotchMotion {
     static let undoHintEmphasis: TimeInterval = 3.5
     /// Placeholder while the cache is being measured.
     static let skeletonPulse = Animation.easeInOut(duration: 0.9)
-    /// The popover's "clean all" block switching between its steps.
-    static let popoverStep = Animation.smooth(duration: 0.3)
 
     /// With Reduce Motion: no springs, scale or loops, only short fades.
     static let reduced = Animation.easeInOut(duration: 0.15)

@@ -156,13 +156,6 @@ enum AppEnvironment {
 
     /// Running on a test copy instead of the real data (Debug builds with the override only).
     static var isSandbox: Bool { capCutUserDataOverride != nil }
-
-    /// Data folder in use, with the home folder shortened to "~".
-    static var sandboxPathText: String {
-        let path = capCutUserDataOverride?.path ?? ""
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        return path.hasPrefix(home) ? "~" + path.dropFirst(home.count) : path
-    }
 }
 
 /// One copy of the app per bundle ID, whatever its path (build/, /Applications, a Debug build).
