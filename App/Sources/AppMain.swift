@@ -59,7 +59,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let notch = NotchController(coordinator: coordinator, settings: settings, haptics: haptics)
         notch.start()
         self.notch = notch
-        statusItem = StatusItemController(coordinator: coordinator) { [weak notch] in
+        statusItem = StatusItemController(
+            coordinator: coordinator, windows: windows,
+            diagnostics: { [unowned self] in DiagnosticsActions(model: model, settings: settings) }
+        ) { [weak notch] in
             notch?.togglePinnedFromStatusItem()
         }
         windows.showWelcomeIfFirstLaunch()

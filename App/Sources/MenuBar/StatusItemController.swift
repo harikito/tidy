@@ -10,9 +10,17 @@ final class StatusItemController: NSObject {
     private let coordinator: CleaningCoordinator
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let onLeftClick: () -> Void
+    private let windows: WindowPresenter
+    /// Reads the current editor when a diagnostics action runs.
+    private let diagnostics: () -> DiagnosticsActions
 
-    init(coordinator: CleaningCoordinator, onLeftClick: @escaping () -> Void) {
+    init(
+        coordinator: CleaningCoordinator, windows: WindowPresenter, diagnostics: @escaping () -> DiagnosticsActions,
+        onLeftClick: @escaping () -> Void
+    ) {
         self.coordinator = coordinator
+        self.windows = windows
+        self.diagnostics = diagnostics
         self.onLeftClick = onLeftClick
         super.init()
 
@@ -95,22 +103,44 @@ final class StatusItemController: NSObject {
 
     private func showMenu() {
         let menu = NSMenu()
-        let refresh = NSMenuItem(title: "Обновить размеры", action: #selector(refreshAll), keyEquivalent: "")
-        refresh.target = self
-        menu.addItem(refresh)
+        func add(_ title: String, _ action: Selector, key: String = "") {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+            item.target = self
+            menu.addItem(item)
+        }
+        add(PanelText.menuSettings, #selector(openSettings), key: ",")
+        add(PanelText.menuShowWelcome, #selector(showWelcome))
+        add(PanelText.menuAbout, #selector(showAbout))
         menu.addItem(.separator())
-        let quit = NSMenuItem(title: "Выйти", action: #selector(quit), keyEquivalent: "q")
-        quit.target = self
-        menu.addItem(quit)
+        add(PanelText.menuReportBug, #selector(reportBug))
+        add(PanelText.menuSaveDiagnostics, #selector(saveDiagnostics))
+        add(PanelText.menuRefresh, #selector(refreshAll))
+        menu.addItem(.separator())
+        add(PanelText.menuQuit, #selector(quit), key: "q")
         // Assigning the menu only for this click keeps left clicks going to `statusItemClicked`.
         statusItem.menu = menu
         statusItem.button?.performClick(nil)
         statusItem.menu = nil
     }
 
+    @objc private func openSettings() { windows.showSettings() }
+    @objc private func showWelcome() { windows.showWelcome() }
+    @objc private func showAbout() { windows.showAbout() }
+    @objc private func reportBug() { showResult(diagnostics().reportBug()) }
+    @objc private func saveDiagnostics() { showResult(diagnostics().saveToDesktop()) }
+
     @objc private func refreshAll() {
-        Task { await coordinator.refreshAll(reason: .manual) }
+        Task { for editor in coordinator.models { await editor.rescan() } }
     }
 
     @objc private func quit() { NSApplication.shared.terminate(nil) }
+
+    /// "Скопировано" / "Сохранено": the menu has no place for a note, so a small alert says what happened.
+    private func showResult(_ text: String) {
+        let alert = NSAlert()
+        alert.messageText = PanelText.diagnosticsAlertTitle
+        alert.informativeText = text
+        NSApp.activate(ignoringOtherApps: true)
+        alert.runModal()
+    }
 }
