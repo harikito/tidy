@@ -199,6 +199,7 @@ public final class CleaningCoordinator {
         if !checkedModels.isEmpty { return nil }
         if let running = runningCheckedModel { return running.appRunningText }
         if shownEditorRows.contains(where: \.canBeChecked) { return PanelText.nothingChecked }
+        if shownEditorRows.contains(where: { $0.status == .noAccess }) { return PanelText.noAccessHint }
         return PanelText.nothingToClean
     }
 

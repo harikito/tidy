@@ -110,6 +110,37 @@ final class NotchGeometryTests: XCTestCase {
 }
 
 final class HoverIntentTests: XCTestCase {
+
+    func testPinnedPanelStaysWhenThePointerLeavesAndClosesOnTheIconAgain() {
+        var intent = HoverIntent()
+        XCTAssertEqual(intent.togglePinned(now: 0), .open)
+        XCTAssertTrue(intent.isPinned)
+        for step in 1...40 {
+            XCTAssertNil(intent.update(pointerInside: false, autoOpenAllowed: true, isBusy: false, now: Double(step)))
+        }
+        XCTAssertTrue(intent.isOpen)
+        XCTAssertEqual(intent.togglePinned(now: 50), .close)
+        XCTAssertFalse(intent.isOpen)
+        XCTAssertFalse(intent.isPinned)
+    }
+
+    func testPinnedPanelClosesOnClickOutsideButNotWhileBusy() {
+        var intent = HoverIntent()
+        _ = intent.togglePinned(now: 0)
+        XCTAssertNil(intent.clickOutside(isBusy: true))
+        XCTAssertEqual(intent.clickOutside(isBusy: false), .close)
+        XCTAssertFalse(intent.isPinned)
+    }
+
+    func testIconClickPinsAPanelThatHoverOpened() {
+        var intent = HoverIntent()
+        _ = intent.update(pointerInside: true, autoOpenAllowed: true, isBusy: false, now: 1)
+        XCTAssertEqual(intent.update(pointerInside: true, autoOpenAllowed: true, isBusy: false, now: 1.2), .open)
+        XCTAssertNil(intent.togglePinned(now: 1.5))
+        XCTAssertTrue(intent.isPinned)
+        XCTAssertNil(intent.update(pointerInside: false, autoOpenAllowed: true, isBusy: false, now: 5))
+        XCTAssertTrue(intent.isOpen)
+    }
     /// Feeds a pointer timeline `(time, inside)` and returns the actions with their times.
     private func run(
         _ intent: inout HoverIntent, _ steps: [(TimeInterval, Bool)],

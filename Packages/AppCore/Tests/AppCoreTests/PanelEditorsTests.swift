@@ -168,6 +168,14 @@ final class PanelEditorsTests: XCTestCase {
         XCTAssertEqual(coordinator.checkedModels.map(\.provider.id), ["capcut"])
     }
 
+    func testOnlyALockedEditorExplainsWhereToFixAccess() async throws {
+        let registry = try ProviderRegistry.builtIn(capCutUserDataURL: userData)
+            .adding(FailingProvider(id: "locked", root: home.appendingPathComponent("locked"), error: CocoaError(.fileReadNoPermission)))
+        let coordinator = CleaningCoordinator(registry: registry) { self.makeModel($0, running: []) }
+        await coordinator.prepareAll()
+        XCTAssertEqual(coordinator.cleanDisabledReason, PanelText.noAccessHint)
+    }
+
     // MARK: Checkboxes
 
     func testEveryShownEditorIsCheckedByDefaultAndTheAmountIsTheirSum() async throws {

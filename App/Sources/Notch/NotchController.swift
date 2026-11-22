@@ -209,11 +209,12 @@ final class NotchController {
     }
 
     private func tick() {
-        guard isEnabled else { return }
+        // A panel opened from the menu bar icon works even with the hover panel switched off.
+        guard isEnabled || intent.isOpen else { return }
         if currentMenuBarVisibility() != menuBarVisible { refreshScreen() }
         let allowed = NotchPolicy.isAutoOpenAllowed(
             menuBarVisible: menuBarVisible, openOnHoverInFullScreen: settings.openOnHoverInFullScreen
-        )
+        ) && isEnabled
         if let action = intent.update(pointerInside: pointerInside, autoOpenAllowed: allowed, isBusy: isBusy, now: now) {
             apply(action)
         }
@@ -245,6 +246,63 @@ final class NotchController {
         // Next run-loop turn, so the jump to 0.98 is committed before the spring back to 1 starts.
         DispatchQueue.main.async { [weak self] in
             withAnimation(NotchMotion.spaceNudge) { self?.state.nudgeScale = 1 }
+        }
+    }
+
+    // MARK: - Menu bar icon
+
+    /// Left click on the menu bar icon: opens the panel pinned (it stays until a click outside, Esc or the
+    /// icon again), pins one the pointer opened, or closes a pinned one. Works with "Показывать панель у
+    /// выреза" switched off: that setting only controls opening by hover and by the hotkey.
+    func togglePinnedFromStatusItem() {
+        if !isEnabled { preparePanelWithoutHover() }
+        if let action = intent.togglePinned(now: now) { apply(action) }
+        updatePinnedKeyState()
+        updateMouseCapture()
+        updateTimer()
+    }
+
+    /// A second launch or a re-open of the app asks for the panel: shown pinned, never toggled shut.
+    func showPinned() {
+        guard !(intent.isOpen && intent.isPinned) else { return }
+        togglePinnedFromStatusItem()
+    }
+
+    /// Panel window, screen layout and click monitors for a panel that is opened only by a click.
+    private func preparePanelWithoutHover() {
+        makePanelIfNeeded()
+        refreshScreen()
+        panel?.orderFrontRegardless()
+        installMonitors()
+    }
+
+    /// While pinned the panel may take the keyboard (without activating the app) so Esc closes it.
+    private func updatePinnedKeyState() {
+        guard let panel else { return }
+        let pinned = intent.isOpen && intent.isPinned
+        panel.allowsKey = pinned
+        panel.onEscape = { [weak self] in self?.escapePressed() }
+        if pinned {
+            panel.makeKey()
+        } else if panel.isKeyWindow {
+            panel.resignKey()
+        }
+    }
+
+    private func escapePressed() {
+        guard intent.isOpen, let action = intent.clickOutside(isBusy: isBusy) else { return }
+        apply(action)
+        updateTimer()
+    }
+
+    /// Without the hover setting nothing else needs the window or the monitors once the panel has closed.
+    private func tearDownIfIdleAndDisabled() {
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(600))
+            guard let self, !self.isEnabled, !self.intent.isOpen else { return }
+            self.removeMonitors()
+            self.setTimer(interval: 0)
+            self.panel?.orderOut(nil)
         }
     }
 
@@ -299,6 +357,8 @@ final class NotchController {
             withAnimation(NotchMotion.choose(NotchMotion.close, reduceMotion: reduceMotion)) {
                 state.isExpanded = false
             }
+            updatePinnedKeyState()
+            if !isEnabled { tearDownIfIdleAndDisabled() }
         }
     }
 
@@ -398,8 +458,18 @@ final class NotchWindow: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
     }
 
-    override var canBecomeKey: Bool { false }
+    /// True only while the panel is pinned open from the menu bar icon, so Esc reaches it.
+    var allowsKey = false
+    var onEscape: (() -> Void)?
+
+    override var canBecomeKey: Bool { allowsKey }
     override var canBecomeMain: Bool { false }
+
+    override func keyDown(with event: NSEvent) {
+        if event.keyCode == 53 { onEscape?() } else { super.keyDown(with: event) }
+    }
+
+    override func cancelOperation(_ sender: Any?) { onEscape?() }
 }
 
 /// Hosting view that accepts the first click without activating the app and ignores safe areas, so the

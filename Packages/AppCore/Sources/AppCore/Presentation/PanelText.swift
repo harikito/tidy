@@ -31,8 +31,30 @@ public enum PanelText {
     public static func cleaningFreed(bytes: Int64, total: Int64) -> String {
         SizeFormatter.string(fromBytes: bytes, matching: total)
     }
-    /// Shown before the first real progress, while the files are being prepared.
     /// The big number before the total is known (the stage just started).
     public static let cleaningStartAmount = "0 МБ"
+    /// Shown before the first real progress, while the files are being prepared.
     public static let cleaningPreparing = "Очищаем…"
+
+    /// Right-click menu of the menu bar icon.
+    public static let menuSettings = "Настройки…"
+    public static let menuShowWelcome = "Показать приветствие"
+    public static let menuAbout = "О программе"
+    public static let menuReportBug = "Сообщить об ошибке…"
+    public static let menuSaveDiagnostics = "Сохранить диагностику на рабочий стол"
+    public static let menuRefresh = "Обновить размеры"
+    public static let menuQuit = "Выйти"
+
+    /// Settings window.
+    public static let settingsTitle = "Настройки"
+    public static let settingsShowNotchPanel = "Показывать панель у выреза (⌥⌘K)"
+    public static let settingsOpenOnHover = "Открывать при наведении в полноэкранных приложениях"
+    public static let settingsConfirmWithTwoClicks = "Подтверждать двумя нажатиями вместо удержания"
+    public static let settingsHaptics = "Тактильный отклик при жестах"
+    public static let settingsLaunchAtLogin = "Запускать при входе в систему"
+    public static let settingsFolderAccess = "Доступ к папкам"
+    /// Under a chip that says "нет доступа" when nothing else can be cleaned: where to fix it.
+    public static let noAccessHint = "Нет доступа к папке: откройте «Настройки…» в меню значка"
+    /// Result of a menu action that has no window of its own.
+    public static let diagnosticsAlertTitle = "Диагностика"
 }

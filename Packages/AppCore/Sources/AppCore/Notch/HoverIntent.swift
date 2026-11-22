@@ -23,6 +23,9 @@ public struct HoverIntent: Sendable, Equatable {
     public let configuration: Configuration
     public private(set) var isOpen = false
     public private(set) var openedManually = false
+    /// Opened by a click on the menu bar icon: it stays until a click outside, Esc or the icon again, and the
+    /// pointer leaving does not close it.
+    public private(set) var isPinned = false
     private var enteredAt: TimeInterval?
     private var leftAt: TimeInterval?
     private var openedAt: TimeInterval = 0
@@ -53,6 +56,7 @@ public struct HoverIntent: Sendable, Equatable {
             pointerVisitedSinceOpen = true
             return nil
         }
+        guard !isPinned else { return nil }
         // Opened by hotkey with the pointer elsewhere: only leaving after a visit closes it.
         guard pointerVisitedSinceOpen else { return nil }
         let left = leftAt ?? now
@@ -67,6 +71,17 @@ public struct HoverIntent: Sendable, Equatable {
     /// Hotkey: opens (manually) or closes immediately.
     public mutating func toggle(pointerInside: Bool, now: TimeInterval) -> Action {
         isOpen ? closeNow() : openNow(at: now, manually: true, pointerInside: pointerInside)
+    }
+
+    /// Click on the menu bar icon: opens the panel pinned, pins one that hover opened, or closes a pinned one.
+    /// `nil` when it only became pinned (already open).
+    public mutating func togglePinned(now: TimeInterval) -> Action? {
+        if isOpen && isPinned { return closeNow() }
+        let wasOpen = isOpen
+        let action = wasOpen ? nil : openNow(at: now, manually: true, pointerInside: true)
+        isPinned = true
+        leftAt = nil
+        return action
     }
 
     /// A click anywhere outside the panel closes it, unless a clean or undo window is in progress.
@@ -88,6 +103,7 @@ public struct HoverIntent: Sendable, Equatable {
     private mutating func closeNow() -> Action {
         isOpen = false
         openedManually = false
+        isPinned = false
         enteredAt = nil
         leftAt = nil
         pointerVisitedSinceOpen = false

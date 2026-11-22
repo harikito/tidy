@@ -6,7 +6,7 @@ struct AppMain: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     var body: some Scene {
-        // The menu bar icon and its popover are an `NSStatusItem` owned by `AppDelegate`.
+        // The menu bar icon is an `NSStatusItem` owned by `AppDelegate`; its left click opens the notch panel.
         Settings { EmptyView() }
     }
 }
@@ -56,18 +56,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         #endif
         startWatchingCaches()
-        statusItem = StatusItemController(
-            coordinator: coordinator,
-            content: MenuBarPanel(
-                coordinator: coordinator, settings: settings, haptics: haptics,
-                windows: windows, launchAtLogin: launchAtLogin
-            )
-        )
         let notch = NotchController(coordinator: coordinator, settings: settings, haptics: haptics)
         notch.start()
         self.notch = notch
+        statusItem = StatusItemController(coordinator: coordinator) { [weak notch] in
+            notch?.togglePinnedFromStatusItem()
+        }
         windows.showWelcomeIfFirstLaunch()
-        SingleInstance.onShowRequest = { [weak self] in self?.statusItem?.showPopover() }
+        SingleInstance.onShowRequest = { [weak self] in self?.notch?.showPinned() }
         #if DEBUG
         if DebugStress.isEnabled {
             Task { await DebugStress.run(controller: notch, model: model) }
@@ -81,7 +77,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 extension AppDelegate {
     /// Opening the app again (double click on the running one) shows the panel, like the menu bar icon.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        statusItem?.showPopover()
+        notch?.showPinned()
         return false
     }
 }

@@ -3,25 +3,18 @@ import SwiftUI
 import Observation
 import AppCore
 
-/// The menu bar icon and its popover. Replaces `MenuBarExtra`: the icon shows how much can be freed across
-/// all editors ("7 ГБ"), left click opens the panel, right click opens a small menu.
+/// The menu bar icon. Left click opens the notch panel pinned (see `NotchController`), right click opens a
+/// small menu. Replaces `MenuBarExtra` and the later `NSPopover`.
 @MainActor
-final class StatusItemController: NSObject, NSPopoverDelegate {
+final class StatusItemController: NSObject {
     private let coordinator: CleaningCoordinator
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-    private let popover = NSPopover()
+    private let onLeftClick: () -> Void
 
-    init<Content: View>(coordinator: CleaningCoordinator, content: Content) {
+    init(coordinator: CleaningCoordinator, onLeftClick: @escaping () -> Void) {
         self.coordinator = coordinator
+        self.onLeftClick = onLeftClick
         super.init()
-
-        let host = NSHostingController(rootView: content)
-        // The popover follows the SwiftUI content's size (editor list on/off, confirmations, status screens).
-        host.sizingOptions = [.preferredContentSize]
-        popover.contentViewController = host
-        popover.behavior = .transient
-        popover.animates = true
-        popover.delegate = self
 
         if let button = statusItem.button {
             button.target = self
@@ -96,25 +89,8 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         if NSApp.currentEvent?.type == .rightMouseUp {
             showMenu()
         } else {
-            togglePopover(relativeTo: sender)
+            onLeftClick()
         }
-    }
-
-    /// Shows the popover (a second launch or a re-open asks for it); does nothing when it is already open.
-    func showPopover() {
-        guard !popover.isShown, let button = statusItem.button else { return }
-        togglePopover(relativeTo: button)
-    }
-
-    private func togglePopover(relativeTo button: NSStatusBarButton) {
-        if popover.isShown {
-            popover.performClose(nil)
-            return
-        }
-        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-        // An accessory app must be active for the popover's checkboxes and buttons to take the first click.
-        NSApp.activate(ignoringOtherApps: true)
-        popover.contentViewController?.view.window?.makeKey()
     }
 
     private func showMenu() {
@@ -137,18 +113,4 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     }
 
     @objc private func quit() { NSApplication.shared.terminate(nil) }
-
-    // MARK: - NSPopoverDelegate
-
-    func popoverWillShow(_ notification: Notification) {
-        Task {
-            for editor in coordinator.models { await editor.panelDidAppear() }
-            await coordinator.refreshAll(reason: .manual)
-        }
-    }
-
-    func popoverDidClose(_ notification: Notification) {
-        for editor in coordinator.models { editor.panelDidClose() }
-        if coordinator.isConfirmingClean { coordinator.cancelCleanAll() }
-    }
 }
