@@ -39,3 +39,4 @@ Swift API Design Guidelines, async/await, без force-unwrap в продакш�
 ## Процесс
 - Небольшие коммиты (Conventional Commits); после каждой задачи сборка и тесты проходят; в конце — краткий отчёт.
 - Не добавлять зависимости и не расширять scope без явного указания в задаче.
+- Сообщения коммитов без строк Co-Authored-By, Claude-Session и упоминаний Claude/AI.
