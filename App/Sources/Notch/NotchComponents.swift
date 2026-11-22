@@ -8,6 +8,8 @@ struct HeroAmount: View {
     /// A formatted amount with the unit after the last space, e.g. "432 МБ".
     let text: String
     var isCompact = false
+    /// False for a value that changes many times a second (the cleaning counter): no digit roll, no animation.
+    var animatesChanges = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -24,7 +26,7 @@ struct HeroAmount: View {
                 .font(isCompact ? type.heroCompact : type.hero)
                 .tracking(isCompact ? type.heroCompactTracking : type.heroTracking)
                 .foregroundStyle(NotchTheme.Palette.textPrimary)
-                .contentTransition(.numericText())
+                .contentTransition(animatesChanges ? .numericText() : .identity)
             if !parts.unit.isEmpty {
                 Text(parts.unit)
                     .font(isCompact ? type.heroCompactUnit : type.heroUnit)
@@ -33,7 +35,7 @@ struct HeroAmount: View {
         }
         .lineLimit(1)
         .fixedSize()
-        .animation(reduceMotion ? nil : NotchMotion.counter, value: text)
+        .animation(reduceMotion || !animatesChanges ? nil : NotchMotion.counter, value: text)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(text)
     }

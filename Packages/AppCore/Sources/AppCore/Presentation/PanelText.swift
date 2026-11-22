@@ -32,5 +32,7 @@ public enum PanelText {
         SizeFormatter.string(fromBytes: bytes, matching: total)
     }
     /// Shown before the first real progress, while the files are being prepared.
+    /// The big number before the total is known (the stage just started).
+    public static let cleaningStartAmount = "0 МБ"
     public static let cleaningPreparing = "Очищаем…"
 }

@@ -223,8 +223,9 @@ enum NotchMotion {
     static let spaceNudge = Animation.spring(spaceNudgeSpring)
     static let spaceNudgeDebounce: TimeInterval = 0.3
 
-    /// The cleaning bar and percentage follow the (already smoothed) progress without steps.
-    static let progressFill = Animation.smooth(duration: 0.3)
+    /// The cleaning bar follows the (already smoothed, ~20 updates a second) progress. A short linear glide
+    /// joins the steps; a longer curve would make the bar trail behind the number.
+    static let progressFill = Animation.linear(duration: 0.06)
     /// The big amount, the free-space counter after cleaning, and the "+N МБ" next to it.
     static let counter = Animation.smooth(duration: 0.45)
     static let freedBadge = Animation.smooth(duration: 0.4)

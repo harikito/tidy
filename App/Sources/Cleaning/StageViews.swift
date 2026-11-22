@@ -58,11 +58,13 @@ struct CleaningStatusArea: View {
             }
         }
         .animation(NotchMotion.choose(NotchMotion.stageLayout, reduceMotion: reduceMotion), value: stage)
+        .onChange(of: reduceMotion, initial: true) { _, reduced in model.prefersReducedMotion = reduced }
     }
 }
 
-/// Cleaning in progress: the percentage in the place of the amount, what has been freed so far next to it,
-/// and one bar that fills from 0 to 100 %. Before the first real progress arrives it reads "0 %".
+/// Cleaning in progress: how much is freed so far as the big amount (in the unit of the total, so the width
+/// does not jump), "из N" next to it, and one bar that fills in step with the number. Before the first real
+/// progress arrives it reads "0 МБ".
 struct StageProgressView: View {
     let isCommitting: Bool
     let progress: CleaningProgress?
@@ -71,24 +73,37 @@ struct StageProgressView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private var total: Int64 { progress?.totalBytes ?? 0 }
+    private var widestText: String {
+        progress == nil ? PanelText.cleaningStartAmount : PanelText.cleaningFreed(bytes: total, total: total)
+    }
+
+    private var freedText: String {
+        guard !isCommitting, let progress else { return PanelText.cleaningStartAmount }
+        return PanelText.cleaningFreed(bytes: progress.freedBytes, total: progress.totalBytes)
+    }
+
     private var detail: String {
-        guard !isCommitting, let progress else { return "Очищаем…" }
-        return progress.text
+        guard !isCommitting, let progress else { return PanelText.cleaningPreparing }
+        return PanelText.cleaningOutOf(total: progress.totalBytes)
     }
 
     var body: some View {
         let fraction = isCommitting ? 0 : (progress?.fraction ?? 0)
-        let percent = Int((fraction * 100).rounded())
         VStack(alignment: .leading, spacing: NotchTheme.Spacing.s) {
             HStack(alignment: .firstTextBaseline, spacing: NotchTheme.Spacing.s) {
-                HeroAmount(text: "\(percent) %", isCompact: isCompact)
-                    .layoutPriority(1)
+                // The full total, invisible, reserves the width of the widest value, so the "из N" does not shift.
+                ZStack(alignment: .leading) {
+                    HeroAmount(text: widestText, isCompact: isCompact)
+                        .hidden()
+                    HeroAmount(text: freedText, isCompact: isCompact, animatesChanges: false)
+                }
+                .layoutPriority(1)
                 Spacer(minLength: 0)
                 Text(detail)
                     .font(NotchTheme.Typography.captionDigits)
                     .foregroundStyle(NotchTheme.Palette.textSecondary)
                     .lineLimit(1)
-                    .contentTransition(.numericText())
             }
             ProgressBar(fraction: fraction, tint: NotchTheme.Palette.action, height: NotchTheme.Size.progressBar)
         }
@@ -96,7 +111,6 @@ struct StageProgressView: View {
         .padding(.horizontal, NotchTheme.Spacing.cardInset)
         .animation(reduceMotion ? nil : NotchMotion.progressFill, value: fraction)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(detail)
-        .accessibilityValue("\(percent) %")
+        .accessibilityLabel(isCommitting ? PanelText.cleaningPreparing : (progress?.text ?? PanelText.cleaningPreparing))
     }
 }
