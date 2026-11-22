@@ -43,30 +43,82 @@ final class StatusItemController: NSObject {
         return size.isEmpty ? "" : " " + size
     }
 
-    /// The icon is the panel itself in miniature: a small solid pill, like the island it opens. A template
-    /// image, so the system draws it dark or light with the menu bar.
-    static func islandIcon(accessibilityDescription: String) -> NSImage {
-        let canvas = NotchTheme.Size.menuBarIcon
-        let pill = NotchTheme.Size.menuBarPill
-        let image = NSImage(size: canvas, flipped: false) { rect in
-            let frame = NSRect(
-                x: rect.midX - pill.width / 2, y: rect.midY - pill.height / 2, width: pill.width, height: pill.height
+    /// What the icon shows: cache inside the island, an empty island, or cache being cleared.
+    enum IconState: CaseIterable {
+        case cleanable, clean, cleaning
+    }
+
+    /// The outline of the notch island with the cache inside it; when there is nothing to clear the island is
+    /// empty. A template image, so the system draws it dark or light with the menu bar and when highlighted.
+    static func menuBarIcon(_ state: IconState, accessibilityDescription: String) -> NSImage {
+        typealias Metrics = NotchTheme.MenuBarIcon
+        let image = NSImage(size: Metrics.canvas, flipped: false) { rect in
+            let island = Metrics.island
+            let inset = Metrics.line / 2
+            let outline = NSRect(
+                x: rect.midX - island.width / 2 + inset, y: rect.midY - island.height / 2 + inset,
+                width: island.width - Metrics.line, height: island.height - Metrics.line
             )
-            NSColor.black.setFill()
-            NSBezierPath(roundedRect: frame, xRadius: pill.height / 2, yRadius: pill.height / 2).fill()
+            NSColor.black.setStroke()
+            let path = islandPath(
+                in: outline, top: Metrics.islandTopRadius - inset, bottom: Metrics.islandBottomRadius - inset
+            )
+            path.lineWidth = Metrics.line
+            path.stroke()
+
+            guard state != .clean else { return true }
+            let cache = Metrics.cache
+            let bar = NSRect(
+                x: rect.midX - cache.width / 2, y: rect.midY - cache.height / 2, width: cache.width, height: cache.height
+            )
+            let alpha = state == .cleaning ? Metrics.cleaningOpacity : 1
+            NSColor.black.withAlphaComponent(alpha).setFill()
+            NSBezierPath(roundedRect: bar, xRadius: cache.height / 2, yRadius: cache.height / 2).fill()
             return true
         }
+        image.isTemplate = true
         image.accessibilityDescription = accessibilityDescription
         return image
+    }
+
+    /// A rounded rectangle whose top corners (`top`) and bottom corners (`bottom`) have different radii.
+    private static func islandPath(in rect: NSRect, top: CGFloat, bottom: CGFloat) -> NSBezierPath {
+        let path = NSBezierPath()
+        path.move(to: NSPoint(x: rect.minX + bottom, y: rect.minY))
+        path.line(to: NSPoint(x: rect.maxX - bottom, y: rect.minY))
+        path.appendArc(
+            withCenter: NSPoint(x: rect.maxX - bottom, y: rect.minY + bottom), radius: bottom, startAngle: 270, endAngle: 360
+        )
+        path.line(to: NSPoint(x: rect.maxX, y: rect.maxY - top))
+        path.appendArc(withCenter: NSPoint(x: rect.maxX - top, y: rect.maxY - top), radius: top, startAngle: 0, endAngle: 90)
+        path.line(to: NSPoint(x: rect.minX + top, y: rect.maxY))
+        path.appendArc(withCenter: NSPoint(x: rect.minX + top, y: rect.maxY - top), radius: top, startAngle: 90, endAngle: 180)
+        path.line(to: NSPoint(x: rect.minX, y: rect.minY + bottom))
+        path.appendArc(
+            withCenter: NSPoint(x: rect.minX + bottom, y: rect.minY + bottom), radius: bottom, startAngle: 180, endAngle: 270
+        )
+        path.close()
+        return path
+    }
+
+    /// Cleaning wins over the size: the bar dims while any editor is clearing, then the size decides.
+    static func iconState(totalBytes: Int64, isCleaning: Bool) -> IconState {
+        if isCleaning { return .cleaning }
+        return totalBytes > 0 ? .cleanable : .clean
+    }
+
+    private var isCleaning: Bool {
+        coordinator.isCleaningAll || coordinator.models.contains { $0.isWorking || $0.cleaningProgress != nil }
     }
 
     private func updateButton() {
         guard let button = statusItem.button else { return }
         let total = coordinator.totalCleanableBytes
         let name = AppEnvironment.displayName
+        let state = Self.iconState(totalBytes: total, isCleaning: isCleaning)
         let image = AppEnvironment.isSandbox
             ? NSImage(systemSymbolName: "testtube.2", accessibilityDescription: name)
-            : Self.islandIcon(accessibilityDescription: name)
+            : Self.menuBarIcon(state, accessibilityDescription: name)
         image?.isTemplate = true
         button.image = image
         // Same digits as the panel: monospaced, so the icon does not shift as the size changes.
@@ -79,10 +131,12 @@ final class StatusItemController: NSObject {
         button.setAccessibilityLabel("\(name), \(detail)")
     }
 
-    /// Re-runs whenever any editor's scan result changes, which is what `totalCleanableBytes` is built from.
+    /// Re-runs whenever any editor's scan result changes (what `totalCleanableBytes` is built from) or a clean
+    /// starts or ends.
     private func observeTotal() {
         withObservationTracking {
             _ = coordinator.totalCleanableBytes
+            _ = isCleaning
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.updateButton()

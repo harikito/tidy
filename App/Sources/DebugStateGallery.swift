@@ -210,7 +210,9 @@ private struct MenuBarIconSample: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Image(nsImage: StatusItemController.islandIcon(accessibilityDescription: "")).renderingMode(.template)
+            Image(nsImage: StatusItemController.menuBarIcon(
+                StatusItemController.iconState(totalBytes: totalBytes, isCleaning: false), accessibilityDescription: ""
+            )).renderingMode(.template)
             Text(StatusItemController.title(totalBytes: totalBytes, isSandbox: false))
                 .font(.system(size: NSFont.menuBarFont(ofSize: 0).pointSize).monospacedDigit())
         }

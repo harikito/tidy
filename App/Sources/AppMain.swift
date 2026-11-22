@@ -50,6 +50,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { await DebugSnapshot.run(in: directory, settings: settings) }
             return
         }
+        if let url = DebugMenuBarPreview.outputURL {
+            DebugMenuBarPreview.run(writingTo: url)
+            return
+        }
         if let directory = DebugStateGallery.outputDirectory {
             Task { await DebugStateGallery.run(in: directory, settings: settings) }
             return
