@@ -1,19 +1,22 @@
 import SwiftUI
 import AppCore
 
-/// Opens the welcome and About windows. The app is a menu bar agent with no scenes of its own, so plain
+/// Opens the welcome, settings and About windows. The app is a menu bar agent with no scenes of its own, so plain
 /// `NSWindow`s are the reliable way to show something at launch.
 @MainActor
 final class WindowPresenter: NSObject, NSWindowDelegate {
     private let welcome: WelcomeModel
+    private let settings: AppSettings
     private let access: CapCutAccessModel
     private let adobeAccess = AdobeAccessEntry.defaults()
     private let launchAtLogin: LaunchAtLoginModel
     private var welcomeWindow: NSWindow?
     private var aboutWindow: NSWindow?
+    private var settingsWindow: NSWindow?
 
-    init(welcome: WelcomeModel, access: CapCutAccessModel, launchAtLogin: LaunchAtLoginModel) {
+    init(welcome: WelcomeModel, settings: AppSettings, access: CapCutAccessModel, launchAtLogin: LaunchAtLoginModel) {
         self.welcome = welcome
+        self.settings = settings
         self.access = access
         self.launchAtLogin = launchAtLogin
     }
@@ -34,6 +37,16 @@ final class WindowPresenter: NSObject, NSWindowDelegate {
         bringToFront(welcomeWindow)
     }
 
+    func showSettings() {
+        if settingsWindow == nil {
+            let view = SettingsView(
+                settings: settings, launchAtLogin: launchAtLogin, access: access, adobeAccess: adobeAccess
+            )
+            settingsWindow = makeWindow(title: PanelText.settingsTitle, content: view)
+        }
+        bringToFront(settingsWindow)
+    }
+
     func showAbout() {
         if aboutWindow == nil {
             aboutWindow = makeWindow(title: "О программе", content: AboutView())
@@ -46,6 +59,8 @@ final class WindowPresenter: NSObject, NSWindowDelegate {
         if window === welcomeWindow {
             welcomeWindow = nil
             welcome.dismiss()
+        } else if window === settingsWindow {
+            settingsWindow = nil
         } else if window === aboutWindow {
             aboutWindow = nil
         }

@@ -26,7 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let settings = AppSettings()
     let welcome = WelcomeModel(store: UserDefaults.standard)
     let launchAtLogin = LaunchAtLoginModel(controller: SMAppServiceLoginItem())
-    lazy var windows = WindowPresenter(welcome: welcome, access: CapCutAccessModel(), launchAtLogin: launchAtLogin)
+    lazy var windows = WindowPresenter(welcome: welcome, settings: settings, access: CapCutAccessModel(), launchAtLogin: launchAtLogin)
     /// Shared by the menu bar and the notch panel, so the 80 ms throttle covers both.
     lazy var haptics: any HapticsProviding = ThrottledHaptics(
         performer: Self.hapticsPerformer, isEnabled: { [settings] in settings.hapticsEnabled }
