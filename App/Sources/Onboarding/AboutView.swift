@@ -2,6 +2,11 @@ import SwiftUI
 
 /// "О программе": icon, name, version, one line on what the app does.
 struct AboutView: View {
+    private var release: String {
+        let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
+        return "Релиз \(short)"
+    }
+
     private var version: String {
         let info = Bundle.main
         let short = info.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
@@ -20,7 +25,7 @@ struct AboutView: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 4)
-            Text("Релиз 2.0.0").font(.caption).foregroundStyle(.secondary)
+            Text(release).font(.caption).foregroundStyle(.secondary)
         }
         .padding(24)
         .frame(width: 320)

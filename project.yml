@@ -13,7 +13,7 @@ settings:
     # Where "Сообщить об ошибке…" sends the user: a mailto: or https:// address. Placeholder until the real one exists.
     FEEDBACK_URL: "mailto:harikito.dev@gmail.com"
     # Release version; Scripts/package-alpha.sh reads MARKETING_VERSION and overrides the build number with the git commit count.
-    MARKETING_VERSION: "2.0.0"
+    MARKETING_VERSION: "3.0.0"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.0"
     SWIFT_STRICT_CONCURRENCY: complete
