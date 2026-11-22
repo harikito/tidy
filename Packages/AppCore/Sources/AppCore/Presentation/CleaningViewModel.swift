@@ -172,7 +172,7 @@ public final class CleaningViewModel {
         diskSpaceProvider: any DiskSpaceProviding,
         undoWindow: Duration = .seconds(5),
         tickInterval: Duration = .seconds(1),
-        progressMinimumDuration: TimeInterval = 1.4,
+        progressMinimumDuration: TimeInterval = 1.1,
         freedNoticeDuration: Duration = .seconds(4),
         restoredNoticeDuration: Duration = .milliseconds(1500),
         undoRewindDuration: Duration = .milliseconds(250),

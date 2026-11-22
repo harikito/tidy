@@ -92,18 +92,18 @@ final class ProgressSmootherTests: XCTestCase {
     }
 
     func testLargeInstantCleaningNeverBeatsTheEasedMinimumAndReachesOne() {
-        var smoother = ProgressSmoother(minimumDuration: 1.4)
+        var smoother = ProgressSmoother(minimumDuration: 1.1)
         let frames = run(&smoother, target: { _ in 1 }, until: 2.5)
         for (t, shown) in frames {
-            XCTAssertLessThanOrEqual(shown, ProgressSmoother.ease(t / 1.4) + 1e-9, "t=\(t)")
+            XCTAssertLessThanOrEqual(shown, ProgressSmoother.ease(t / 1.1) + 1e-9, "t=\(t)")
         }
         let done = frames.first { $0.1 >= 1 }
-        XCTAssertGreaterThanOrEqual(done?.0 ?? 0, 1.4)
-        XCTAssertLessThan(done?.0 ?? 99, 1.8)
+        XCTAssertGreaterThanOrEqual(done?.0 ?? 0, 1.1)
+        XCTAssertLessThan(done?.0 ?? 99, 1.5)
     }
 
     func testRealProgressSlowerThanMinimumIsFollowedStrictly() {
-        var smoother = ProgressSmoother(minimumDuration: 1.4)
+        var smoother = ProgressSmoother(minimumDuration: 1.1)
         let real: (Double) -> Double = { min(1, $0 / 4) }
         let frames = run(&smoother, target: real, until: 4.5)
         for (t, shown) in frames { XCTAssertLessThanOrEqual(shown, real(t) + 1e-9, "t=\(t)") }
@@ -111,9 +111,9 @@ final class ProgressSmootherTests: XCTestCase {
     }
 
     func testSmallCleaningUsesShortMinimum() {
-        XCTAssertEqual(ProgressSmoother.minimumDuration(base: 1.4, totalBytes: 5_000_000), 0.7)
-        XCTAssertEqual(ProgressSmoother.minimumDuration(base: 1.4, totalBytes: 20_000_000), 1.4)
-        XCTAssertEqual(ProgressSmoother.minimumDuration(base: 1.4, totalBytes: 729_000_000), 1.4)
+        XCTAssertEqual(ProgressSmoother.minimumDuration(base: 1.1, totalBytes: 5_000_000), 0.7)
+        XCTAssertEqual(ProgressSmoother.minimumDuration(base: 1.1, totalBytes: 20_000_000), 1.1)
+        XCTAssertEqual(ProgressSmoother.minimumDuration(base: 1.1, totalBytes: 729_000_000), 1.1)
         XCTAssertEqual(ProgressSmoother.minimumDuration(base: 0.01, totalBytes: 1), 0.01, "tests keep their tiny value")
     }
 

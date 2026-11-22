@@ -32,7 +32,7 @@ public struct ProgressSmoother: Sendable {
         return t * t * (3 - 2 * t)
     }
 
-    public init(minimumDuration: TimeInterval = 1.4, catchUpRate: Double = 14) {
+    public init(minimumDuration: TimeInterval = 1.1, catchUpRate: Double = 14) {
         self.minimumDuration = max(0, minimumDuration)
         self.catchUpRate = catchUpRate
     }
