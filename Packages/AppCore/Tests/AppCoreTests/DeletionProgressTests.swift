@@ -75,11 +75,55 @@ final class ProgressSmootherTests: XCTestCase {
     func testInstantOperationStillTakesMinimumDuration() {
         var smoother = ProgressSmoother(minimumDuration: 0.7)
         let frames = run(&smoother, target: { _ in 1 }, until: 1.2)
-        for (t, shown) in frames { XCTAssertLessThanOrEqual(shown, t / 0.7 + 1e-9, "time cap at t=\(t)") }
+        for (t, shown) in frames { XCTAssertLessThanOrEqual(shown, ProgressSmoother.ease(t / 0.7) + 1e-9, "time cap at t=\(t)") }
         let done = frames.first { $0.1 >= 1 }
         XCTAssertNotNil(done)
         XCTAssertGreaterThanOrEqual(done?.0 ?? 0, 0.7)
         XCTAssertLessThan(done?.0 ?? 99, 1.0, "completes shortly after the minimum")
+    }
+
+    func testEaseInOutCapIsSlowAtBothEndsAndFastInTheMiddle() {
+        XCTAssertEqual(ProgressSmoother.ease(0), 0)
+        XCTAssertEqual(ProgressSmoother.ease(1), 1)
+        XCTAssertEqual(ProgressSmoother.ease(0.5), 0.5, accuracy: 1e-9)
+        XCTAssertLessThan(ProgressSmoother.ease(0.1), 0.1)
+        XCTAssertGreaterThan(ProgressSmoother.ease(0.9), 0.9)
+        XCTAssertGreaterThan(ProgressSmoother.ease(0.55) - ProgressSmoother.ease(0.45), 0.1)
+    }
+
+    func testLargeInstantCleaningNeverBeatsTheEasedMinimumAndReachesOne() {
+        var smoother = ProgressSmoother(minimumDuration: 1.4)
+        let frames = run(&smoother, target: { _ in 1 }, until: 2.5)
+        for (t, shown) in frames {
+            XCTAssertLessThanOrEqual(shown, ProgressSmoother.ease(t / 1.4) + 1e-9, "t=\(t)")
+        }
+        let done = frames.first { $0.1 >= 1 }
+        XCTAssertGreaterThanOrEqual(done?.0 ?? 0, 1.4)
+        XCTAssertLessThan(done?.0 ?? 99, 1.8)
+    }
+
+    func testRealProgressSlowerThanMinimumIsFollowedStrictly() {
+        var smoother = ProgressSmoother(minimumDuration: 1.4)
+        let real: (Double) -> Double = { min(1, $0 / 4) }
+        let frames = run(&smoother, target: real, until: 4.5)
+        for (t, shown) in frames { XCTAssertLessThanOrEqual(shown, real(t) + 1e-9, "t=\(t)") }
+        XCTAssertEqual(frames.last?.1 ?? 0, 1, accuracy: 1e-9)
+    }
+
+    func testSmallCleaningUsesShortMinimum() {
+        XCTAssertEqual(ProgressSmoother.minimumDuration(base: 1.4, totalBytes: 5_000_000), 0.7)
+        XCTAssertEqual(ProgressSmoother.minimumDuration(base: 1.4, totalBytes: 20_000_000), 1.4)
+        XCTAssertEqual(ProgressSmoother.minimumDuration(base: 1.4, totalBytes: 729_000_000), 1.4)
+        XCTAssertEqual(ProgressSmoother.minimumDuration(base: 0.01, totalBytes: 1), 0.01, "tests keep their tiny value")
+    }
+
+    func testFreedAmountKeepsTheTotalsUnit() {
+        XCTAssertEqual(SizeFormatter.string(fromBytes: 312_000_000, matching: 729_000_000), "312 МБ")
+        XCTAssertEqual(SizeFormatter.string(fromBytes: 729_000_000, matching: 729_000_000), SizeFormatter.string(fromBytes: 729_000_000))
+        XCTAssertEqual(SizeFormatter.string(fromBytes: 120_000_000, matching: 2_400_000_000), "0,1 ГБ")
+        XCTAssertEqual(SizeFormatter.string(fromBytes: 2_400_000_000, matching: 2_400_000_000), "2,4 ГБ")
+        XCTAssertEqual(SizeFormatter.string(fromBytes: 0, matching: 729_000_000), "0 МБ")
+        XCTAssertEqual(PanelText.cleaningOutOf(total: 729_000_000), "из 729 МБ")
     }
 
     func testStopsWhereRealProgressStops() {

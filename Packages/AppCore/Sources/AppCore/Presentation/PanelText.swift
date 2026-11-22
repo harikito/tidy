@@ -24,4 +24,13 @@ public enum PanelText {
 
     /// The two-click confirmation on the card, e.g. "Удалить 432 МБ?".
     public static func confirmShort(bytes: Int64) -> String { "Удалить \(SizeFormatter.string(fromBytes: bytes))?" }
+
+    /// Counter while cleaning: the big number is what is freed so far, this is the small "из 729 МБ" next to it.
+    public static func cleaningOutOf(total: Int64) -> String { "из \(SizeFormatter.string(fromBytes: total))" }
+    /// The big number while cleaning, in the unit of the total.
+    public static func cleaningFreed(bytes: Int64, total: Int64) -> String {
+        SizeFormatter.string(fromBytes: bytes, matching: total)
+    }
+    /// Shown before the first real progress, while the files are being prepared.
+    public static let cleaningPreparing = "Очищаем…"
 }

@@ -135,6 +135,9 @@ public final class CleaningViewModel {
     @ObservationIgnored private var undoDeadline: ContinuousClock.Instant?
     @ObservationIgnored private var undoExpiredWhileUndoing = false
     @ObservationIgnored private let progressMinimumDuration: TimeInterval
+    /// Set by the UI from the system "Reduce Motion": the freed amount then updates at most 4 times a second
+    /// instead of 20.
+    @ObservationIgnored public var prefersReducedMotion = false
     @ObservationIgnored private var realStagingFraction: Double = 0
     @ObservationIgnored private var rescanRequested = false
     @ObservationIgnored private var progressListener: Task<Void, Never>?
@@ -169,7 +172,7 @@ public final class CleaningViewModel {
         diskSpaceProvider: any DiskSpaceProviding,
         undoWindow: Duration = .seconds(5),
         tickInterval: Duration = .seconds(1),
-        progressMinimumDuration: TimeInterval = 0.7,
+        progressMinimumDuration: TimeInterval = 1.4,
         freedNoticeDuration: Duration = .seconds(4),
         restoredNoticeDuration: Duration = .milliseconds(1500),
         undoRewindDuration: Duration = .milliseconds(250),
@@ -554,7 +557,7 @@ public final class CleaningViewModel {
         realStagingFraction = 0
         cleaningProgress = CleaningProgress(stage: .freeing, fraction: 0, totalBytes: plan.totalBytes)
         cleaningStage.send(.progressStarted)
-        let display = Task { await self.followStagingProgress() }
+        let display = Task { await self.followStagingProgress(totalBytes: plan.totalBytes) }
         do {
             let receipt = try await service.stage(plan: plan)
             realStagingFraction = 1
@@ -581,13 +584,23 @@ public final class CleaningViewModel {
     }
 
     /// Steps the displayed fill toward the real staging progress (see `ProgressSmoother`) until it is full.
-    private func followStagingProgress() async {
-        var smoother = ProgressSmoother(minimumDuration: progressMinimumDuration)
+    /// The fill is published about 20 times a second (4 with Reduce Motion), so the freed amount next to
+    /// it does not flicker; the last value (1) is always published.
+    private func followStagingProgress(totalBytes: Int64) async {
+        var smoother = ProgressSmoother(
+            minimumDuration: ProgressSmoother.minimumDuration(base: progressMinimumDuration, totalBytes: totalBytes)
+        )
+        var lastPublish = -TimeInterval.infinity
         while !Task.isCancelled {
-            let shown = smoother.step(target: realStagingFraction, now: ProcessInfo.processInfo.systemUptime)
-            if cleaningProgress?.fraction != shown { cleaningProgress?.fraction = shown }
+            let now = ProcessInfo.processInfo.systemUptime
+            let shown = smoother.step(target: realStagingFraction, now: now)
+            let interval: TimeInterval = prefersReducedMotion ? 0.25 : 0.05
+            if smoother.isComplete || now - lastPublish >= interval - 0.005 {
+                lastPublish = now
+                if cleaningProgress?.fraction != shown { cleaningProgress?.fraction = shown }
+            }
             if smoother.isComplete { return }
-            try? await Task.sleep(for: .milliseconds(8))
+            try? await Task.sleep(for: .milliseconds(prefersReducedMotion ? 50 : 25))
         }
     }
 
