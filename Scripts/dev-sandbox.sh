@@ -1,17 +1,18 @@
 #!/bin/bash
 # Sandbox for testing cleaning safely: an APFS clone of the real CapCut data that the Debug build points at.
 #
-#   Scripts/dev-sandbox.sh setup    clone the real data into ~/capcut-sandbox-data (replaces an older sandbox)
+#   Scripts/dev-sandbox.sh setup    clone the real data, except Projects, into ~/capcut-sandbox-data (replaces an older sandbox)
 #   Scripts/dev-sandbox.sh reset    same as setup: throw the sandbox away (fake files too) and clone again
 #   Scripts/dev-sandbox.sh fill     add ~700 MB of fake cache (random 5 MB files) inside the sandbox's Cache
 #   Scripts/dev-sandbox.sh run      build Debug and run it on the sandbox (marked "SANDBOX" in the UI)
 #                                   e.g. APP_DEBUG_PANEL_SIZE=360x300 Scripts/dev-sandbox.sh run  (panel size, 280-420 x 240-440)
 #   Scripts/dev-sandbox.sh status   sizes of the sandbox and of the real data; changes nothing
 #
-# The real data is only ever read (cp is its source). The only thing this script deletes is the sandbox
-# folder, and only after it is checked to be exactly ~/capcut-sandbox-data, a real folder (not a symlink),
-# owned by you and created by this script; `fill` writes only inside its Cache folder. No paths are taken
-# from arguments or the environment.
+# The real data is only ever read (cp is its source); its Projects folder is never read or copied, only
+# skipped by name. The only thing this script removes is the sandbox folder: it is moved to the macOS Trash
+# by Finder, never deleted outright, and only after it is checked to be exactly ~/capcut-sandbox-data, a
+# real folder (not a symlink), owned by you and created by this script; `fill` writes only inside its Cache
+# folder. No paths are taken from arguments or the environment.
 set -euo pipefail
 
 usage() {
@@ -66,8 +67,18 @@ remove_old_sandbox() {
     check_sandbox_path
     [ -e "$SANDBOX" ] || return 0
     require_own_sandbox
-    echo "Removing old sandbox $EXPECTED_SANDBOX"
-    rm -rf -- "$EXPECTED_SANDBOX"
+    echo "Moving old sandbox $EXPECTED_SANDBOX to the Trash"
+    # The path goes to AppleScript as an argument, never spliced into the script text.
+    if ! osascript - "$EXPECTED_SANDBOX" >/dev/null <<'APPLESCRIPT'
+on run argv
+    set sandboxItem to POSIX file (item 1 of argv) as alias
+    tell application "Finder" to delete sandboxItem
+end run
+APPLESCRIPT
+    then
+        fail "could not move $EXPECTED_SANDBOX to the Trash; delete it yourself in Finder, then run setup again"
+    fi
+    [ ! -e "$SANDBOX" ] || fail "$EXPECTED_SANDBOX is still there; delete it yourself in Finder, then run setup again"
 }
 
 setup() {
@@ -79,10 +90,24 @@ setup() {
     remove_old_sandbox
     check_sandbox_path
     [ ! -e "$SANDBOX" ] || fail "$SANDBOX still exists after removal"
-    echo "Cloning (APFS clone, no extra disk space) $REAL_DATA -> $SANDBOX"
-    # -c: clonefile(2). Fails instead of making a full copy when cloning is not possible.
-    cp -c -R "$REAL_DATA" "$SANDBOX" || fail "APFS clone failed (is the home folder on APFS?)"
+    echo "Cloning (APFS clone, no extra disk space) $REAL_DATA -> $SANDBOX, except Projects"
+    mkdir "$SANDBOX"
     date "+created %Y-%m-%d %H:%M:%S by Scripts/dev-sandbox.sh" > "$SANDBOX/$MARKER"
+    # Only the top level of User Data is listed. Projects (any letter case) is skipped by name:
+    # never read, listed or copied (CLAUDE.md, rule 9).
+    local entry name
+    shopt -s dotglob nullglob
+    for entry in "$REAL_DATA"/*; do
+        name="$(basename "$entry")"
+        if [ "$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]')" = "projects" ]; then
+            continue
+        fi
+        [ ! -L "$entry" ] || { echo "  skipping symlink $name"; continue; }
+        # -c: clonefile(2). Fails instead of making a full copy when cloning is not possible.
+        cp -c -R "$entry" "$SANDBOX/" || fail "APFS clone of $name failed (is the home folder on APFS?)"
+    done
+    shopt -u dotglob nullglob
+    [ ! -e "$SANDBOX/Projects" ] || fail "Projects ended up in the sandbox, stopping"
     status
 }
 
