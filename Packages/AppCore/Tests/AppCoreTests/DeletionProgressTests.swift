@@ -56,6 +56,12 @@ final class DeletionProgressModelTests: XCTestCase {
 }
 
 final class ProgressSmootherTests: XCTestCase {
+    /// Expected text below is Russian: look it up in `ru` whatever the language of this Mac.
+    override func setUp() {
+        super.setUp()
+        L10n.pinLanguage("ru")
+    }
+
     private func run(_ smoother: inout ProgressSmoother, target: (Double) -> Double, until end: Double) -> [(Double, Double)] {
         stride(from: 0, through: end, by: 1.0 / 120).map { t in (t, smoother.step(target: target(t), now: t)) }
     }

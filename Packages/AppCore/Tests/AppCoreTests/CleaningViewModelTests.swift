@@ -70,6 +70,12 @@ private enum Scans {
 
 @MainActor
 final class CleaningViewModelTests: XCTestCase {
+    /// Expected text below is Russian: look it up in `ru` whatever the language of this Mac.
+    override func setUp() {
+        super.setUp()
+        L10n.pinLanguage("ru")
+    }
+
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
     private func tempFolder() throws -> URL {
@@ -589,6 +595,12 @@ final class CleaningViewModelTests: XCTestCase {
 }
 
 final class CleaningProgressTextTests: XCTestCase {
+    /// Expected text below is Russian: look it up in `ru` whatever the language of this Mac.
+    override func setUp() {
+        super.setUp()
+        L10n.pinLanguage("ru")
+    }
+
     func testTexts() {
         XCTAssertEqual(CleaningProgress(stage: .freeing, fraction: 0.35, totalBytes: 432_000_000).text, "Освобождено 151 МБ из 432 МБ")
         XCTAssertEqual(CleaningProgress(stage: .done, fraction: 1, totalBytes: 432_000_000).text, "Готово: освобождено 432 МБ")

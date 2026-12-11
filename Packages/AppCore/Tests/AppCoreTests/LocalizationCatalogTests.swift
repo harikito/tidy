@@ -6,6 +6,12 @@ import XCTest
 /// from its catalog, would show the user `panel.allClean.title` instead of text. Reads the catalog and source files
 /// of this repository only; no user folder is touched.
 final class LocalizationCatalogTests: XCTestCase {
+    /// Expected text below is Russian: look it up in `ru` whatever the language of this Mac.
+    override func setUp() {
+        super.setUp()
+        L10n.pinLanguage("ru")
+    }
+
     private static let repoRoot = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent() // AppCoreTests
         .deletingLastPathComponent() // Tests

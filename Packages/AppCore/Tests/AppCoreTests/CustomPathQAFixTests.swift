@@ -168,6 +168,12 @@ final class CustomPathQAFixTests: XCTestCase {
 
 @MainActor
 final class ProjectRowTests: XCTestCase {
+    /// Expected text below is Russian: look it up in `ru` whatever the language of this Mac.
+    override func setUp() {
+        super.setUp()
+        L10n.pinLanguage("ru")
+    }
+
     func testZeroSizedProjectIsShownAsUntouchable() throws {
         XCTAssertEqual(CleaningViewModel.projectSizeText(allocatedBytes: 0), "Не трогаем")
         XCTAssertNotEqual(CleaningViewModel.projectSizeText(allocatedBytes: 2_000_000), "Не трогаем")

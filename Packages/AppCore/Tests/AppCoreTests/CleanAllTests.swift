@@ -16,6 +16,12 @@ private struct FakeDisk: DiskSpaceProviding {
 /// shortened to a fraction of a second; real user folders are never touched.
 @MainActor
 final class CleanAllTests: XCTestCase {
+    /// Expected text below is Russian: look it up in `ru` whatever the language of this Mac.
+    override func setUp() {
+        super.setUp()
+        L10n.pinLanguage("ru")
+    }
+
     private var home = URL(fileURLWithPath: NSTemporaryDirectory())
     private let fileManager = FileManager.default
 

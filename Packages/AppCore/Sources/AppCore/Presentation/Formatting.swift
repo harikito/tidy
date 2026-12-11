@@ -2,9 +2,9 @@ import Foundation
 
 /// Sizes the way Finder shows them (decimal units), in Russian: "512 КБ", "5,2 МБ", "1,5 ГБ".
 public enum SizeFormatter {
-    private static let units = [
-        L10n.string("size.unit.kb"), L10n.string("size.unit.mb"), L10n.string("size.unit.gb"), L10n.string("size.unit.tb"),
-    ]
+    private static var units: [String] {
+        [L10n.string("size.unit.kb"), L10n.string("size.unit.mb"), L10n.string("size.unit.gb"), L10n.string("size.unit.tb")]
+    }
 
     public static func string(fromBytes bytes: Int64) -> String {
         guard bytes >= 1000 else { return L10n.string("size.bytes \(max(bytes, 0))") }

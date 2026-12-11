@@ -2,6 +2,12 @@ import XCTest
 @testable import AppCore
 
 final class FormattingTests: XCTestCase {
+    /// Expected text below is Russian: look it up in `ru` whatever the language of this Mac.
+    override func setUp() {
+        super.setUp()
+        L10n.pinLanguage("ru")
+    }
+
     func testSizesUseDecimalUnitsAndRussianLabels() {
         let cases: [(Int64, String)] = [
             (0, "0 Б"),

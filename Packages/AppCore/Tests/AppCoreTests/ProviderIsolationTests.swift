@@ -53,6 +53,12 @@ private enum DeclaredOnly: CacheRootDeclaring {
 /// from static declarations, not from whatever a provider instance reports. Temporary folders only.
 @MainActor
 final class ProviderIsolationTests: XCTestCase {
+    /// Expected text below is Russian: look it up in `ru` whatever the language of this Mac.
+    override func setUp() {
+        super.setUp()
+        L10n.pinLanguage("ru")
+    }
+
     private var base = URL(fileURLWithPath: NSTemporaryDirectory())
     private let fileManager = FileManager.default
 

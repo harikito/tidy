@@ -9,6 +9,12 @@ private struct NothingRunning: RunningAppChecking {
 /// symlink-safe moves, metadata-preserving undo and the stale reservoir purge.
 /// Everything lives under a fresh temporary folder; no real user path is ever touched.
 final class CleaningHardeningTests: XCTestCase {
+    /// Expected text below is Russian: look it up in `ru` whatever the language of this Mac.
+    override func setUp() {
+        super.setUp()
+        L10n.pinLanguage("ru")
+    }
+
     private var base = URL(fileURLWithPath: NSTemporaryDirectory())
     private var userData: URL { base.appendingPathComponent("User Data", isDirectory: true) }
     private var cache: URL { userData.appendingPathComponent("Cache", isDirectory: true) }

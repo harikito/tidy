@@ -64,6 +64,12 @@ final class DiagnosticsRedactorTests: XCTestCase {
 }
 
 final class DiagnosticsReportTests: XCTestCase {
+    /// Expected text below is Russian: look it up in `ru` whatever the language of this Mac.
+    override func setUp() {
+        super.setUp()
+        L10n.pinLanguage("ru")
+    }
+
     private func snapshot(journal: [String] = []) -> DiagnosticsSnapshot {
         DiagnosticsSnapshot(
             appName: "App", appVersion: "0.1.0", appBuild: "1", macOSVersion: "14.5", macModel: "Mac14,2",
@@ -159,6 +165,12 @@ final class JournalTailTests: XCTestCase {
 }
 
 final class FeedbackLinkTests: XCTestCase {
+    /// Expected text below is Russian: look it up in `ru` whatever the language of this Mac.
+    override func setUp() {
+        super.setUp()
+        L10n.pinLanguage("ru")
+    }
+
     func testMailtoWithEncodedSubjectAndBody() throws {
         let url = try XCTUnwrap(FeedbackLink.url(base: "mailto:a@b.co", subject: "Ошибка & сбой", body: "line1\nline2+3"))
         let text = url.absoluteString

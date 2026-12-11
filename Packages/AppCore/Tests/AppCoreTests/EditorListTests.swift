@@ -13,6 +13,12 @@ private struct FakeDisk: DiskSpaceProviding {
 /// CapCut `User Data` and fake Adobe folders.
 @MainActor
 final class EditorListTests: XCTestCase {
+    /// Expected text below is Russian: look it up in `ru` whatever the language of this Mac.
+    override func setUp() {
+        super.setUp()
+        L10n.pinLanguage("ru")
+    }
+
     private var home = URL(fileURLWithPath: NSTemporaryDirectory())
     private let fileManager = FileManager.default
 
