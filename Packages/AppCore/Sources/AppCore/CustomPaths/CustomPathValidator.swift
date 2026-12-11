@@ -42,16 +42,10 @@ public struct CustomPathValidator: Sendable {
     public let home: URL
     /// Cache roots already in use (built-in and previously added custom ones).
     public let reservedRoots: [URL]
-    private let temporaryDirectory: URL
 
-    /// - Parameter temporaryDirectory: everything strictly inside it is accepted (test fixtures live there).
-    public init(
-        home: URL = CacheRootAllowlist.accountHomeDirectory, reservedRoots: [URL] = [],
-        temporaryDirectory: URL = FileManager.default.temporaryDirectory
-    ) {
+    public init(home: URL = CacheRootAllowlist.accountHomeDirectory, reservedRoots: [URL] = []) {
         self.home = home
         self.reservedRoots = reservedRoots
-        self.temporaryDirectory = temporaryDirectory
     }
 
     /// The resolved folder to use as the cache root, or the reason it was refused.
@@ -85,8 +79,8 @@ public struct CustomPathValidator: Sendable {
     // MARK: - Private
 
     /// `nil` when `components` (resolved) is an acceptable place for a cache root. Only the account's home
-    /// folder, a disk under `/Volumes` and the temporary folder qualify; every other top-level folder is
-    /// refused, so odd prefixes (`/.nofollow`, `/.vol`) cannot slip past the checks below.
+    /// folder and a disk under `/Volumes` qualify (in Debug builds and tests also the temporary folder);
+    /// every other top-level folder is refused, so odd prefixes (`/.nofollow`, `/.vol`) cannot slip past the checks below.
     private func locationRejection(of components: [String]) -> CustomPathRejection? {
         guard components.count >= 2 else { return .systemDirectory }
         let lowered = components.map { $0.lowercased() }
@@ -102,9 +96,13 @@ public struct CustomPathValidator: Sendable {
             return nil
         }
 
-        // The per-user temporary folder is where test fixtures live; everything strictly inside it is fine.
-        let temp = temporaryDirectory.resolvingSymlinksInPath().standardizedFileURL.pathComponents.map { $0.lowercased() }
+        #if DEBUG
+        // Debug builds and tests only, never compiled into Release: the per-user temporary folder is where test
+        // fixtures live; everything strictly inside it is fine.
+        let temp = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().standardizedFileURL.pathComponents
+            .map { $0.lowercased() }
         if lowered.count > temp.count, Array(lowered.prefix(temp.count)) == temp { return nil }
+        #endif
 
         guard lowered[1] == "volumes" else { return .systemDirectory }
         switch components.count {
