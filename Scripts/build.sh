@@ -5,6 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=lib/finalize-app.sh
 source Scripts/lib/finalize-app.sh
+# shellcheck source=lib/move-to-trash.sh
+source Scripts/lib/move-to-trash.sh
 
 # Fall back to a user-level Xcode if xcode-select points at Command Line Tools.
 if ! xcodebuild -version >/dev/null 2>&1; then
@@ -31,23 +33,8 @@ fi
 
 APP_DST="build/$(basename "$APP_SRC")"
 # Only ever replaces the copy this script made inside ./build. The old copy goes to the macOS Trash via Finder,
-# never deleted outright; the path is passed to AppleScript as an argument, never spliced into the script text.
-if [ -e "$APP_DST" ] || [ -L "$APP_DST" ]; then
-    if ! osascript - "$PWD/$APP_DST" >/dev/null <<'APPLESCRIPT'
-on run argv
-    set oldApp to POSIX file (item 1 of argv) as alias
-    tell application "Finder" to delete oldApp
-end run
-APPLESCRIPT
-    then
-        echo "error: could not move the old build $APP_DST to the Trash; delete it yourself in Finder, then run again" >&2
-        exit 1
-    fi
-    if [ -e "$APP_DST" ] || [ -L "$APP_DST" ]; then
-        echo "error: the old build $APP_DST is still there; delete it yourself in Finder, then run again" >&2
-        exit 1
-    fi
-fi
+# never deleted outright (see lib/move-to-trash.sh).
+move_to_trash "$APP_DST" "build"
 cp -R "$APP_SRC" "$APP_DST"
 
 finalize_app "$APP_DST"
@@ -58,6 +45,7 @@ echo "Built: $APP_DST"
 # The zip is ad-hoc signed, not notarized: a browser/AirDrop download still gets a quarantine flag.
 VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_DST/Contents/Info.plist")
 ZIP="build/Tidy-v$VERSION.zip"
-rm -f "$ZIP"
+# The previous zip of the same version goes to the Trash too, never deleted outright.
+move_to_trash "$ZIP" "zip"
 ditto -c -k --keepParent --norsrc --noextattr "$APP_DST" "$ZIP"
 echo "Packaged: $ZIP"

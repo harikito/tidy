@@ -12,6 +12,8 @@ if [ $# -lt 2 ] || [ $# -gt 3 ]; then
 fi
 
 cd "$(dirname "$0")/.."
+# shellcheck source=lib/move-to-trash.sh
+source Scripts/lib/move-to-trash.sh
 APP="${1%/}"
 DMG="$2"
 APP_NAME=$(basename "$APP")
@@ -29,8 +31,8 @@ ditto --norsrc --noextattr "$APP" "$SRC/$APP_NAME"
 mkdir -p "$(dirname "$DMG")"
 trap 'hdiutil detach "$WORK/verify" -quiet 2>/dev/null || true' EXIT
 
-# create-dmg refuses to overwrite; the previous build artifact is regenerated, so drop that single file.
-rm -f "$DMG"
+# create-dmg refuses to overwrite; the previous build artifact is regenerated, so move that single file to the Trash.
+move_to_trash "$DMG" "disk image"
 
 if command -v create-dmg >/dev/null 2>&1; then
     mkdir -p "$WORK/bg"
