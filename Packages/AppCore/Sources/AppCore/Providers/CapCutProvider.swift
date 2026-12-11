@@ -24,7 +24,7 @@ public enum CapCutCachePolicy {
     ]
 
     /// Short warnings shown next to safe folders whose content costs a noticeable re-download.
-    public static let notes: [String: String] = ["effect": L10n.string("capcut.note.effect")]
+    public static var notes: [String: String] { ["effect": L10n.string("capcut.note.effect")] }
 
     /// Folders that belong to project data (cloud drafts, import state). Never cleaned.
     public static let protectedNames: Set<String> = ["clouddraft", "importcache3"]
