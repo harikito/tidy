@@ -40,20 +40,22 @@ finalize_app() {
     fi
 
     # Localized text: the app's own catalog and AppCore's resource bundle (Bundle.module) must both ship a compiled
-    # Russian table, or the UI shows keys like panel.allClean.title. `swift test` cannot see the packaged .app.
-    local table count
-    for table in "$app/Contents/Resources/ru.lproj/Localizable.strings" \
-        "$app/Contents/Resources/AppCore_AppCore.bundle/Contents/Resources/ru.lproj/Localizable.strings"; do
-        if [ ! -f "$table" ]; then
-            echo "error: compiled string table missing: ${table#"$app"/}" >&2
-            return 1
-        fi
-        count=$(plutil -p "$table" | grep -c '=>' || true)
-        if [ "$count" -eq 0 ]; then
-            echo "error: compiled string table is empty: ${table#"$app"/}" >&2
-            return 1
-        fi
-        echo "Strings OK: ${table#"$app"/} ($count keys)"
+    # English and Russian table, or the UI shows keys like panel.allClean.title. `swift test` cannot see the .app.
+    local table count language
+    for language in en ru; do
+        for table in "$app/Contents/Resources/$language.lproj/Localizable.strings" \
+            "$app/Contents/Resources/AppCore_AppCore.bundle/Contents/Resources/$language.lproj/Localizable.strings"; do
+            if [ ! -f "$table" ]; then
+                echo "error: compiled string table missing: ${table#"$app"/}" >&2
+                return 1
+            fi
+            count=$(plutil -p "$table" | grep -c '=>' || true)
+            if [ "$count" -eq 0 ]; then
+                echo "error: compiled string table is empty: ${table#"$app"/}" >&2
+                return 1
+            fi
+            echo "Strings OK: ${table#"$app"/} ($count keys)"
+        done
     done
 
     # Quarantine/provenance/resource-fork leftovers invalidate the signature once the app is zipped.
