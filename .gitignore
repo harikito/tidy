@@ -18,6 +18,8 @@ dist/
 
 # Promo video project (not part of the app)
 promo-video/
+assets/promo-video.MP4
+video-script/
 
 # Secrets and signing material
 .env
