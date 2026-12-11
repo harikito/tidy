@@ -83,6 +83,21 @@ final class LocalizationCatalogTests: XCTestCase {
         XCTAssertEqual(L10n.string("panel.confirm.short \("432 МБ")"), "Удалить 432 МБ?")
         XCTAssertEqual(L10n.string("panel.untouched \(3) \("1 ГБ")"), "Не трогаем: 3 · 1 ГБ")
         XCTAssertEqual(SizeFormatter.string(fromBytes: 1_500_000_000), "1,5 ГБ")
+        let line = L10n.string("diagnostics.scan.category \("prerender") \("safeToClear") \(2) \("1 МБ")")
+        XCTAssertEqual(line, "- prerender: safeToClear, 2 файла, 1 МБ")
+    }
+
+    func testRussianPluralsPickTheRightForm() {
+        let ages = [1, 2, 5, 11, 21, 22, 25].map { L10n.string("project.age.days \($0)") }
+        XCTAssertEqual(ages, [
+            "не открывался 1 день", "не открывался 2 дня", "не открывался 5 дней", "не открывался 11 дней",
+            "не открывался 21 день", "не открывался 22 дня", "не открывался 25 дней",
+        ])
+        let files = [1, 3, 5].map { L10n.string("diagnostics.scan.category \("effect") \("safeToClear") \($0) \("1 МБ")") }
+        XCTAssertEqual(files, [
+            "- effect: safeToClear, 1 файл, 1 МБ", "- effect: safeToClear, 3 файла, 1 МБ",
+            "- effect: safeToClear, 5 файлов, 1 МБ",
+        ])
     }
 
     func testAppCoreLooksUpEnglishTextInItsBundle() {

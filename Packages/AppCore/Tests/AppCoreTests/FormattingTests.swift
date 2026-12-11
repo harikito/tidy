@@ -34,8 +34,8 @@ final class FormattingTests: XCTestCase {
     func testProjectAge() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let day: TimeInterval = 86_400
-        XCTAssertEqual(ProjectAgeFormatter.string(lastModified: now.addingTimeInterval(-3.5 * day), now: now), "не открывался 3 дн.")
-        XCTAssertEqual(ProjectAgeFormatter.string(lastModified: now.addingTimeInterval(-1 * day), now: now), "не открывался 1 дн.")
+        XCTAssertEqual(ProjectAgeFormatter.string(lastModified: now.addingTimeInterval(-3.5 * day), now: now), "не открывался 3 дня")
+        XCTAssertEqual(ProjectAgeFormatter.string(lastModified: now.addingTimeInterval(-1 * day), now: now), "не открывался 1 день")
         XCTAssertEqual(ProjectAgeFormatter.string(lastModified: now.addingTimeInterval(-7_200), now: now), "открывался сегодня")
         XCTAssertEqual(ProjectAgeFormatter.string(lastModified: now.addingTimeInterval(3_600), now: now), "открывался сегодня")
         XCTAssertEqual(ProjectAgeFormatter.string(lastModified: nil, now: now), "дата неизвестна")

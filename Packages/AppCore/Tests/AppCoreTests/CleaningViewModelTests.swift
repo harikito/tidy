@@ -254,7 +254,7 @@ final class CleaningViewModelTests: XCTestCase {
         await model.panelDidAppear()
         XCTAssertEqual(model.diskSpace?.text, "Свободно 250,0 ГБ из 1,0 ТБ")
         XCTAssertEqual(model.projectRows.map(\.name), ["0726"])
-        XCTAssertEqual(model.projectRows.first?.ageText, "не открывался 10 дн.")
+        XCTAssertEqual(model.projectRows.first?.ageText, "не открывался 10 дней")
         XCTAssertEqual(model.projectRows.first?.sizeText, "1,6 МБ")
     }
 
