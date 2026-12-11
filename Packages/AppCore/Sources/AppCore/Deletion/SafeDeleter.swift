@@ -92,6 +92,10 @@ public actor SafeDeleter {
     /// moved it throws `.nothingStaged`. Reports progress after every item and yields between items, so
     /// `cancelStaging()` can stop it; a cancelled stage moves every item back before throwing.
     public func stage(_ plan: DeletionPlan) async throws -> DeletionReceipt {
+        try await journalingRefusals("stage", location: plan.location) { try await stageChecked(plan) }
+    }
+
+    private func stageChecked(_ plan: DeletionPlan) async throws -> DeletionReceipt {
         let location = plan.location
         guard !plan.items.isEmpty else { throw DeletionError.nothingToDelete }
         guard stagingPendingURL == nil else { throw DeletionError.stagingInProgress }
@@ -153,7 +157,7 @@ public actor SafeDeleter {
                 operation: .error, location: location.displayName,
                 detail: cancelled ? "stage cancelled, items restored" : "stage failed: \(error)"
             ))
-            throw error
+            throw AlreadyJournaled(underlying: error)
         }
         progressContinuation.yield(tracker.finish(.staged))
 
@@ -205,6 +209,12 @@ public actor SafeDeleter {
     /// Moves every staged item back to exactly where it came from (a rename, so dates, permissions and
     /// extended attributes are kept). Refuses to overwrite anything; all-or-nothing.
     public func undo(_ receipt: DeletionReceipt) async throws {
+        try await journalingRefusals("undo", location: receipt.location, receiptID: receipt.id) {
+            try undoChecked(receipt)
+        }
+    }
+
+    private func undoChecked(_ receipt: DeletionReceipt) throws {
         var stored = try pendingReceipt(receipt.id)
         guard !isRunning(stored.location) else { throw DeletionError.appRunning }
         guard trustedRoot(stored.location) != nil else { throw DeletionError.invalidLocation(stored.location.rootURL) }
@@ -238,7 +248,7 @@ public actor SafeDeleter {
                 operation: .error, location: stored.location.displayName, receiptID: stored.id,
                 detail: "undo failed: \(error)"
             ))
-            throw DeletionError.restoreFailed(stored.pendingURL, error.localizedDescription)
+            throw AlreadyJournaled(underlying: DeletionError.restoreFailed(stored.pendingURL, error.localizedDescription))
         }
 
         cancelScheduledCommit(stored.id)
@@ -257,8 +267,10 @@ public actor SafeDeleter {
 
     /// Permanently deletes the `.pending-<uuid>` folder created by `stage`. The only step that destroys data.
     public func commit(_ receipt: DeletionReceipt) async throws {
-        _ = try pendingReceipt(receipt.id)
-        try commitStored(receipt.id)
+        try await journalingRefusals("commit", location: receipt.location, receiptID: receipt.id) {
+            _ = try pendingReceipt(receipt.id)
+            try commitStored(receipt.id)
+        }
     }
 
     public func receipt(for id: UUID) -> DeletionReceipt? { receipts[id] }
@@ -369,7 +381,7 @@ public actor SafeDeleter {
             journal.record(.init(
                 operation: .reject, location: location.displayName, paths: [item.url.path], detail: reason.rawValue
             ))
-            guard reason == .missing else { throw DeletionError.planRejected(item.url, reason) }
+            guard reason == .missing else { throw AlreadyJournaled(underlying: DeletionError.planRejected(item.url, reason)) }
             skipped.append(SkippedItem(url: item.url, allocatedBytes: item.allocatedBytes, reason: reason.rawValue))
         }
         return (movable, skipped)
@@ -396,7 +408,12 @@ public actor SafeDeleter {
     private func runScheduledCommit(_ id: UUID) {
         defer { scheduledCommits[id] = nil }
         guard receipts[id]?.status == .pending else { return }
-        try? commitStored(id)
+        do { try commitStored(id) } catch {
+            // Auto-commit has no caller to tell; a refusal not journaled yet is written here.
+            if !(error is AlreadyJournaled), let stored = receipts[id] {
+                recordRefusal(error, operation: "commit", location: stored.location, receiptID: id)
+            }
+        }
     }
 
     /// Deletes the pending folder of a stored, still-pending receipt after re-checking where it lives.
@@ -450,7 +467,9 @@ public actor SafeDeleter {
                 operation: .error, location: stored.location.displayName, receiptID: id,
                 paths: failures.map(\.path), bytes: freed, detail: "commit incomplete, left in \(pending.path)"
             ))
-            throw DeletionError.commitFailed(stored.pendingURL, "\(failures.count) item(s) could not be removed")
+            throw AlreadyJournaled(
+                underlying: DeletionError.commitFailed(stored.pendingURL, "\(failures.count) item(s) could not be removed")
+            )
         }
         Self.removeIfEmpty(pending)
         stored.status = .committed
@@ -461,7 +480,45 @@ public actor SafeDeleter {
             paths: stored.items.map(\.originalURL.path), bytes: freed
         ))
     }
+}
 
+// MARK: - Refusal journaling
+
+extension SafeDeleter {
+    /// Marks an error whose refusal or failure is already in the journal, so `journalingRefusals` does not
+    /// write it twice. Never leaves the deleter: the public methods rethrow `underlying`.
+    private struct AlreadyJournaled: Error {
+        let underlying: any Error
+    }
+
+    /// Runs a public `stage` / `undo` / `commit` body and journals every `DeletionError` it throws (rule 5),
+    /// once: errors already journaled where they were raised are only unwrapped. The error itself is rethrown
+    /// unchanged, so checks, their order and what callers see stay the same.
+    private func journalingRefusals<T>(
+        _ operation: String, location: CacheLocation, receiptID: UUID? = nil, _ body: () async throws -> T
+    ) async throws -> T {
+        do {
+            return try await body()
+        } catch let journaled as AlreadyJournaled {
+            throw journaled.underlying
+        } catch {
+            recordRefusal(error, operation: operation, location: location, receiptID: receiptID)
+            throw error
+        }
+    }
+
+    private func recordRefusal(_ error: any Error, operation: String, location: CacheLocation, receiptID: UUID?) {
+        let (reason, paths) = (error as? DeletionError)?.journalSummary ?? ("\(error)", [])
+        journal.record(.init(
+            operation: .reject, location: location.displayName, receiptID: receiptID, paths: paths,
+            detail: "\(operation): \(reason)"
+        ))
+    }
+}
+
+// MARK: - File helpers
+
+extension SafeDeleter {
     /// Removes each URL and returns the bytes that really left plus the URLs that could not be removed.
     /// For a partly removed folder, what is left is measured and subtracted. `expectedBytes` (the scan's
     /// size) is used for a single item when given; otherwise each item is measured before removal.
@@ -502,6 +559,30 @@ extension SafeDeleter {
             journal.record(.init(
                 operation: .reject, location: location.displayName, paths: [item.url.path], detail: item.detail
             ))
+        }
+    }
+}
+
+private extension DeletionError {
+    /// A short reason and the paths involved, for the journal.
+    var journalSummary: (reason: String, paths: [String]) {
+        switch self {
+        case .nothingToDelete: ("nothingToDelete", [])
+        case .invalidLocation(let url): ("invalidLocation", [url.path])
+        case .planRejected(let url, let reason): ("planRejected \(reason.rawValue)", [url.path])
+        case .crossVolume(let url): ("crossVolume", [url.path])
+        case .appRunning: ("appRunning", [])
+        case .stageFailed(let url, let why): ("stageFailed \(why)", [url.path])
+        case .nothingStaged(let skipped): ("nothingStaged", skipped.map(\.url.path))
+        case .cancelled: ("cancelled", [])
+        case .stagingInProgress: ("stagingInProgress", [])
+        case .unknownReceipt(let id): ("unknownReceipt \(id.uuidString)", [])
+        case .invalidState(_, let status): ("invalidState \(status)", [])
+        case .restoreConflict(let url): ("restoreConflict", [url.path])
+        case .restoreFailed(let url, let why): ("restoreFailed \(why)", [url.path])
+        case .unsafePendingLocation(let url): ("unsafePendingLocation", [url.path])
+        case .unsafeReservoirLocation(let url): ("unsafeReservoirLocation", [url.path])
+        case .commitFailed(let url, let why): ("commitFailed \(why)", [url.path])
         }
     }
 }
