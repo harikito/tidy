@@ -9,7 +9,8 @@ public protocol CacheRootDeclaring {
 /// The only cache roots `SafeDeleter` will work in, checked after symlink resolution.
 ///
 /// A `CacheLocation` comes from a provider and, in Debug builds, from `APP_CAPCUT_USER_DATA`; this list is
-/// the last line of defence against a wrong value pointing the deleter at some other folder.
+/// the last line of defence against a wrong value pointing the deleter at some other folder. Test and sandbox
+/// roots exist only under `#if DEBUG` (see `standard`), so a Release build never permits them.
 public struct CacheRootAllowlist: Sendable {
     public enum Rule: Sendable, Equatable {
         /// The resolved root must be exactly this folder.
@@ -27,20 +28,45 @@ public struct CacheRootAllowlist: Sendable {
         self.rules = rules
     }
 
-    /// Rules declared by `providers` (each provider type states its own roots statically) and, optionally, the
-    /// per-user temporary folder (test fixtures). Nothing is read from a provider *instance*, so a wrong
-    /// runtime `CacheLocation` can never widen the list.
-    public init(declaring providers: [any CacheRootDeclaring.Type], includingTemporaryDirectory: Bool = false) {
+    /// Rules declared by `providers` (each provider type states its own roots statically). Nothing is read
+    /// from a provider *instance*, so a wrong runtime `CacheLocation` can never widen the list.
+    public init(declaring providers: [any CacheRootDeclaring.Type]) {
+        self.init(rules: providers.flatMap { $0.allowlistRules })
+    }
+
+    /// The roots declared by the built-in providers (`ProviderRegistry.builtInDeclarations`) and nothing else.
+    /// This is what a Release build cleans in; it is compiled in every configuration so tests can check it.
+    /// The home folder comes from the account database, not from `$HOME`.
+    public static var release: CacheRootAllowlist {
+        CacheRootAllowlist(declaring: ProviderRegistry.builtInDeclarations)
+    }
+
+    /// The allowlist the app uses: `release`, plus `developmentRules` in Debug builds and tests only.
+    public static var standard: CacheRootAllowlist {
+        #if DEBUG
+        CacheRootAllowlist(rules: release.rules + developmentRules)
+        #else
+        release
+        #endif
+    }
+
+    #if DEBUG
+    /// Debug builds and tests only, never compiled into Release: the per-user temporary folder (test
+    /// fixtures) and the dev sandbox clone `~/capcut-sandbox-data/Cache` (`Scripts/dev-sandbox.sh`).
+    public static var developmentRules: [Rule] {
+        [
+            .inside(FileManager.default.temporaryDirectory),
+            .exactly(accountHomeDirectory.appendingPathComponent("capcut-sandbox-data/Cache", isDirectory: true)),
+        ]
+    }
+
+    /// Debug builds and tests only: `declaring:` plus, optionally, the per-user temporary folder.
+    public init(declaring providers: [any CacheRootDeclaring.Type], includingTemporaryDirectory: Bool) {
         var rules = providers.flatMap { $0.allowlistRules }
         if includingTemporaryDirectory { rules.append(.inside(FileManager.default.temporaryDirectory)) }
         self.init(rules: rules)
     }
-
-    /// The roots declared by the built-in providers (`ProviderRegistry.builtInDeclarations`) plus the per-user
-    /// temporary folder (test fixtures). The home folder comes from the account database, not from `$HOME`.
-    public static var standard: CacheRootAllowlist {
-        CacheRootAllowlist(declaring: ProviderRegistry.builtInDeclarations, includingTemporaryDirectory: true)
-    }
+    #endif
 
     /// `true` when `root` (resolved here) matches one of the rules.
     public func permits(_ root: URL) -> Bool {

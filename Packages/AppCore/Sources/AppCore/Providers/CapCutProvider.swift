@@ -58,13 +58,11 @@ public enum CapCutCachePolicy {
 
 /// CapCut (`~/Movies/CapCut/User Data`). Scanning is strictly read-only.
 public struct CapCutProvider: CacheProvider, CacheRootDeclaring {
-    /// CapCut's cache and the dev sandbox clone (`Scripts/dev-sandbox.sh`).
+    /// CapCut's cache. The dev sandbox clone (`Scripts/dev-sandbox.sh`) is a Debug-only rule in
+    /// `CacheRootAllowlist.developmentRules`.
     public static var allowlistRules: [CacheRootAllowlist.Rule] {
         let home = CacheRootAllowlist.accountHomeDirectory
-        return [
-            .exactly(home.appendingPathComponent("Movies/CapCut/User Data/Cache", isDirectory: true)),
-            .exactly(home.appendingPathComponent("capcut-sandbox-data/Cache", isDirectory: true)),
-        ]
+        return [.exactly(home.appendingPathComponent("Movies/CapCut/User Data/Cache", isDirectory: true))]
     }
 
     public let id = "capcut"

@@ -155,6 +155,34 @@ final class ProviderIsolationTests: XCTestCase {
         XCTAssertEqual(ProviderRegistry.builtInDeclarations.count, 2)
     }
 
+    /// `swift test` always builds with `DEBUG`, so the Release branch of `standard` cannot run here. `release` is
+    /// what that branch returns; `Scripts/build.sh` also checks the Release binary for the sandbox path.
+    func testReleaseAllowlistHasNoTemporaryOrSandboxRoot() {
+        let release = CacheRootAllowlist.release
+        let temporaryFixture = FileManager.default.temporaryDirectory.appendingPathComponent("Fixture/Cache")
+        let sandbox = CacheRootAllowlist.accountHomeDirectory
+            .appendingPathComponent("capcut-sandbox-data/Cache", isDirectory: true)
+
+        XCTAssertFalse(release.permits(temporaryFixture))
+        XCTAssertFalse(release.permits(base.appendingPathComponent("alpha/Cache")))
+        XCTAssertFalse(release.permits(sandbox))
+        for rule in CacheRootAllowlist.developmentRules {
+            XCTAssertFalse(release.rules.contains(rule), "\(rule)")
+        }
+        let capCut = CacheRootAllowlist.accountHomeDirectory
+            .appendingPathComponent("Movies/CapCut/User Data/Cache", isDirectory: true)
+        XCTAssertTrue(release.permits(capCut))
+    }
+
+    func testDebugAllowlistAddsTemporaryAndSandboxRoots() {
+        let standard = CacheRootAllowlist.standard
+        XCTAssertEqual(standard.rules, CacheRootAllowlist.release.rules + CacheRootAllowlist.developmentRules)
+        XCTAssertTrue(standard.permits(FileManager.default.temporaryDirectory.appendingPathComponent("Fixture/Cache")))
+        XCTAssertTrue(standard.permits(
+            CacheRootAllowlist.accountHomeDirectory.appendingPathComponent("capcut-sandbox-data/Cache", isDirectory: true)
+        ))
+    }
+
     func testDeleterRefusesALocationThatNoDeclarationNames() async throws {
         let rogue = TempProvider(id: "rogue", displayName: "Rogue", root: try makeCache("rogue", folders: ["effect"]))
         let narrow = CacheRootAllowlist(declaring: [DeclaredOnly.self])
