@@ -35,13 +35,6 @@ rm -r "$APP_DST" 2>/dev/null || true
 cp -R "$APP_SRC" "$APP_DST"
 
 finalize_app "$APP_DST"
-
-# Test and sandbox roots are Debug-only (`#if DEBUG` in AppCore). `swift test` cannot build Release, so check the
-# shipped binary here: the sandbox path must not be compiled in.
-if grep -rqa "capcut-sandbox-data" "$APP_DST"; then
-    echo "error: Release build contains the dev sandbox path (capcut-sandbox-data); Debug-only code leaked" >&2
-    exit 1
-fi
 codesign -dv "$APP_DST" 2>&1
 echo "Built: $APP_DST"
 

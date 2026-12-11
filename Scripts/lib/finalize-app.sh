@@ -1,6 +1,7 @@
 #!/bin/bash
 # Shared by build.sh and package-alpha.sh. Source it, then call: finalize_app <path-to.app>
-# Validates the bundle layout, fixes executable bits, strips xattrs, ad-hoc signs and verifies.
+# Validates the bundle layout, checks that no Debug-only sandbox path leaked in, fixes executable bits,
+# strips xattrs, ad-hoc signs and verifies.
 
 finalize_app() {
     local app="$1"
@@ -30,6 +31,13 @@ finalize_app() {
         find "$app/Contents/Frameworks" -type f \( -name '*.dylib' -o -path '*/MacOS/*' \) -exec chmod +x {} +
     fi
     [ -x "$exe" ] || { echo "error: $exe is not executable" >&2; return 1; }
+
+    # Test and sandbox roots are Debug-only (`#if DEBUG` in AppCore). `swift test` cannot build Release, so check
+    # the shipped bundle here: the dev sandbox path must not be compiled in.
+    if grep -rqa "capcut-sandbox-data" "$app"; then
+        echo "error: Release build contains the dev sandbox path (capcut-sandbox-data); Debug-only code leaked" >&2
+        return 1
+    fi
 
     # Quarantine/provenance/resource-fork leftovers invalidate the signature once the app is zipped.
     xattr -cr "$app"
