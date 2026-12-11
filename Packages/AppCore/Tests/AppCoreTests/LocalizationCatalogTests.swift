@@ -25,7 +25,7 @@ final class LocalizationCatalogTests: XCTestCase {
     func testEveryKeyHasATranslatedRussianValue() throws {
         for path in [Self.coreCatalog, Self.appCatalog] {
             let catalog = try Self.catalog(at: path)
-            XCTAssertEqual(catalog.sourceLanguage, "ru", path)
+            XCTAssertEqual(catalog.sourceLanguage, "en", path)
             XCTAssertFalse(catalog.values.isEmpty, path)
             for (key, value) in catalog.values {
                 XCTAssertEqual(value.state, "translated", "\(path): \(key)")

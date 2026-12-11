@@ -7,7 +7,7 @@ let strictConcurrency: [SwiftSetting] = [
 
 let package = Package(
     name: "AppCore",
-    defaultLocalization: "ru",
+    defaultLocalization: "en",
     platforms: [.macOS(.v14)],
     products: [
         .library(name: "AppCore", targets: ["AppCore"])
