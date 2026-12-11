@@ -16,10 +16,11 @@ public struct DiskSpace: Sendable, Equatable {
     }
 
     /// Short form for compact layouts, e.g. "153,4 ГБ свободно".
-    public var shortText: String { "\(SizeFormatter.freeSpaceString(fromBytes: availableBytes)) свободно" }
+    public var shortText: String { L10n.string("disk.free.short \(SizeFormatter.freeSpaceString(fromBytes: availableBytes))") }
 
     public var text: String {
-        "Свободно \(SizeFormatter.freeSpaceString(fromBytes: availableBytes)) из \(SizeFormatter.string(fromBytes: totalBytes))"
+        let free = SizeFormatter.freeSpaceString(fromBytes: availableBytes)
+        return L10n.string("disk.free.long \(free) \(SizeFormatter.string(fromBytes: totalBytes))")
     }
 }
 

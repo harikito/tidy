@@ -39,37 +39,39 @@ public enum DiagnosticsReport {
     /// Plain text, already redacted.
     public static func render(_ snapshot: DiagnosticsSnapshot, redactor: DiagnosticsRedactor) -> String {
         var lines = [
-            "\(snapshot.appName) — диагностика",
-            "Сформировано: \(ISO8601DateFormatter().string(from: snapshot.generatedAt))",
-            "Личные пути, имена и e-mail удалены. Ничего не отправляется автоматически.",
+            L10n.string("diagnostics.title \(snapshot.appName)"),
+            L10n.string("diagnostics.generated \(ISO8601DateFormatter().string(from: snapshot.generatedAt))"),
+            L10n.string("diagnostics.privacy"),
             "",
-            "== Система ==",
-            "Версия приложения: \(snapshot.appVersion) (\(snapshot.appBuild))",
+            L10n.string("diagnostics.section.system"),
+            L10n.string("diagnostics.appVersion \(snapshot.appVersion) \(snapshot.appBuild)"),
             "macOS: \(snapshot.macOSVersion)",
-            "Модель Mac: \(snapshot.macModel)",
-            "Язык: \(snapshot.language)",
+            L10n.string("diagnostics.macModel \(snapshot.macModel)"),
+            L10n.string("diagnostics.language \(snapshot.language)"),
             "",
-            "== Настройки ==",
+            L10n.string("diagnostics.section.settings"),
         ]
         lines += snapshot.settings.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }
-        lines += ["", "== Последний скан ==", snapshot.scanSummary, ""]
+        lines += ["", L10n.string("diagnostics.section.lastScan"), snapshot.scanSummary, ""]
         let journal = Array(snapshot.journalLines.suffix(journalLineLimit))
-        lines.append("== Журнал удалений (последние \(journal.count)) ==")
-        lines += journal.isEmpty ? ["(пусто)"] : journal
+        lines.append(L10n.string("diagnostics.section.journal \(journal.count)"))
+        lines += journal.isEmpty ? [L10n.string("diagnostics.journal.empty")] : journal
         return redactor.redact(lines.joined(separator: "\n")) + "\n"
     }
 
     /// One-screen summary of the last scan: sizes and counts only, no project names.
     public static func scanSummary(state: String, scan: ProviderScan?, isAppRunning: Bool) -> String {
-        var lines = ["Состояние: \(state)", "Приложение запущено: \(isAppRunning ? "да" : "нет")"]
-        guard let scan else { return (lines + ["Скан: нет данных"]).joined(separator: "\n") }
-        lines.append("Можно освободить: \(SizeFormatter.string(fromBytes: scan.safeToClearBytes))")
-        lines.append("Проектов найдено: \(scan.projects.count)")
-        lines.append("Категорий кеша: \(scan.categories.count)")
+        let running = isAppRunning ? L10n.string("diagnostics.yes") : L10n.string("diagnostics.no")
+        var lines = [L10n.string("diagnostics.scan.state \(state)"), L10n.string("diagnostics.scan.appRunning \(running)")]
+        guard let scan else { return (lines + [L10n.string("diagnostics.scan.noData")]).joined(separator: "\n") }
+        lines.append(L10n.string("diagnostics.scan.cleanable \(SizeFormatter.string(fromBytes: scan.safeToClearBytes))"))
+        lines.append(L10n.string("diagnostics.scan.projects \(scan.projects.count)"))
+        lines.append(L10n.string("diagnostics.scan.categories \(scan.categories.count)"))
         for category in scan.categories {
+            let size = SizeFormatter.string(fromBytes: category.allocatedBytes)
+            // Folder name and safety raw value stay as they are on disk and in the journal; only the frame is translated.
             lines.append(
-                "- \(category.name): \(SizeFormatter.string(fromBytes: category.allocatedBytes)), "
-                    + "файлов \(category.fileCount), \(category.safety.rawValue)"
+                L10n.string("diagnostics.scan.category \(category.name) \(size) \(category.fileCount) \(category.safety.rawValue)")
             )
         }
         return lines.joined(separator: "\n")

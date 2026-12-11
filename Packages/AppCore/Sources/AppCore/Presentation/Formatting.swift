@@ -2,10 +2,12 @@ import Foundation
 
 /// Sizes the way Finder shows them (decimal units), in Russian: "512 КБ", "5,2 МБ", "1,5 ГБ".
 public enum SizeFormatter {
-    private static let units = ["КБ", "МБ", "ГБ", "ТБ"]
+    private static let units = [
+        L10n.string("size.unit.kb"), L10n.string("size.unit.mb"), L10n.string("size.unit.gb"), L10n.string("size.unit.tb"),
+    ]
 
     public static func string(fromBytes bytes: Int64) -> String {
-        guard bytes >= 1000 else { return "\(max(bytes, 0)) Б" }
+        guard bytes >= 1000 else { return L10n.string("size.bytes \(max(bytes, 0))") }
         let (value, unitIndex) = scaled(bytes)
         // One decimal below 10 (except for KB), whole numbers above.
         let number = value < 9.95 && unitIndex > 0 ? oneDecimal(value) : String(Int(value.rounded()))
@@ -16,7 +18,7 @@ public enum SizeFormatter {
     /// unit and one width: 312 МБ of 729 МБ → "312", unit "МБ"; 1,4 ГБ of 2,4 ГБ → "1,4".
     /// Returns the whole text, e.g. "312 МБ". Never above the total's own rounding.
     public static func string(fromBytes bytes: Int64, matching total: Int64) -> String {
-        guard total >= 1000 else { return "\(max(bytes, 0)) Б" }
+        guard total >= 1000 else { return L10n.string("size.bytes \(max(bytes, 0))") }
         let (totalValue, unitIndex) = scaled(total)
         let divisor = pow(1000, Double(unitIndex + 1))
         let value = Double(min(max(bytes, 0), total)) / divisor
@@ -52,15 +54,15 @@ public enum SizeFormatter {
     }
 
     private static func oneDecimal(_ value: Double) -> String {
-        String(format: "%.1f", value).replacingOccurrences(of: ".", with: ",")
+        String(format: "%.1f", value).replacingOccurrences(of: ".", with: L10n.string("size.decimalSeparator"))
     }
 }
 
 /// "не открывался N дн." based on the project's modification date.
 public enum ProjectAgeFormatter {
     public static func string(lastModified: Date?, now: Date) -> String {
-        guard let lastModified else { return "дата неизвестна" }
+        guard let lastModified else { return L10n.string("project.age.unknown") }
         let days = Int(max(0, now.timeIntervalSince(lastModified)) / 86_400)
-        return days == 0 ? "открывался сегодня" : "не открывался \(days) дн."
+        return days == 0 ? L10n.string("project.age.today") : L10n.string("project.age.days \(days)")
     }
 }

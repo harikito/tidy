@@ -5,8 +5,8 @@ public struct UndoBanner: Sendable, Equatable {
     public let freedBytes: Int64
     public internal(set) var secondsRemaining: Int
 
-    public var text: String { "Освобождено \(SizeFormatter.string(fromBytes: freedBytes))" }
-    public var undoButtonTitle: String { "Отменить (\(secondsRemaining) с)" }
+    public var text: String { L10n.string("undo.banner.freed \(SizeFormatter.string(fromBytes: freedBytes))") }
+    public var undoButtonTitle: String { L10n.string("undo.banner.button \(secondsRemaining)") }
 }
 
 /// "+432 МБ" next to the free space for a few seconds after the final deletion.
@@ -20,7 +20,7 @@ public struct FreedNotice: Sendable, Equatable {
 /// "Вернул 587 МБ" for a moment after an undo.
 public struct RestoredNotice: Sendable, Equatable {
     public let bytes: Int64
-    public var text: String { "Вернул \(SizeFormatter.string(fromBytes: bytes))" }
+    public var text: String { L10n.string("undo.restored \(SizeFormatter.string(fromBytes: bytes))") }
 
     public init(bytes: Int64) { self.bytes = bytes }
 }
@@ -58,13 +58,14 @@ public struct CleaningProgress: Sendable, Equatable {
     public var text: String {
         switch stage {
         case .freeing:
-            return "Освобождено \(SizeFormatter.string(fromBytes: freedBytes)) из \(SizeFormatter.string(fromBytes: totalBytes))"
+            let freed = SizeFormatter.string(fromBytes: freedBytes)
+            return L10n.string("cleaning.progress.freedOf \(freed) \(SizeFormatter.string(fromBytes: totalBytes))")
         case .done:
-            return "Готово: освобождено \(SizeFormatter.string(fromBytes: totalBytes))"
+            return L10n.string("cleaning.progress.done \(SizeFormatter.string(fromBytes: totalBytes))")
         case .failed(let reason):
             return reason
         case .cancelled:
-            return "Отменено, всё на месте"
+            return L10n.string("cleaning.cancelled")
         }
     }
 }
@@ -234,35 +235,35 @@ public final class CleaningViewModel {
 
     public var selectedBytes: Int64 { selectedCategories.reduce(0) { $0 + $1.allocatedBytes } }
 
-    public var cleanableText: String { "Можно освободить \(SizeFormatter.string(fromBytes: cleanableBytes))" }
+    public var cleanableText: String { L10n.string("panel.cleanable \(SizeFormatter.string(fromBytes: cleanableBytes))") }
 
-    public var selectedText: String { "Выбрано \(SizeFormatter.string(fromBytes: selectedBytes))" }
+    public var selectedText: String { L10n.string("panel.selected \(SizeFormatter.string(fromBytes: selectedBytes))") }
 
-    public var appRunningText: String { "Закройте \(provider.displayName), чтобы очистить кеш" }
+    public var appRunningText: String { L10n.string("panel.appRunning \(provider.displayName)") }
 
     /// Big number for the compact notch panel, e.g. "432 МБ".
     public var selectedSizeText: String { SizeFormatter.string(fromBytes: selectedBytes) }
 
     /// In-place confirmation title, e.g. "Удалить 432 МБ?".
-    public var confirmShortText: String { "Удалить \(selectedSizeText)?" }
+    public var confirmShortText: String { L10n.string("panel.confirm.short \(selectedSizeText)") }
 
     public var untouchedTitle: String {
         let bytes = untouchedCategories.reduce(0) { $0 + $1.allocatedBytes }
-        return "Не трогаем: \(untouchedCategories.count) · \(SizeFormatter.string(fromBytes: bytes))"
+        return L10n.string("panel.untouched \(untouchedCategories.count) \(SizeFormatter.string(fromBytes: bytes))")
     }
 
     public var confirmText: String {
-        "Удалить \(SizeFormatter.string(fromBytes: selectedBytes))? После очистки будет \(Self.wholeSeconds(undoWindow)) с на отмену."
+        L10n.string("panel.confirm.long \(SizeFormatter.string(fromBytes: selectedBytes)) \(Self.wholeSeconds(undoWindow))")
     }
 
     public var previewTitle: String? {
         guard let preview else { return nil }
-        return "Будет удалено: \(preview.items.count) · \(SizeFormatter.string(fromBytes: preview.totalBytes))"
+        return L10n.string("panel.preview.summary \(preview.items.count) \(SizeFormatter.string(fromBytes: preview.totalBytes))")
     }
 
     /// Project contents are never measured (rule 9), so a project has no size: it is shown as untouchable.
     public static func projectSizeText(allocatedBytes: Int64) -> String {
-        allocatedBytes > 0 ? SizeFormatter.string(fromBytes: allocatedBytes) : "Не трогаем"
+        allocatedBytes > 0 ? SizeFormatter.string(fromBytes: allocatedBytes) : L10n.string("category.untouched")
     }
 
     public var projectRows: [ProjectRow] {
@@ -280,12 +281,12 @@ public final class CleaningViewModel {
 
     /// Why "Очистить" is disabled, or `nil` when it is enabled.
     public var cleanDisabledReason: String? {
-        if state != .ready { return "Нет данных для очистки" }
+        if state != .ready { return L10n.string("panel.disabled.nothingToClean") }
         if isAppRunning { return appRunningText }
         if let reason = blockingReasonProvider?() { return reason }
-        if undoBanner != nil { return "Дождитесь окончания окна отмены" }
-        if isWorking || isScanning { return "Подождите…" }
-        if selectedCategories.isEmpty { return "Выберите, что очистить" }
+        if undoBanner != nil { return L10n.string("panel.disabled.waitForUndo") }
+        if isWorking || isScanning { return L10n.string("panel.disabled.pleaseWait") }
+        if selectedCategories.isEmpty { return L10n.string("panel.disabled.selectSomething") }
         return nil
     }
 
@@ -521,7 +522,7 @@ public final class CleaningViewModel {
                   let selected = selectedCategories.first(where: { $0.url == category.url })
             else {
                 cleaningStage.send(.dragCancelled)
-                message = "Эту папку очистить нельзя"
+                message = L10n.string("cleaning.error.cannotClean")
                 return
             }
             await clean([selected])
@@ -549,7 +550,7 @@ public final class CleaningViewModel {
         let plan = await service.plan(categories: categories, provider: provider)
         guard !plan.items.isEmpty else {
             cleaningStage.send(.failed)
-            message = plan.rejected.first?.reason.explanation ?? "Нечего очищать"
+            message = plan.rejected.first?.reason.explanation ?? L10n.string("cleaning.error.nothingToClean")
             return
         }
         preview = nil
@@ -576,7 +577,7 @@ public final class CleaningViewModel {
             display.cancel()
             let wasCancelled = (error as? DeletionError) == .cancelled
             cleaningProgress = nil
-            message = wasCancelled ? "Отменено, всё на месте" : message(for: error)
+            message = wasCancelled ? L10n.string("cleaning.cancelled") : message(for: error)
             cleaningStage.send(wasCancelled ? .cancelled : .failed)
             isWorking = false
             await rescan()
@@ -626,7 +627,7 @@ public final class CleaningViewModel {
         case .failed:
             if commitFraction != nil {
                 commitFraction = nil
-                message = "Не удалось окончательно удалить часть файлов"
+                message = L10n.string("cleaning.error.purgeIncomplete")
                 // Whatever did go is still real freed space.
                 if event.completedBytes > 0 {
                     Task {
@@ -740,15 +741,15 @@ public final class CleaningViewModel {
     private func message(for error: Error) -> String {
         switch error as? DeletionError {
         case .appRunning?:
-            return "Закройте \(provider.displayName), чтобы отменить"
+            return L10n.string("cleaning.error.closeToUndo \(provider.displayName)")
         case .planRejected(_, let reason)?:
             return reason.explanation
         case .restoreConflict?:
-            return "На старом месте уже появились новые файлы, отмена невозможна"
+            return L10n.string("cleaning.error.restoreConflict")
         case .nothingStaged?:
-            return "Не удалось очистить: файлы заняты или уже удалены"
+            return L10n.string("cleaning.error.nothingStaged")
         default:
-            return "Не удалось выполнить операцию: \(error.localizedDescription)"
+            return L10n.string("cleaning.error.generic \(error.localizedDescription)")
         }
     }
 
@@ -763,7 +764,7 @@ public final class CleaningViewModel {
     static func skippedText(_ skipped: [SkippedItem]) -> String? {
         guard !skipped.isEmpty else { return nil }
         let bytes = skipped.reduce(0) { $0 + $1.allocatedBytes }
-        return "Пропущено \(skipped.count) · \(SizeFormatter.string(fromBytes: bytes)): заняты или недоступны"
+        return L10n.string("cleaning.skipped \(skipped.count) \(SizeFormatter.string(fromBytes: bytes))")
     }
 
     /// Whole seconds, rounded up: 4.2 s → 5.

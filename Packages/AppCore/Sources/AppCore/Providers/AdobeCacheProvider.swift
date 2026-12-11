@@ -176,17 +176,17 @@ public struct AdobeCacheProvider: CacheProvider, CacheRootDeclaring {
         case .safeToClear:
             switch kind {
             case .mediaCache:
-                return "Кеш медиа Premiere Pro и After Effects (вместе с базой Media Cache); пересоздаётся при открытии проекта."
+                return L10n.string("adobe.summary.mediaCache")
             case .afterEffectsDiskCache:
-                return "Disk Cache After Effects: просчитанные кадры превью; пересоздаётся при предпросмотре."
+                return L10n.string("adobe.summary.diskCache")
             }
-        case .protected: return "Пресеты, шаблоны, плагины или настройки, не трогаем."
-        case .unknown: return "Неизвестная папка, не трогаем."
+        case .protected: return L10n.string("adobe.summary.protected")
+        case .unknown: return L10n.string("category.summary.unknown")
         }
     }
 
     private func note(ofItemNamed name: String) -> String? {
         guard safety(ofCacheItemNamed: name) == .safeToClear else { return nil }
-        return kind == .mediaCache ? "первое открытие проекта будет медленнее" : "превью пересчитается заново"
+        return kind == .mediaCache ? L10n.string("adobe.note.mediaCache") : L10n.string("adobe.note.diskCache")
     }
 }

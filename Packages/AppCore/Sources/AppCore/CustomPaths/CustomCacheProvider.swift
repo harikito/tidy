@@ -38,12 +38,12 @@ public enum CustomCacheKind: String, Sendable, Codable, CaseIterable {
     func summary(ofItemNamed name: String) -> String {
         guard safety(ofItemNamed: name) == .safeToClear else {
             return safety(ofItemNamed: name) == .protected
-                ? "Может содержать данные проектов, не трогаем." : "Неизвестная папка, не трогаем."
+                ? L10n.string("category.summary.protected") : L10n.string("category.summary.unknown")
         }
         switch self {
         case .capCut: return CapCutCachePolicy.summary(ofItemNamed: name)
-        case .adobeMediaCache: return "Кеш медиа Premiere Pro и After Effects; пересоздаётся при открытии проекта."
-        case .afterEffectsDiskCache: return "Disk Cache After Effects: просчитанные кадры превью; пересоздаётся при предпросмотре."
+        case .adobeMediaCache: return L10n.string("custom.summary.adobeMediaCache")
+        case .afterEffectsDiskCache: return L10n.string("adobe.summary.diskCache")
         }
     }
 

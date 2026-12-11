@@ -8,23 +8,23 @@ public enum CapCutCachePolicy {
     /// holds no user-authored data; the text is also shown to the user as the folder's summary.
     /// Anything not listed here (and not protected) is `.unknown` and is left alone.
     public static let safeToClear: [(name: String, reason: String)] = [
-        ("prerender", "Пререндер превью; пересоздаётся при воспроизведении таймлайна."),
-        ("segmentPrerenderCache", "Пререндер отдельных фрагментов; пересоздаётся при воспроизведении."),
-        ("frameThumbnail", "Миниатюры кадров таймлайна; создаются заново при открытии проекта."),
-        ("audioWave", "Картинки аудиоволн; строятся заново из исходного звука."),
-        ("RemuxCache", "Временные перепакованные копии медиа; исходники здесь не хранятся."),
-        ("MotionBlurCache", "Просчитанный motion blur; пересчитывается при необходимости."),
-        ("effect", "Скачанные пакеты эффектов; загружаются снова при использовании."),
-        ("image", "Скачанные картинки и стикеры; загружаются снова при использовании."),
-        ("music", "Скачанные превью музыки; загружаются снова при воспроизведении."),
-        ("onlineMaterial", "Скачанные онлайн-материалы; загружаются снова при использовании."),
-        ("mediaSearch", "Кеш результатов поиска медиа; обновляется при следующем поиске."),
-        ("ttsTemp", "Временная озвучка текста; создаётся заново по запросу."),
-        ("VENetworkPlayer", "Буферы сетевого плеера; заполняются заново при просмотре."),
+        ("prerender", L10n.string("capcut.folder.prerender")),
+        ("segmentPrerenderCache", L10n.string("capcut.folder.segmentPrerenderCache")),
+        ("frameThumbnail", L10n.string("capcut.folder.frameThumbnail")),
+        ("audioWave", L10n.string("capcut.folder.audioWave")),
+        ("RemuxCache", L10n.string("capcut.folder.RemuxCache")),
+        ("MotionBlurCache", L10n.string("capcut.folder.MotionBlurCache")),
+        ("effect", L10n.string("capcut.folder.effect")),
+        ("image", L10n.string("capcut.folder.image")),
+        ("music", L10n.string("capcut.folder.music")),
+        ("onlineMaterial", L10n.string("capcut.folder.onlineMaterial")),
+        ("mediaSearch", L10n.string("capcut.folder.mediaSearch")),
+        ("ttsTemp", L10n.string("capcut.folder.ttsTemp")),
+        ("VENetworkPlayer", L10n.string("capcut.folder.VENetworkPlayer")),
     ]
 
     /// Short warnings shown next to safe folders whose content costs a noticeable re-download.
-    public static let notes: [String: String] = ["effect": "будет скачано заново"]
+    public static let notes: [String: String] = ["effect": L10n.string("capcut.note.effect")]
 
     /// Folders that belong to project data (cloud drafts, import state). Never cleaned.
     public static let protectedNames: Set<String> = ["clouddraft", "importcache3"]
@@ -44,8 +44,8 @@ public enum CapCutCachePolicy {
         case .safeToClear:
             let lowered = name.lowercased()
             return safeToClear.first { $0.name.lowercased() == lowered }?.reason ?? ""
-        case .protected: return "Может содержать данные проектов, не трогаем."
-        case .unknown: return "Неизвестная папка, не трогаем."
+        case .protected: return L10n.string("category.summary.protected")
+        case .unknown: return L10n.string("category.summary.unknown")
         }
     }
 

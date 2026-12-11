@@ -1,7 +1,1392 @@
 {
   "sourceLanguage" : "ru",
   "strings" : {
-
+    "adobe.note.diskCache" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "превью пересчитается заново"
+          }
+        }
+      }
+    },
+    "adobe.note.mediaCache" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "первое открытие проекта будет медленнее"
+          }
+        }
+      }
+    },
+    "adobe.summary.diskCache" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disk Cache After Effects: просчитанные кадры превью; пересоздаётся при предпросмотре."
+          }
+        }
+      }
+    },
+    "adobe.summary.mediaCache" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Кеш медиа Premiere Pro и After Effects (вместе с базой Media Cache); пересоздаётся при открытии проекта."
+          }
+        }
+      }
+    },
+    "adobe.summary.protected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пресеты, шаблоны, плагины или настройки, не трогаем."
+          }
+        }
+      }
+    },
+    "capcut.folder.MotionBlurCache" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Просчитанный motion blur; пересчитывается при необходимости."
+          }
+        }
+      }
+    },
+    "capcut.folder.RemuxCache" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Временные перепакованные копии медиа; исходники здесь не хранятся."
+          }
+        }
+      }
+    },
+    "capcut.folder.VENetworkPlayer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Буферы сетевого плеера; заполняются заново при просмотре."
+          }
+        }
+      }
+    },
+    "capcut.folder.audioWave" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Картинки аудиоволн; строятся заново из исходного звука."
+          }
+        }
+      }
+    },
+    "capcut.folder.effect" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скачанные пакеты эффектов; загружаются снова при использовании."
+          }
+        }
+      }
+    },
+    "capcut.folder.frameThumbnail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Миниатюры кадров таймлайна; создаются заново при открытии проекта."
+          }
+        }
+      }
+    },
+    "capcut.folder.image" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скачанные картинки и стикеры; загружаются снова при использовании."
+          }
+        }
+      }
+    },
+    "capcut.folder.mediaSearch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Кеш результатов поиска медиа; обновляется при следующем поиске."
+          }
+        }
+      }
+    },
+    "capcut.folder.music" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скачанные превью музыки; загружаются снова при воспроизведении."
+          }
+        }
+      }
+    },
+    "capcut.folder.onlineMaterial" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скачанные онлайн-материалы; загружаются снова при использовании."
+          }
+        }
+      }
+    },
+    "capcut.folder.prerender" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пререндер превью; пересоздаётся при воспроизведении таймлайна."
+          }
+        }
+      }
+    },
+    "capcut.folder.segmentPrerenderCache" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пререндер отдельных фрагментов; пересоздаётся при воспроизведении."
+          }
+        }
+      }
+    },
+    "capcut.folder.ttsTemp" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Временная озвучка текста; создаётся заново по запросу."
+          }
+        }
+      }
+    },
+    "capcut.note.effect" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "будет скачано заново"
+          }
+        }
+      }
+    },
+    "category.summary.protected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Может содержать данные проектов, не трогаем."
+          }
+        }
+      }
+    },
+    "category.summary.unknown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Неизвестная папка, не трогаем."
+          }
+        }
+      }
+    },
+    "category.untouched" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не трогаем"
+          }
+        }
+      }
+    },
+    "cleanAll.failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось очистить"
+          }
+        }
+      }
+    },
+    "cleanAll.skipped.appRunning" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "приложение запущено"
+          }
+        }
+      }
+    },
+    "cleanAll.skipped.nothingToClean" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "нечего очищать"
+          }
+        }
+      }
+    },
+    "cleaning.cancelled" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отменено, всё на месте"
+          }
+        }
+      }
+    },
+    "cleaning.error.cannotClean" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Эту папку очистить нельзя"
+          }
+        }
+      }
+    },
+    "cleaning.error.closeToUndo %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закройте %@, чтобы отменить"
+          }
+        }
+      }
+    },
+    "cleaning.error.generic %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось выполнить операцию: %@"
+          }
+        }
+      }
+    },
+    "cleaning.error.nothingStaged" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось очистить: файлы заняты или уже удалены"
+          }
+        }
+      }
+    },
+    "cleaning.error.nothingToClean" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нечего очищать"
+          }
+        }
+      }
+    },
+    "cleaning.error.purgeIncomplete" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось окончательно удалить часть файлов"
+          }
+        }
+      }
+    },
+    "cleaning.error.restoreConflict" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На старом месте уже появились новые файлы, отмена невозможна"
+          }
+        }
+      }
+    },
+    "cleaning.progress.done %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Готово: освобождено %@"
+          }
+        }
+      }
+    },
+    "cleaning.progress.freedOf %@ %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Освобождено %@ из %@"
+          }
+        }
+      }
+    },
+    "cleaning.skipped %lld %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пропущено %lld · %@: заняты или недоступны"
+          }
+        }
+      }
+    },
+    "coordinator.busy.cleaning %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Идёт очистка: %@"
+          }
+        }
+      }
+    },
+    "coordinator.busy.cleaningAll" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Идёт очистка всех редакторов"
+          }
+        }
+      }
+    },
+    "custom.summary.adobeMediaCache" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Кеш медиа Premiere Pro и After Effects; пересоздаётся при открытии проекта."
+          }
+        }
+      }
+    },
+    "diagnostics.alert.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Диагностика"
+          }
+        }
+      }
+    },
+    "diagnostics.appVersion %@ %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Версия приложения: %@ (%@)"
+          }
+        }
+      }
+    },
+    "diagnostics.generated %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сформировано: %@"
+          }
+        }
+      }
+    },
+    "diagnostics.journal.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(пусто)"
+          }
+        }
+      }
+    },
+    "diagnostics.language %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Язык: %@"
+          }
+        }
+      }
+    },
+    "diagnostics.macModel %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Модель Mac: %@"
+          }
+        }
+      }
+    },
+    "diagnostics.no" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "нет"
+          }
+        }
+      }
+    },
+    "diagnostics.privacy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Личные пути, имена и e-mail удалены. Ничего не отправляется автоматически."
+          }
+        }
+      }
+    },
+    "diagnostics.scan.appRunning %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Приложение запущено: %@"
+          }
+        }
+      }
+    },
+    "diagnostics.scan.categories %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Категорий кеша: %lld"
+          }
+        }
+      }
+    },
+    "diagnostics.scan.category %@ %@ %lld %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "- %@: %@, файлов %lld, %@"
+          }
+        }
+      }
+    },
+    "diagnostics.scan.cleanable %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Можно освободить: %@"
+          }
+        }
+      }
+    },
+    "diagnostics.scan.noData" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скан: нет данных"
+          }
+        }
+      }
+    },
+    "diagnostics.scan.projects %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проектов найдено: %lld"
+          }
+        }
+      }
+    },
+    "diagnostics.scan.state %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Состояние: %@"
+          }
+        }
+      }
+    },
+    "diagnostics.section.journal %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "== Журнал удалений (последние %lld) =="
+          }
+        }
+      }
+    },
+    "diagnostics.section.lastScan" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "== Последний скан =="
+          }
+        }
+      }
+    },
+    "diagnostics.section.settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "== Настройки =="
+          }
+        }
+      }
+    },
+    "diagnostics.section.system" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "== Система =="
+          }
+        }
+      }
+    },
+    "diagnostics.title %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — диагностика"
+          }
+        }
+      }
+    },
+    "diagnostics.yes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "да"
+          }
+        }
+      }
+    },
+    "disk.free.long %@ %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Свободно %@ из %@"
+          }
+        }
+      }
+    },
+    "disk.free.short %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ свободно"
+          }
+        }
+      }
+    },
+    "editor.status.checking" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проверяем…"
+          }
+        }
+      }
+    },
+    "editor.status.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Кеш пуст"
+          }
+        }
+      }
+    },
+    "editor.status.failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось прочитать"
+          }
+        }
+      }
+    },
+    "editor.status.noAccess" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет доступа"
+          }
+        }
+      }
+    },
+    "editor.status.notFound" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не найден"
+          }
+        }
+      }
+    },
+    "menu.about" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "О программе"
+          }
+        }
+      }
+    },
+    "menu.quit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выйти"
+          }
+        }
+      }
+    },
+    "menu.refresh" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обновить размеры"
+          }
+        }
+      }
+    },
+    "menu.reportBug" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сообщить об ошибке…"
+          }
+        }
+      }
+    },
+    "menu.saveDiagnostics" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сохранить диагностику на рабочий стол"
+          }
+        }
+      }
+    },
+    "menu.settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Настройки…"
+          }
+        }
+      }
+    },
+    "menu.showWelcome" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показать приветствие"
+          }
+        }
+      }
+    },
+    "panel.allClean.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Кеш видеоредакторов пуст"
+          }
+        }
+      }
+    },
+    "panel.allClean.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Всё чисто"
+          }
+        }
+      }
+    },
+    "panel.appRunning %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закройте %@, чтобы очистить кеш"
+          }
+        }
+      }
+    },
+    "panel.cleanable %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Можно освободить %@"
+          }
+        }
+      }
+    },
+    "panel.cleaning.outOf %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "из %@"
+          }
+        }
+      }
+    },
+    "panel.cleaning.preparing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Очищаем…"
+          }
+        }
+      }
+    },
+    "panel.cleaning.startAmount" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0 МБ"
+          }
+        }
+      }
+    },
+    "panel.confirm.long %@ %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить %@? После очистки будет %lld с на отмену."
+          }
+        }
+      }
+    },
+    "panel.confirm.short %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить %@?"
+          }
+        }
+      }
+    },
+    "panel.disabled.cleaning" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Идёт очистка"
+          }
+        }
+      }
+    },
+    "panel.disabled.nothingChecked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отметьте, что очистить"
+          }
+        }
+      }
+    },
+    "panel.disabled.nothingToClean" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет данных для очистки"
+          }
+        }
+      }
+    },
+    "panel.disabled.pleaseWait" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подождите…"
+          }
+        }
+      }
+    },
+    "panel.disabled.selectSomething" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите, что очистить"
+          }
+        }
+      }
+    },
+    "panel.disabled.waitForUndo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дождитесь окончания окна отмены"
+          }
+        }
+      }
+    },
+    "panel.preview.summary %lld %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Будет удалено: %lld · %@"
+          }
+        }
+      }
+    },
+    "panel.row.checked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "отмечен"
+          }
+        }
+      }
+    },
+    "panel.row.failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ошибка чтения"
+          }
+        }
+      }
+    },
+    "panel.row.noAccess" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "нет доступа"
+          }
+        }
+      }
+    },
+    "panel.row.running" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "запущен"
+          }
+        }
+      }
+    },
+    "panel.row.unchecked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "не отмечен"
+          }
+        }
+      }
+    },
+    "panel.selected %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбрано %@"
+          }
+        }
+      }
+    },
+    "panel.untouched %lld %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не трогаем: %lld · %@"
+          }
+        }
+      }
+    },
+    "project.age.days %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "не открывался %lld дн."
+          }
+        }
+      }
+    },
+    "project.age.today" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "открывался сегодня"
+          }
+        }
+      }
+    },
+    "project.age.unknown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "дата неизвестна"
+          }
+        }
+      }
+    },
+    "rejection.appRunning" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Приложение запущено, сначала закройте его."
+          }
+        }
+      }
+    },
+    "rejection.excluded" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавлено в исключения, не трогаем."
+          }
+        }
+      }
+    },
+    "rejection.isRoot" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Саму папку кеша не удаляем."
+          }
+        }
+      }
+    },
+    "rejection.isSymlink" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Символические ссылки не трогаем."
+          }
+        }
+      }
+    },
+    "rejection.missing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Уже не существует."
+          }
+        }
+      }
+    },
+    "rejection.outsideWhitelist" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Находится вне папки кеша."
+          }
+        }
+      }
+    },
+    "rejection.protectedName" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Может содержать проекты или исходники, защищено."
+          }
+        }
+      }
+    },
+    "rejection.unknownCategory" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Неизвестная папка, не трогаем."
+          }
+        }
+      }
+    },
+    "rejection.unsafeReservoir" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет безопасного места для отмены (внутри проекта), не трогаем."
+          }
+        }
+      }
+    },
+    "settings.confirmWithTwoClicks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подтверждать двумя нажатиями вместо удержания"
+          }
+        }
+      }
+    },
+    "settings.folderAccess" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Доступ к папкам"
+          }
+        }
+      }
+    },
+    "settings.haptics" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тактильный отклик при жестах"
+          }
+        }
+      }
+    },
+    "settings.launchAtLogin" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запускать при входе в систему"
+          }
+        }
+      }
+    },
+    "settings.noAccessHint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет доступа к папке: откройте «Настройки…» в меню значка"
+          }
+        }
+      }
+    },
+    "settings.openOnHover" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открывать при наведении в полноэкранных приложениях"
+          }
+        }
+      }
+    },
+    "settings.showNotchPanel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывать панель у выреза (⌥⌘K)"
+          }
+        }
+      }
+    },
+    "settings.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Настройки"
+          }
+        }
+      }
+    },
+    "size.bytes %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Б"
+          }
+        }
+      }
+    },
+    "size.decimalSeparator" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ","
+          }
+        }
+      }
+    },
+    "size.unit.gb" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ГБ"
+          }
+        }
+      }
+    },
+    "size.unit.kb" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "КБ"
+          }
+        }
+      }
+    },
+    "size.unit.mb" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "МБ"
+          }
+        }
+      }
+    },
+    "size.unit.tb" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ТБ"
+          }
+        }
+      }
+    },
+    "undo.banner.button %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отменить (%lld с)"
+          }
+        }
+      }
+    },
+    "undo.banner.freed %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Освобождено %@"
+          }
+        }
+      }
+    },
+    "undo.restored %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вернул %@"
+          }
+        }
+      }
+    }
   },
   "version" : "1.0"
 }

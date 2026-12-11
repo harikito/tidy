@@ -24,15 +24,15 @@ public enum RejectionReason: String, Sendable, Codable, CaseIterable {
     /// One-line explanation suitable for showing to a user.
     public var explanation: String {
         switch self {
-        case .outsideWhitelist: "Находится вне папки кеша."
-        case .isRoot: "Саму папку кеша не удаляем."
-        case .isSymlink: "Символические ссылки не трогаем."
-        case .protectedName: "Может содержать проекты или исходники, защищено."
-        case .missing: "Уже не существует."
-        case .appRunning: "Приложение запущено, сначала закройте его."
-        case .unknownCategory: "Неизвестная папка, не трогаем."
-        case .unsafeReservoir: "Нет безопасного места для отмены (внутри проекта), не трогаем."
-        case .excluded: "Добавлено в исключения, не трогаем."
+        case .outsideWhitelist: L10n.string("rejection.outsideWhitelist")
+        case .isRoot: L10n.string("rejection.isRoot")
+        case .isSymlink: L10n.string("rejection.isSymlink")
+        case .protectedName: L10n.string("rejection.protectedName")
+        case .missing: L10n.string("rejection.missing")
+        case .appRunning: L10n.string("rejection.appRunning")
+        case .unknownCategory: L10n.string("rejection.unknownCategory")
+        case .unsafeReservoir: L10n.string("rejection.unsafeReservoir")
+        case .excluded: L10n.string("rejection.excluded")
         }
     }
 }

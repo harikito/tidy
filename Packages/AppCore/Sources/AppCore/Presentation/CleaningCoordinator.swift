@@ -40,10 +40,10 @@ public final class CleaningCoordinator {
             model.blockingReasonProvider = { [weak self, weak model] in
                 guard let self, let model else { return nil }
                 if case .running(let current, _, _) = self.cleanAllState, current != model.provider.id {
-                    return "Идёт очистка всех редакторов"
+                    return L10n.string("coordinator.busy.cleaningAll")
                 }
                 guard let other = self.models.first(where: { $0 !== model && $0.isBusy }) else { return nil }
-                return "Идёт очистка: \(other.provider.displayName)"
+                return L10n.string("coordinator.busy.cleaning \(other.provider.displayName)")
             }
         }
     }
@@ -126,11 +126,11 @@ public final class CleaningCoordinator {
             let status: EditorRow.Status
             let detail: String
             switch model.state {
-            case .loading: (status, detail) = (.checking, "Проверяем…")
-            case .notFound: (status, detail) = (.notFound, "Не найден")
-            case .noAccess: (status, detail) = (.noAccess, "Нет доступа")
-            case .failed: (status, detail) = (.failed, "Не удалось прочитать")
-            case .empty: (status, detail) = (.empty, "Кеш пуст")
+            case .loading: (status, detail) = (.checking, L10n.string("editor.status.checking"))
+            case .notFound: (status, detail) = (.notFound, L10n.string("editor.status.notFound"))
+            case .noAccess: (status, detail) = (.noAccess, L10n.string("editor.status.noAccess"))
+            case .failed: (status, detail) = (.failed, L10n.string("editor.status.failed"))
+            case .empty: (status, detail) = (.empty, L10n.string("editor.status.empty"))
             case .ready: (status, detail) = (.ready, SizeFormatter.string(fromBytes: model.cleanableBytes))
             }
             return EditorRow(
@@ -277,7 +277,7 @@ public final class CleaningCoordinator {
             let id = model.provider.id
             let title = model.provider.displayName
             if model.isAppRunning {
-                skipped.append(.init(id: id, title: title, reason: "приложение запущено"))
+                skipped.append(.init(id: id, title: title, reason: L10n.string("cleanAll.skipped.appRunning")))
             } else {
                 entries.append(.init(id: id, title: title, bytes: model.cleanableBytes))
             }
@@ -335,14 +335,15 @@ public final class CleaningCoordinator {
             if !model.areAllCleanableSelected { model.toggleSelectAll() }
             model.requestClean()
             guard model.isConfirming else {
-                skipped.append(.init(id: entry.id, title: entry.title, reason: model.cleanDisabledReason ?? "нечего очищать"))
+                let reason = model.cleanDisabledReason ?? L10n.string("cleanAll.skipped.nothingToClean")
+                skipped.append(.init(id: entry.id, title: entry.title, reason: reason))
                 continue
             }
             await model.confirmClean()
             notifyFirst?()
             notifyFirst = nil
             guard let banner = model.undoBanner else {
-                items.append(.init(id: entry.id, title: entry.title, outcome: .failed(model.message ?? "Не удалось очистить")))
+                items.append(.init(id: entry.id, title: entry.title, outcome: .failed(model.message ?? L10n.string("cleanAll.failed"))))
                 continue
             }
             var wasUndone = false
