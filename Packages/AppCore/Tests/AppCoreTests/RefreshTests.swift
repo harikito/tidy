@@ -74,6 +74,20 @@ private struct Fail: Error {}
 @MainActor
 final class RefreshTests: XCTestCase {
     private let root = URL(fileURLWithPath: "/tmp/RefreshTests-never-created/Cache")
+    /// Journal for the service under test: a temporary folder, never `~/Library/Logs`.
+    private let journalFolder = FileManager.default.temporaryDirectory
+        .appendingPathComponent("RefreshTests-\(UUID().uuidString)", isDirectory: true)
+
+    override func tearDown() {
+        try? FileManager.default.removeItem(at: journalFolder)
+        super.tearDown()
+    }
+
+    private func makeService() -> CleaningService {
+        CleaningService(deleter: SafeDeleter(
+            journal: DeletionJournal(fileURL: journalFolder.appendingPathComponent("deletions.jsonl"))
+        ))
+    }
 
     private func category(_ name: String, _ bytes: Int64) -> CacheCategory {
         CacheCategory(
@@ -88,7 +102,7 @@ final class RefreshTests: XCTestCase {
 
     private func makeModel(_ provider: ScriptedProvider) -> CleaningViewModel {
         CleaningViewModel(
-            provider: provider, service: CleaningService(), runningChecker: NothingRunning(),
+            provider: provider, service: makeService(), runningChecker: NothingRunning(),
             diskSpaceProvider: FakeDisk()
         )
     }

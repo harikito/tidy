@@ -36,6 +36,20 @@ private struct FakeWatcher: CacheWatching {
 @MainActor
 final class CacheWatchControllerTests: XCTestCase {
     private let root = URL(fileURLWithPath: "/tmp/WatchTests-never-created/Cache")
+    /// Journal for the service under test: a temporary folder, never `~/Library/Logs`.
+    private let journalFolder = FileManager.default.temporaryDirectory
+        .appendingPathComponent("CacheWatchTests-\(UUID().uuidString)", isDirectory: true)
+
+    override func tearDown() {
+        try? FileManager.default.removeItem(at: journalFolder)
+        super.tearDown()
+    }
+
+    private func makeService() -> CleaningService {
+        CleaningService(deleter: SafeDeleter(
+            journal: DeletionJournal(fileURL: journalFolder.appendingPathComponent("deletions.jsonl"))
+        ))
+    }
 
     private struct Rig {
         let controller: CacheWatchController
@@ -46,7 +60,7 @@ final class CacheWatchControllerTests: XCTestCase {
     private func make() -> Rig {
         let provider = CountingProvider(root: root)
         let model = CleaningViewModel(
-            provider: provider, service: CleaningService(), runningChecker: NothingRunning(), diskSpaceProvider: FakeDisk()
+            provider: provider, service: makeService(), runningChecker: NothingRunning(), diskSpaceProvider: FakeDisk()
         )
         let (stream, continuation) = AsyncStream<WatchEvent>.makeStream()
         let controller = CacheWatchController(
