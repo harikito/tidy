@@ -26,10 +26,12 @@ public final class CleaningCoordinator {
     public init(
         registry: ProviderRegistry,
         rejectedCustomPaths: [(path: CustomCachePath, reason: CustomPathRejection)] = [],
+        confirmsGestureWithTwoClicks: Bool = false,
         makeModel: (any CacheProvider) -> CleaningViewModel = { CleaningViewModel.make(provider: $0) }
     ) {
         self.registry = registry
         self.rejectedCustomPaths = rejectedCustomPaths
+        self.confirmsGestureWithTwoClicks = confirmsGestureWithTwoClicks
         let primary = makeModel(registry.first)
         let rest = registry.others.map(makeModel)
         models = [primary] + rest
@@ -51,14 +53,20 @@ public final class CleaningCoordinator {
     ///
     /// `customPaths` adds the user's own cache folders and exclusion rules. Every path is validated again here;
     /// the roots of the accepted ones, and only those, are added to the deleter's allowlist.
+    ///
+    /// `confirmsGestureWithTwoClicks` has no default: the app passes its saved setting, so the coordinator
+    /// follows it from the start, before any screen is shown.
     public static func standard(
         capCutUserDataURL: URL? = nil, adobeHomeURL: URL? = nil, undoWindow: Duration = .seconds(5),
-        customPaths: CustomPathsConfig = CustomPathsConfig()
+        customPaths: CustomPathsConfig = CustomPathsConfig(), confirmsGestureWithTwoClicks: Bool
     ) -> CleaningCoordinator {
         let base = ProviderRegistry.builtIn(capCutUserDataURL: capCutUserDataURL, adobeHomeURL: adobeHomeURL)
         let custom = base.addingCustom(customPaths.paths)
         let allowlist = CacheRootAllowlist.standard.adding(customProviders: custom.registry.customProviders)
-        return CleaningCoordinator(registry: custom.registry, rejectedCustomPaths: custom.rejected) {
+        return CleaningCoordinator(
+            registry: custom.registry, rejectedCustomPaths: custom.rejected,
+            confirmsGestureWithTwoClicks: confirmsGestureWithTwoClicks
+        ) {
             CleaningViewModel.make(
                 provider: $0, undoWindow: undoWindow, allowlist: allowlist, exclusions: customPaths.exclusions
             )
@@ -221,8 +229,9 @@ public final class CleaningCoordinator {
     }
 
     /// The "Подтверждать двумя кликами" setting. When on, a gesture only opens the same confirmation as the
-    /// button ("Удалить 432 МБ?") and never starts the clean by itself. Set by the app from its settings.
-    public var confirmsGestureWithTwoClicks = false
+    /// button ("Удалить 432 МБ?") and never starts the clean by itself. Given at creation from the app's
+    /// saved setting (see `standard`) and updated when the setting changes.
+    public var confirmsGestureWithTwoClicks: Bool
 
     /// Gesture path (swipe or hold): cleans the checked editors without the confirmation step, one after
     /// another, each through its own plan → `.pending` → undo window → commit (see `confirmCleanAll`).

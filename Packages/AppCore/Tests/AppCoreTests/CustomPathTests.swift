@@ -398,12 +398,27 @@ final class CoordinatorCustomPathsTests: XCTestCase {
         let config = CustomPathsConfig(paths: [good, bad], exclusions: ExclusionRules(names: ["effect"]))
 
         let coordinator = CleaningCoordinator.standard(
-            capCutUserDataURL: try box.folder("User Data"), customPaths: config
+            capCutUserDataURL: try box.folder("User Data"), customPaths: config, confirmsGestureWithTwoClicks: false
         )
 
         XCTAssertEqual(coordinator.models.count, 2)
         XCTAssertTrue(coordinator.models[1].provider is CustomCacheProvider)
         XCTAssertEqual(coordinator.rejectedCustomPaths.map(\.reason), [.systemDirectory])
+    }
+
+    func testStandardCoordinatorTakesTheTwoClickSettingAtCreation() throws {
+        let box = try CustomPathSandbox()
+        addTeardownBlock { box.cleanUp() }
+
+        let confirming = CleaningCoordinator.standard(
+            capCutUserDataURL: try box.folder("User Data"), confirmsGestureWithTwoClicks: true
+        )
+        let direct = CleaningCoordinator.standard(
+            capCutUserDataURL: try box.folder("User Data"), confirmsGestureWithTwoClicks: false
+        )
+
+        XCTAssertTrue(confirming.confirmsGestureWithTwoClicks, "a swipe asks first right from the start")
+        XCTAssertFalse(direct.confirmsGestureWithTwoClicks)
     }
 }
 

@@ -14,16 +14,18 @@ struct AppMain: App {
 /// Owns the `CleaningCoordinator`; the menu bar and the notch panel share its active `CleaningViewModel`.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let coordinator = CleaningCoordinator.standard(
+    let settings = AppSettings()
+    lazy var coordinator = CleaningCoordinator.standard(
         capCutUserDataURL: AppEnvironment.capCutUserDataOverride,
         // Adobe is read from the real home folder; a debug run on a CapCut test copy stays isolated from it.
         adobeHomeURL: AppEnvironment.capCutUserDataOverride == nil ? CacheRootAllowlist.accountHomeDirectory : nil,
         undoWindow: AppEnvironment.debugUndoWindow,
         // Custom cache folders and exclusions; not applied on a CapCut test copy, which must stay isolated.
-        customPaths: AppEnvironment.capCutUserDataOverride == nil ? CustomPathsConfig.load() : CustomPathsConfig()
+        customPaths: AppEnvironment.capCutUserDataOverride == nil ? CustomPathsConfig.load() : CustomPathsConfig(),
+        // The saved "Подтверждать двумя кликами" setting applies from creation, not only once the notch is set up.
+        confirmsGestureWithTwoClicks: settings.confirmWithTwoClicks
     )
     var model: CleaningViewModel { coordinator.activeModel }
-    let settings = AppSettings()
     let welcome = WelcomeModel(store: UserDefaults.standard)
     let launchAtLogin = LaunchAtLoginModel(controller: SMAppServiceLoginItem())
     lazy var windows = WindowPresenter(welcome: welcome, settings: settings, access: CapCutAccessModel(), launchAtLogin: launchAtLogin)
