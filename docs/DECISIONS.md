@@ -244,3 +244,9 @@
 - **Проверка Release.** `swift test` всегда собирает с `DEBUG`, ветку `#else` в тестах не выполнить. Поэтому: тест проверяет `release` (ровно то, что возвращает Release-ветка `standard`), а `Scripts/build.sh` после Release-сборки ищет строку `capcut-sandbox-data` во всём `.app` и падает, если она есть (в Debug-сборке эта строка есть — проверка рабочая).
 - `RefreshTests` и `CacheWatchTests` пишут журнал удаления во временную папку теста, а не в `~/Library/Logs/AppCore/deletions.jsonl`.
 - Логика `SafeDeleter`, `PathValidator` и `ReservoirPolicy` не менялась.
+
+## Долг: Release-ветки не проверяются тестами (2026-12-11)
+Повторный аудит qa-safety (вердикт «ПРОПУСТИТЬ»).
+- **Долг.** Release-ветку (`#else` у `#if DEBUG`) `CacheRootAllowlist.standard` и `CustomPathValidator` не выполняет ни один тест: `swift test` всегда собирает пакет с `DEBUG`. Тест проверяет только `CacheRootAllowlist.release`, а сама ветка, которая его возвращает, и Release-поведение валидатора без «временной папки» остаются непроверенными.
+- **Что есть сейчас.** Проверка строки `capcut-sandbox-data` в собранном `.app` перенесена в общий шаг `finalize_app` (`Scripts/lib/finalize-app.sh`), поэтому её делают и `Scripts/build.sh`, и `Scripts/package-alpha.sh`. Она ловит утечку пути песочницы, но не проверяет логику Release-веток.
+- **План.** Когда появится CI: добавить шаг `swift build -c release` для `Packages/AppCore` и проверку Release-поведения (например, отдельный исполняемый таргет или тест-раннер, собранный в Release, который проверяет, что `CacheRootAllowlist.standard` равен `release`, а `CustomPathValidator` отклоняет папку во временной папке системы).
