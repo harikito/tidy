@@ -534,7 +534,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Some files couldn’t be deleted for good"
+            "value" : "Some files couldn’t be permanently deleted"
           }
         },
         "ru" : {
@@ -2288,7 +2288,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Вернул %@"
+            "value" : "Возвращено %@"
           }
         }
       }

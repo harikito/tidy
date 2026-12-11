@@ -243,7 +243,7 @@ enum NotchMotion {
     static let restoredCardOffset: CGFloat = -28
     /// The check mark next to "освобождено" is drawn as a stroke.
     static let checkDraw = Animation.easeOut(duration: 0.3)
-    /// "Вернул N МБ" caption fades in and out.
+    /// "Возвращено N МБ" caption fades in and out.
     static let restoredCaption = Animation.smooth(duration: 0.25)
 
     /// Press feedback of the capsule buttons.
@@ -260,7 +260,7 @@ enum NotchMotion {
     static let hintArrow = Animation.easeInOut(duration: 0.65)
     static let hintArrowDistance: CGFloat = 5
     static let hintSettle = Animation.smooth(duration: 0.25)
-    /// "Свайпни вправо, чтобы вернуть" stays a little brighter this long, then settles.
+    /// "Смахните вправо, чтобы вернуть" stays a little brighter this long, then settles.
     static let undoHintEmphasis: TimeInterval = 3.5
     /// Placeholder while the cache is being measured.
     static let skeletonPulse = Animation.easeInOut(duration: 0.9)

@@ -491,7 +491,7 @@ final class CleaningViewModelTests: XCTestCase {
         XCTAssertTrue(f.model.canUndo)
         await f.model.undo()
         XCTAssertEqual(f.model.cleaningStage.stage, .restored)
-        XCTAssertEqual(f.model.restoredNotice?.text, "Вернул \(SizeFormatter.string(fromBytes: f.model.selectedBytes))")
+        XCTAssertEqual(f.model.restoredNotice?.text, "Возвращено \(SizeFormatter.string(fromBytes: f.model.selectedBytes))")
         let back = try await waitFor { f.model.restoredNotice == nil ? true : nil }
         XCTAssertTrue(back)
         XCTAssertEqual(f.model.cleaningStage.stage, .card)

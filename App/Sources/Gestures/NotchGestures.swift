@@ -32,7 +32,7 @@ final class NotchGestures {
     var isHolding = false {
         didSet { if isHolding { dismissHint() } }
     }
-    /// One-time "Смахни влево, чтобы очистить" under the card.
+    /// One-time "Смахните влево, чтобы очистить" under the card.
     private(set) var isHintVisible = false
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var hintTask: Task<Void, Never>?

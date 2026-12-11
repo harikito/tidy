@@ -60,7 +60,7 @@ struct SwipeHint: View {
     }
 }
 
-/// Under the undo banner's countdown: one quiet line, "Свайпни вправо, чтобы вернуть" with an arrow. For the
+/// Under the undo banner's countdown: one quiet line, "Смахните вправо, чтобы вернуть" with an arrow. For the
 /// first seconds it is a little brighter and the arrow nudges; then it settles to the quietest tone. No
 /// background, so the dark panel stays calm.
 struct UndoSwipeCaption: View {

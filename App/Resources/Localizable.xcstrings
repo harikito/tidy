@@ -251,7 +251,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Отпусти"
+            "value" : "Отпустите"
           }
         }
       }
@@ -279,7 +279,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deleting for good"
+            "value" : "Deleting permanently"
           }
         },
         "ru" : {
@@ -421,7 +421,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Смахни влево, чтобы очистить"
+            "value" : "Смахните влево, чтобы очистить"
           }
         }
       }
@@ -438,7 +438,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Смахни влево двумя пальцами, чтобы очистить"
+            "value" : "Смахните влево двумя пальцами, чтобы очистить"
           }
         }
       }
@@ -455,7 +455,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Свайпни вправо, чтобы вернуть"
+            "value" : "Смахните вправо, чтобы вернуть"
           }
         }
       }

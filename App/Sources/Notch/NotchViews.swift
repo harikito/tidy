@@ -263,7 +263,7 @@ struct NotchPanelContent: View {
             } else {
                 VStack(alignment: .leading, spacing: 0) {
                     HeroAmount(text: SizeFormatter.string(fromBytes: coordinator.checkedBytes))
-                    // One text slot: "можно освободить" turns into "Вернул N МБ" for a moment after an undo.
+                    // One text slot: "можно освободить" turns into "Возвращено N МБ" for a moment after an undo.
                     Text(model.restoredNotice?.text ?? String(localized: "panel.cleanable.caption"))
                         .font(NotchTheme.Typography.caption)
                         .foregroundStyle(
