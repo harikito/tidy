@@ -220,17 +220,22 @@ public final class CleaningCoordinator {
         return nil
     }
 
+    /// The "Подтверждать двумя кликами" setting. When on, a gesture only opens the same confirmation as the
+    /// button ("Удалить 432 МБ?") and never starts the clean by itself. Set by the app from its settings.
+    public var confirmsGestureWithTwoClicks = false
+
     /// Gesture path (swipe or hold): cleans the checked editors without the confirmation step, one after
     /// another, each through its own plan → `.pending` → undo window → commit (see `confirmCleanAll`).
     /// Returns once the first editor's clean has started and returned (staged, failed or refused), like a
     /// single editor's gesture did; the rest of the run carries on in the background.
+    /// With `confirmsGestureWithTwoClicks` it stops at the confirmation, like the button does.
     public func cleanCheckedFromGesture() async {
         guard canCleanByGesture else {
             activeModel.gestureDragCancelled()
             return
         }
         requestCleanAll()
-        guard isConfirmingClean else {
+        guard isConfirmingClean, !confirmsGestureWithTwoClicks else {
             activeModel.gestureDragCancelled()
             return
         }

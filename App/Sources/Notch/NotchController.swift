@@ -126,6 +126,7 @@ final class NotchController {
 
     private func applySettings() {
         state.confirmWithTwoClicks = settings.confirmWithTwoClicks
+        coordinator.confirmsGestureWithTwoClicks = settings.confirmWithTwoClicks
         let enabled = settings.showNotchPanel
         if enabled != isEnabled {
             isEnabled = enabled
