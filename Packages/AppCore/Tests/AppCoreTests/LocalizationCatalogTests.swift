@@ -2,8 +2,8 @@ import Foundation
 import XCTest
 @testable import AppCore
 
-/// The String Catalogs of AppCore and the app: a key without a Russian value, or a key used in code but missing
-/// from its catalog, would show the user `panel.allClean.title` instead of text. Reads the catalog and source files
+/// The String Catalogs of AppCore and the app: a key without an English or Russian value, or a key used in code but
+/// missing from its catalog, would show the user `panel.allClean.title` instead of text. Reads the catalog and source files
 /// of this repository only; no user folder is touched.
 final class LocalizationCatalogTests: XCTestCase {
     /// Expected text below is Russian: look it up in `ru` whatever the language of this Mac.
@@ -22,16 +22,39 @@ final class LocalizationCatalogTests: XCTestCase {
     private static let coreCatalog = "Packages/AppCore/Sources/AppCore/Resources/Localizable.xcstrings"
     private static let appCatalog = "App/Resources/Localizable.xcstrings"
 
-    func testEveryKeyHasATranslatedRussianValue() throws {
+    func testEveryKeyHasTranslatedEnglishAndRussianValues() throws {
         for path in [Self.coreCatalog, Self.appCatalog] {
             let catalog = try Self.catalog(at: path)
             XCTAssertEqual(catalog.sourceLanguage, "en", path)
             XCTAssertFalse(catalog.values.isEmpty, path)
-            for (key, value) in catalog.values {
-                XCTAssertEqual(value.state, "translated", "\(path): \(key)")
-                XCTAssertFalse(value.text?.isEmpty ?? true, "\(path): \(key) has no Russian value")
+            for (key, languages) in catalog.values {
+                for language in ["en", "ru"] {
+                    let units = languages[language] ?? []
+                    XCTAssertFalse(units.isEmpty, "\(path): \(key) has no \(language) value")
+                    for unit in units {
+                        XCTAssertEqual(unit.state, "translated", "\(path): \(key) [\(language)]")
+                        XCTAssertFalse(unit.text?.isEmpty ?? true, "\(path): \(key) has an empty \(language) value")
+                    }
+                }
             }
         }
+    }
+
+    /// A plural variation must cover every form the language has, or some numbers fall back to `other`.
+    func testPluralVariationsCoverEveryFormOfTheLanguage() throws {
+        let forms = ["en": ["one", "other"], "ru": ["one", "few", "many", "other"]]
+        var plurals = 0
+        for path in [Self.coreCatalog, Self.appCatalog] {
+            for (key, languages) in try Self.catalog(at: path).values {
+                for (language, units) in languages {
+                    let pluralForms = Set(units.compactMap(\.pluralForm))
+                    guard !pluralForms.isEmpty else { continue }
+                    plurals += 1
+                    XCTAssertEqual(pluralForms, Set(forms[language] ?? []), "\(path): \(key) [\(language)]")
+                }
+            }
+        }
+        XCTAssertGreaterThan(plurals, 0)
     }
 
     func testEveryKeyUsedInAppCoreIsInItsCatalog() throws {
@@ -59,27 +82,66 @@ final class LocalizationCatalogTests: XCTestCase {
         XCTAssertEqual(L10n.string("panel.allClean.title"), "Всё чисто")
         XCTAssertEqual(L10n.string("panel.confirm.short \("432 МБ")"), "Удалить 432 МБ?")
         XCTAssertEqual(L10n.string("panel.untouched \(3) \("1 ГБ")"), "Не трогаем: 3 · 1 ГБ")
+        XCTAssertEqual(SizeFormatter.string(fromBytes: 1_500_000_000), "1,5 ГБ")
+    }
+
+    func testAppCoreLooksUpEnglishTextInItsBundle() {
+        L10n.pinLanguage("en")
+        defer { L10n.pinLanguage("ru") }
+        XCTAssertEqual(L10n.string("panel.allClean.title"), "All Clean")
+        XCTAssertEqual(L10n.string("panel.confirm.short \("432 MB")"), "Delete 432 MB?")
+        XCTAssertEqual(SizeFormatter.string(fromBytes: 1_500_000_000), "1.5 GB")
+        XCTAssertEqual(SizeFormatter.string(fromBytes: 512), "512 B")
+        XCTAssertEqual(SizeFormatter.string(fromBytes: 512_000), "512 KB")
+        XCTAssertEqual(L10n.string("project.age.days \(1)"), "not opened for 1 day")
+        XCTAssertEqual(L10n.string("project.age.days \(5)"), "not opened for 5 days")
+        XCTAssertEqual(L10n.string("panel.untouched \(1) \("1 GB")"), "Protected: 1 item · 1 GB")
+        XCTAssertEqual(L10n.string("cleaning.skipped \(3) \("12 MB")"), "Skipped 3 items · 12 MB: in use or unavailable")
+        XCTAssertEqual(L10n.string("panel.confirm.long \("1 GB") \(1)"), "Delete 1 GB? You’ll have 1 second to undo.")
+        XCTAssertEqual(L10n.string("panel.confirm.long \("1 GB") \(5)"), "Delete 1 GB? You’ll have 5 seconds to undo.")
+        let line = L10n.string("diagnostics.scan.category \("prerender") \("safeToClear") \(1) \("1 MB")")
+        XCTAssertEqual(line, "- prerender: safeToClear, 1 file, 1 MB")
     }
 
     // MARK: - Helpers
 
     private struct Catalog {
         let sourceLanguage: String
-        let values: [String: (state: String?, text: String?)]
+        /// Every text of a key per language: the plain value, or each plural form (also inside substitutions).
+        let values: [String: [String: [TextUnit]]]
+    }
+
+    private struct TextUnit {
+        let state: String?
+        let text: String?
+        let pluralForm: String?
     }
 
     private static func catalog(at path: String) throws -> Catalog {
         let data = try Data(contentsOf: repoRoot.appendingPathComponent(path))
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         let strings = try XCTUnwrap(json["strings"] as? [String: Any])
-        var values: [String: (state: String?, text: String?)] = [:]
+        var values: [String: [String: [TextUnit]]] = [:]
         for (key, entry) in strings {
-            let unit = ((entry as? [String: Any])?["localizations"] as? [String: Any])
-                .flatMap { $0["ru"] as? [String: Any] }
-                .flatMap { $0["stringUnit"] as? [String: Any] }
-            values[key] = (unit?["state"] as? String, unit?["value"] as? String)
+            let localizations = (entry as? [String: Any])?["localizations"] as? [String: Any] ?? [:]
+            values[key] = localizations.mapValues { units(in: $0 as? [String: Any] ?? [:]) }
         }
         return Catalog(sourceLanguage: json["sourceLanguage"] as? String ?? "", values: values)
+    }
+
+    private static func units(in localization: [String: Any], pluralForm: String? = nil) -> [TextUnit] {
+        var found: [TextUnit] = []
+        if let unit = localization["stringUnit"] as? [String: Any] {
+            found.append(TextUnit(state: unit["state"] as? String, text: unit["value"] as? String, pluralForm: pluralForm))
+        }
+        let plural = (localization["variations"] as? [String: Any])?["plural"] as? [String: Any] ?? [:]
+        for (form, variant) in plural {
+            found += units(in: variant as? [String: Any] ?? [:], pluralForm: form)
+        }
+        for substitution in (localization["substitutions"] as? [String: Any] ?? [:]).values {
+            found += units(in: substitution as? [String: Any] ?? [:])
+        }
+        return found
     }
 
     /// The literal text of each key as written in code, interpolations included (`panel.cleanable \(x)`).
