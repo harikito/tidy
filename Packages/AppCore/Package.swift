@@ -7,12 +7,13 @@ let strictConcurrency: [SwiftSetting] = [
 
 let package = Package(
     name: "AppCore",
+    defaultLocalization: "ru",
     platforms: [.macOS(.v14)],
     products: [
         .library(name: "AppCore", targets: ["AppCore"])
     ],
     targets: [
-        .target(name: "AppCore", swiftSettings: strictConcurrency),
+        .target(name: "AppCore", resources: [.process("Resources")], swiftSettings: strictConcurrency),
         .testTarget(
             name: "AppCoreTests",
             dependencies: ["AppCore"],

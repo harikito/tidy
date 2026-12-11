@@ -4,6 +4,8 @@ options:
   deploymentTarget:
     macOS: "14.0"
   createIntermediateGroups: true
+  # Source language of the String Catalogs (App/Resources and AppCore). Switches to en with the English translation.
+  developmentLanguage: ru
 
 # Rename the product here only: visible name and bundle ID live in these two variables.
 settings:
