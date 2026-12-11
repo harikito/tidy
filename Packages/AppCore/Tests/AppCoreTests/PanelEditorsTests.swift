@@ -247,6 +247,37 @@ final class PanelEditorsTests: XCTestCase {
         XCTAssertTrue(exists("CapCut/User Data/Cache/effect/e.bin"), "the unchecked editor is left alone")
     }
 
+    func testGestureWithTwoClicksSettingOnlyOpensTheConfirmation() async throws {
+        try makeFixtures()
+        let coordinator = makeCoordinator()
+        await coordinator.prepareAll()
+        coordinator.confirmsGestureWithTwoClicks = true
+
+        await coordinator.cleanCheckedFromGesture()
+        XCTAssertTrue(coordinator.isConfirmingClean, "the swipe asks the same question as the button")
+        XCTAssertNotNil(coordinator.confirmingBytes)
+        XCTAssertFalse(coordinator.isCleaningAll)
+        XCTAssertNil(coordinator.activeModel.undoBanner, "nothing was staged")
+        XCTAssertTrue(exists("CapCut/User Data/Cache/effect/e.bin"))
+        XCTAssertTrue(exists("Library/Application Support/Adobe/Common/Media Cache Files/a.cfa"))
+        coordinator.cancelCleanAll()
+    }
+
+    func testGestureWithTwoClicksSettingOffCleansAsBefore() async throws {
+        try makeFixtures()
+        let coordinator = makeCoordinator()
+        await coordinator.prepareAll()
+        coordinator.confirmsGestureWithTwoClicks = false
+
+        await coordinator.cleanCheckedFromGesture()
+        XCTAssertFalse(coordinator.isConfirmingClean)
+        XCTAssertNotNil(coordinator.activeModel.undoBanner, "the swipe started the clean right away")
+        while coordinator.isCleaningAll { try await Task.sleep(for: .milliseconds(20)) }
+
+        guard case .finished(let summary) = coordinator.cleanAllState else { return XCTFail("expected a result") }
+        XCTAssertEqual(Set(summary.items.map(\.id)), ["capcut", "adobe-media"])
+    }
+
     func testGestureIsRefusedWhenNothingCanBeCleaned() async throws {
         try makeFixtures()
         let coordinator = makeCoordinator()
