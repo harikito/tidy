@@ -32,7 +32,7 @@ final class WindowPresenter: NSObject, NSWindowDelegate {
             let view = WelcomeView(access: access, adobeAccess: adobeAccess, launchAtLogin: launchAtLogin) { [weak self] in
                 self?.welcomeWindow?.close()
             }
-            welcomeWindow = makeWindow(title: "Добро пожаловать", content: view)
+            welcomeWindow = makeWindow(title: String(localized: "window.welcome"), content: view)
         }
         bringToFront(welcomeWindow)
     }
@@ -49,7 +49,7 @@ final class WindowPresenter: NSObject, NSWindowDelegate {
 
     func showAbout() {
         if aboutWindow == nil {
-            aboutWindow = makeWindow(title: "О программе", content: AboutView())
+            aboutWindow = makeWindow(title: String(localized: "window.about"), content: AboutView())
         }
         bringToFront(aboutWindow)
     }

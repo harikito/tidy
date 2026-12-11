@@ -15,7 +15,7 @@ struct SandboxTag: View {
             .padding(.vertical, NotchTheme.Spacing.xxs)
             .background(isQuiet ? NotchTheme.Palette.sandboxTint : NotchTheme.Palette.sandbox, in: Capsule())
             .fixedSize()
-            .accessibilityLabel("Песочница, тестовая копия данных")
+            .accessibilityLabel("sandbox.a11y")
     }
 }
 
@@ -35,7 +35,7 @@ struct FreedBadge: View {
                     .transition(
                         reduceMotion ? .opacity : .opacity.combined(with: .offset(y: NotchMotion.freedBadgeOffset))
                     )
-                    .accessibilityLabel("Освобождено \(notice.text)")
+                    .accessibilityLabel("undo.a11y.freed \(notice.text)")
             }
         }
         .animation(NotchMotion.choose(NotchMotion.freedBadge, reduceMotion: reduceMotion), value: notice)

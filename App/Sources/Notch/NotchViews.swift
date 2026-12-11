@@ -254,9 +254,9 @@ struct NotchPanelContent: View {
                         .minimumScaleFactor(0.85)
                     HStack(spacing: NotchTheme.Spacing.s) {
                         Spacer(minLength: 0)
-                        Button("Отмена") { coordinator.cancelCleanAll() }
+                        Button("action.cancel") { coordinator.cancelCleanAll() }
                             .buttonStyle(CapsuleButtonStyle(kind: .quiet))
-                        Button("Удалить") { Task { await coordinator.confirmCleanAll() } }
+                        Button("action.delete") { Task { await coordinator.confirmCleanAll() } }
                             .buttonStyle(CapsuleButtonStyle(kind: .danger))
                     }
                 }
@@ -264,7 +264,7 @@ struct NotchPanelContent: View {
                 VStack(alignment: .leading, spacing: 0) {
                     HeroAmount(text: SizeFormatter.string(fromBytes: coordinator.checkedBytes))
                     // One text slot: "можно освободить" turns into "Вернул N МБ" for a moment after an undo.
-                    Text(model.restoredNotice?.text ?? "можно освободить")
+                    Text(model.restoredNotice?.text ?? String(localized: "panel.cleanable.caption"))
                         .font(NotchTheme.Typography.caption)
                         .foregroundStyle(
                             model.restoredNotice == nil ? NotchTheme.Palette.textSecondary : NotchTheme.Palette.success
@@ -294,7 +294,7 @@ struct NotchPanelContent: View {
             // free-space text on the right. The hit area keeps the margin.
             .padding(.trailing, -NotchTheme.Size.holdRingGap)
         } else {
-            Button("Очистить") {
+            Button("action.clean") {
                 state.gestures?.dismissHint()
                 coordinator.requestCleanAll()
             }
@@ -340,7 +340,7 @@ struct NotchPanelContent: View {
                 // Final delete after the undo window, only while the panel is open.
                 HStack(spacing: NotchTheme.Spacing.s) {
                     ProgressBar(fraction: commit, tint: NotchTheme.Palette.meter, height: NotchTheme.Size.commitBar)
-                    Text("Удаляем окончательно")
+                    Text("cleaning.purging")
                         .font(NotchTheme.Typography.caption)
                         .foregroundStyle(NotchTheme.Palette.textSecondary)
                         .fixedSize()

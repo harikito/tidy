@@ -15,28 +15,28 @@ struct WelcomeView: View {
                     .resizable()
                     .frame(width: 64, height: 64)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Добро пожаловать в \(AppEnvironment.displayName)").font(.title2.weight(.semibold))
-                    Text("Кеш видеоредакторов под контролем").foregroundStyle(.secondary)
+                    Text("welcome.title \(AppEnvironment.displayName)").font(.title2.weight(.semibold))
+                    Text("welcome.subtitle").foregroundStyle(.secondary)
                 }
             }
             VStack(alignment: .leading, spacing: 10) {
-                point("internaldrive", "Показывает, сколько места занимает кеш видеоредакторов (CapCut, Adobe), и очищает его одним жестом.")
-                point("lock.shield", "Трогает только папки кеша. Исходники и файлы проектов остаются нетронутыми.")
-                point("arrow.uturn.backward", "Любую очистку можно отменить в течение 5 секунд.")
-                point("menubar.rectangle", "Значок в меню-баре и панель у выреза (⌥⌘K).")
+                point("internaldrive", "welcome.point.size")
+                point("lock.shield", "welcome.point.safety")
+                point("arrow.uturn.backward", "welcome.point.undo")
+                point("menubar.rectangle", "welcome.point.menuBar")
             }
             Divider()
-            AccessCheckView(title: "Доступ к ~/Movies/CapCut", appName: "CapCut", access: access)
+            AccessCheckView(title: String(localized: "access.title \("~/Movies/CapCut")"), appName: "CapCut", access: access)
             ForEach(adobeAccess) { entry in
-                AccessCheckView(title: "Доступ к \(entry.path)", appName: "Adobe", access: entry.model)
+                AccessCheckView(title: String(localized: "access.title \(entry.path)"), appName: "Adobe", access: entry.model)
             }
-            Toggle("Запускать при входе в систему", isOn: Binding(
+            Toggle("settings.launchAtLogin", isOn: Binding(
                 get: { launchAtLogin.isOn }, set: { launchAtLogin.setOn($0) }
             ))
             LoginItemNotes(model: launchAtLogin)
             HStack {
                 Spacer()
-                Button("Начать", action: onFinish).keyboardShortcut(.defaultAction)
+                Button("welcome.start", action: onFinish).keyboardShortcut(.defaultAction)
             }
         }
         .padding(24)
@@ -47,7 +47,7 @@ struct WelcomeView: View {
         }
     }
 
-    private func point(_ symbol: String, _ text: String) -> some View {
+    private func point(_ symbol: String, _ text: LocalizedStringKey) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: symbol).frame(width: 22).foregroundStyle(Color.accentColor)
             Text(text).fixedSize(horizontal: false, vertical: true)
@@ -92,9 +92,9 @@ struct AccessCheckView: View {
             }
             HStack {
                 if access.access == .denied, let url = PrivacySettings.fullDiskAccessURL {
-                    Button("Открыть настройки конфиденциальности") { NSWorkspace.shared.open(url) }
+                    Button("access.openPrivacySettings") { NSWorkspace.shared.open(url) }
                 }
-                Button("Проверить снова") { Task { await access.recheck() } }
+                Button("access.recheck") { Task { await access.recheck() } }
                     .disabled(access.isChecking)
                 if access.isChecking { ProgressView().controlSize(.small) }
             }
@@ -122,16 +122,15 @@ struct AccessCheckView: View {
     private var detail: String {
         switch access.access {
         case nil:
-            return "Проверяем…"
+            return String(localized: "access.checking")
         case .granted?:
-            return "Доступ есть."
+            return String(localized: "access.granted")
         case .notInstalled?:
-            return "Папка не найдена. Установите \(appName) и откройте его хотя бы раз."
+            return String(localized: "access.notInstalled \(appName)")
         case .denied?:
-            return "macOS не пускает приложение в папку. Включите его в «Конфиденциальность и безопасность» → "
-                + "«Полный доступ к диску», затем нажмите «Проверить снова»."
+            return String(localized: "access.denied")
         case .unreadable(let reason)?:
-            return "Не удалось прочитать папку: \(reason)"
+            return String(localized: "access.unreadable \(reason)")
         }
     }
 }
@@ -142,11 +141,11 @@ struct LoginItemNotes: View {
 
     var body: some View {
         if model.needsApproval {
-            Text("Разрешите запуск в «Системные настройки» → «Основные» → «Объекты входа».")
+            Text("loginItem.needsApproval")
                 .font(.caption).foregroundStyle(.secondary)
         }
         if let message = model.errorMessage {
-            Text("Не удалось изменить автозапуск: \(message)").font(.caption).foregroundStyle(.orange)
+            Text("loginItem.error \(message)").font(.caption).foregroundStyle(.orange)
         }
     }
 }

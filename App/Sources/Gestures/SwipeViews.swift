@@ -54,9 +54,10 @@ struct SwipeToClean<Content: View>: View {
     }
 
     private var label: String {
+        if cleaner.isBeyondThreshold { return String(localized: "action.release") }
         switch kind {
-        case .clean: cleaner.isBeyondThreshold ? "Отпусти" : "Очистить"
-        case .undo: cleaner.isBeyondThreshold ? "Отпусти" : "Отменить"
+        case .clean: return String(localized: "action.clean")
+        case .undo: return String(localized: "action.undo")
         }
     }
 

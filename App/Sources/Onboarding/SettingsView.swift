@@ -24,9 +24,9 @@ struct SettingsView: View {
                 LoginItemNotes(model: launchAtLogin)
             }
             Section(PanelText.settingsFolderAccess) {
-                AccessCheckView(title: "Доступ к ~/Movies/CapCut", appName: "CapCut", access: access)
+                AccessCheckView(title: String(localized: "access.title \("~/Movies/CapCut")"), appName: "CapCut", access: access)
                 ForEach(adobeAccess) { entry in
-                    AccessCheckView(title: "Доступ к \(entry.path)", appName: "Adobe", access: entry.model)
+                    AccessCheckView(title: String(localized: "access.title \(entry.path)"), appName: "Adobe", access: entry.model)
                 }
             }
         }

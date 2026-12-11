@@ -316,7 +316,7 @@ struct MeasuringPlaceholder: View {
                 .fill(surface == .notch ? NotchTheme.Palette.controlOn : NotchTheme.Palette.fillStrong)
                 .frame(width: NotchTheme.Size.heroSkeleton.width, height: NotchTheme.Size.heroSkeleton.height)
                 .opacity(isDim ? NotchTheme.Opacity.skeletonLow : 1)
-            Text("Считаем кеш…")
+            Text("panel.measuring")
                 .font(NotchTheme.Typography.caption)
                 .foregroundStyle(NotchTheme.Palette.textSecondary)
         }
@@ -326,7 +326,7 @@ struct MeasuringPlaceholder: View {
             withAnimation(NotchMotion.skeletonPulse.repeatForever(autoreverses: true)) { isDim = true }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Считаем кеш")
+        .accessibilityLabel("panel.measuring.a11y")
     }
 }
 

@@ -87,12 +87,12 @@ struct UndoBannerView: View {
     private var status: some View {
         HStack(spacing: NotchTheme.Spacing.xs) {
             if !isRewinding { AnimatedCheckmark(forceInstant: reduceMotion) }
-            Text(isRewinding ? "возвращаем…" : "освобождено")
+            Text(isRewinding ? String(localized: "undo.status.rewinding") : String(localized: "undo.status.freed"))
                 .font(NotchTheme.Typography.caption)
                 .foregroundStyle(isRewinding ? NotchTheme.Palette.textSecondary : NotchTheme.Palette.success)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(isRewinding ? "Возвращаем" : "Освобождено \(freedText)")
+        .accessibilityLabel(isRewinding ? String(localized: "undo.a11y.rewinding") : String(localized: "undo.a11y.freed \(freedText)"))
     }
 }
 
@@ -147,7 +147,7 @@ struct UndoPill: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: NotchTheme.Spacing.s) {
-                Text("Отменить")
+                Text("action.undo")
                     .font(NotchTheme.Typography.bodyStrong)
                     .foregroundStyle(NotchTheme.Palette.textPrimary)
                     .fixedSize()
@@ -161,7 +161,7 @@ struct UndoPill: View {
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)
-        .accessibilityLabel("Отменить очистку")
-        .accessibilityValue("\(seconds) с")
+        .accessibilityLabel("undo.a11y.button")
+        .accessibilityValue("undo.a11y.seconds \(seconds)")
     }
 }

@@ -14,30 +14,30 @@ struct DiagnosticsActions {
         NSPasteboard.general.setString(renderedReport(), forType: .string)
 
         let name = AppEnvironment.displayName
-        let body = "Опишите, что произошло и что вы ожидали:\n\n\n"
-            + "Диагностика уже в буфере обмена — вставьте её сюда (⌘V). Личные пути и имена в ней удалены."
-        guard let url = FeedbackLink.url(base: AppEnvironment.feedbackURL, subject: "\(name): сообщение об ошибке", body: body)
+        let body = String(localized: "feedback.mail.body")
+        let subject = String(localized: "feedback.mail.subject \(name)")
+        guard let url = FeedbackLink.url(base: AppEnvironment.feedbackURL, subject: subject, body: body)
         else {
-            return "Диагностика скопирована. Адрес для отчётов не настроен — вставьте её в сообщение вручную."
+            return String(localized: "feedback.copied.noAddress")
         }
         NSWorkspace.shared.open(url)
-        return "Диагностика скопирована в буфер — вставьте её в письмо (⌘V)."
+        return String(localized: "feedback.copied")
     }
 
     /// Writes the redacted diagnostics to a .txt on the Desktop and reveals it in Finder.
     func saveToDesktop() -> String {
         guard let desktop = FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first else {
-            return "Не удалось найти рабочий стол."
+            return String(localized: "diagnostics.save.noDesktop")
         }
         let stamp = Self.fileStamp.string(from: Date())
         let file = desktop.appendingPathComponent("\(AppEnvironment.displayName) diagnostics \(stamp).txt", isDirectory: false)
         do {
             try renderedReport().write(to: file, atomically: true, encoding: .utf8)
         } catch {
-            return "Не удалось сохранить файл: \(error.localizedDescription)"
+            return String(localized: "diagnostics.save.failed \(error.localizedDescription)")
         }
         NSWorkspace.shared.activateFileViewerSelecting([file])
-        return "Диагностика сохранена на рабочем столе: \(file.lastPathComponent)"
+        return String(localized: "diagnostics.save.done \(file.lastPathComponent)")
     }
 
     private func renderedReport() -> String {

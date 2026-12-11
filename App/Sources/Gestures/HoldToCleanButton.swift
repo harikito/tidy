@@ -28,7 +28,7 @@ struct HoldToCleanButton: View {
     var body: some View {
         // The one prominent action: an ink capsule. While it is held, a ring of the same ink runs around it.
         let gap = NotchTheme.Size.holdRingGap
-        Text("Очистить")
+        Text("action.clean")
             .font(NotchTheme.Typography.bodyStrong)
             .lineLimit(1)
             .foregroundStyle(isEnabled ? NotchTheme.Palette.onAction : NotchTheme.Palette.textTertiary)
@@ -60,9 +60,9 @@ struct HoldToCleanButton: View {
                     .onEnded { _ in finish(hold.release(now: now)) }
             )
             .animation(NotchMotion.press, value: hold.isHolding)
-            .help("Удерживайте, чтобы очистить")
+            .help("hold.help")
             .accessibilityElement()
-            .accessibilityLabel("Очистить")
+            .accessibilityLabel("action.clean")
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { coordinator.requestCleanAll() }
             .onDisappear { cancelSilently() }

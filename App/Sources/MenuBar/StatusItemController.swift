@@ -126,7 +126,9 @@ final class StatusItemController: NSObject {
         button.attributedTitle = NSAttributedString(
             string: Self.title(totalBytes: total, isSandbox: AppEnvironment.isSandbox), attributes: [.font: font]
         )
-        let detail = total > 0 ? "можно освободить \(SizeFormatter.string(fromBytes: total))" : "кеш чист"
+        let detail = total > 0
+            ? String(localized: "statusItem.cleanable \(SizeFormatter.string(fromBytes: total))")
+            : String(localized: "statusItem.clean")
         button.toolTip = "\(name): \(detail)"
         button.setAccessibilityLabel("\(name), \(detail)")
     }

@@ -43,7 +43,7 @@ struct SwipeHint: View {
     var body: some View {
         HStack(spacing: NotchTheme.Spacing.xs) {
             Image(systemName: "hand.draw")
-            Text("Смахни влево, чтобы очистить")
+            Text("hint.swipeToClean")
         }
             .font(NotchTheme.Typography.caption)
             .foregroundStyle(NotchTheme.Palette.textSecondary)
@@ -56,7 +56,7 @@ struct SwipeHint: View {
                 withAnimation(NotchMotion.hintSway.repeatForever(autoreverses: true)) { swayed = true }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Смахни влево двумя пальцами, чтобы очистить")
+            .accessibilityLabel("hint.swipeToClean.a11y")
     }
 }
 
@@ -71,7 +71,7 @@ struct UndoSwipeCaption: View {
 
     var body: some View {
         HStack(spacing: NotchTheme.Spacing.xs) {
-            Text("Свайпни вправо, чтобы вернуть")
+            Text("hint.swipeToUndo")
             SwipeArrow(direction: .right, isActive: isEmphasized)
         }
         .font(NotchTheme.Typography.caption)
@@ -84,6 +84,6 @@ struct UndoSwipeCaption: View {
             isEmphasized = false
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Свайпни вправо, чтобы вернуть")
+        .accessibilityLabel("hint.swipeToUndo")
     }
 }
