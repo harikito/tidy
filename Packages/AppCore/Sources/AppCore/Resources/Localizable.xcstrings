@@ -4,6 +4,12 @@
     "adobe.note.diskCache" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "previews will be rendered again"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -15,6 +21,12 @@
     "adobe.note.mediaCache" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "projects will open slower the first time"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -26,6 +38,12 @@
     "adobe.summary.diskCache" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After Effects Disk Cache: rendered preview frames; rebuilt when you preview."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -37,6 +55,12 @@
     "adobe.summary.mediaCache" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Premiere Pro and After Effects media cache (with the Media Cache database); rebuilt when a project opens."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -48,6 +72,12 @@
     "adobe.summary.protected" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Presets, templates, plug-ins or settings. Left untouched."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -59,6 +89,12 @@
     "capcut.folder.MotionBlurCache" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rendered motion blur; recalculated when needed."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -70,6 +106,12 @@
     "capcut.folder.RemuxCache" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temporary remuxed copies of media; no source files are kept here."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -81,6 +123,12 @@
     "capcut.folder.VENetworkPlayer" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Network player buffers; refilled during playback."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -92,6 +140,12 @@
     "capcut.folder.audioWave" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio waveform images; rebuilt from the source audio."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -103,6 +157,12 @@
     "capcut.folder.effect" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Downloaded effect packs; downloaded again when used."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -114,6 +174,12 @@
     "capcut.folder.frameThumbnail" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timeline frame thumbnails; recreated when a project opens."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -125,6 +191,12 @@
     "capcut.folder.image" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Downloaded images and stickers; downloaded again when used."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -136,6 +208,12 @@
     "capcut.folder.mediaSearch" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cached media search results; refreshed on the next search."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -147,6 +225,12 @@
     "capcut.folder.music" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Downloaded music previews; downloaded again on playback."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -158,6 +242,12 @@
     "capcut.folder.onlineMaterial" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Downloaded online assets; downloaded again when used."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -169,6 +259,12 @@
     "capcut.folder.prerender" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pre-rendered previews; recreated when the timeline plays."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -180,6 +276,12 @@
     "capcut.folder.segmentPrerenderCache" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pre-rendered clip segments; recreated on playback."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -191,6 +293,12 @@
     "capcut.folder.ttsTemp" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temporary text-to-speech audio; recreated on request."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -202,6 +310,12 @@
     "capcut.note.effect" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "will be downloaded again"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -213,6 +327,12 @@
     "category.summary.protected" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "May contain project data. Left untouched."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -224,6 +344,12 @@
     "category.summary.unknown" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown folder. Left untouched."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -235,6 +361,12 @@
     "category.untouched" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protected"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -246,6 +378,12 @@
     "cleanAll.failed" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t clean"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -257,6 +395,12 @@
     "cleanAll.skipped.appRunning" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "app is running"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -268,6 +412,12 @@
     "cleanAll.skipped.nothingToClean" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nothing to clean"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -279,6 +429,12 @@
     "cleaning.cancelled" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undone. Everything is in place."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -290,6 +446,12 @@
     "cleaning.error.cannotClean" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This folder can’t be cleaned"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -301,6 +463,12 @@
     "cleaning.error.closeToUndo %@" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quit %@ to undo"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -312,6 +480,12 @@
     "cleaning.error.generic %@" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t complete the operation: %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -323,6 +497,12 @@
     "cleaning.error.nothingStaged" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t clean: files are in use or already deleted"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -334,6 +514,12 @@
     "cleaning.error.nothingToClean" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing to clean"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -345,6 +531,12 @@
     "cleaning.error.purgeIncomplete" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some files couldn’t be deleted for good"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -356,6 +548,12 @@
     "cleaning.error.restoreConflict" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New files appeared in the original place, so undo isn’t possible"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -367,6 +565,12 @@
     "cleaning.progress.done %@" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done: %@ freed"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -378,6 +582,12 @@
     "cleaning.progress.freedOf %@ %@" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Freed %@ of %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -389,6 +599,24 @@
     "cleaning.skipped %lld %@" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Skipped %lld item · %@: in use or unavailable"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Skipped %lld items · %@: in use or unavailable"
+                }
+              }
+            }
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -400,6 +628,12 @@
     "coordinator.busy.cleaning %@" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cleaning: %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -411,6 +645,12 @@
     "coordinator.busy.cleaningAll" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cleaning all editors"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -422,6 +662,12 @@
     "custom.summary.adobeMediaCache" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Premiere Pro and After Effects media cache; rebuilt when a project opens."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -433,6 +679,12 @@
     "diagnostics.alert.title" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnostics"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -444,6 +696,12 @@
     "diagnostics.appVersion %@ %@" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App version: %@ (%@)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -455,6 +713,12 @@
     "diagnostics.generated %@" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generated: %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -466,6 +730,12 @@
     "diagnostics.journal.empty" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(empty)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -477,6 +747,12 @@
     "diagnostics.language %@" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Language: %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -488,6 +764,12 @@
     "diagnostics.macModel %@" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac model: %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -499,6 +781,12 @@
     "diagnostics.no" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -510,6 +798,12 @@
     "diagnostics.privacy" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personal paths, names and email addresses are removed. Nothing is sent automatically."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -521,6 +815,12 @@
     "diagnostics.scan.appRunning %@" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App running: %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -532,6 +832,12 @@
     "diagnostics.scan.categories %lld" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cache categories: %lld"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -543,6 +849,34 @@
     "diagnostics.scan.category %@ %@ %lld %@" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "- %1$@: %2$@, %#@files@, %4$@"
+          },
+          "substitutions" : {
+            "files" : {
+              "argNum" : 3,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg file"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg files"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -554,6 +888,12 @@
     "diagnostics.scan.cleanable %@" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can be freed: %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -565,6 +905,12 @@
     "diagnostics.scan.noData" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan: no data"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -576,6 +922,12 @@
     "diagnostics.scan.projects %lld" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projects found: %lld"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -587,6 +939,12 @@
     "diagnostics.scan.state %@" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "State: %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -598,6 +956,12 @@
     "diagnostics.section.journal %lld" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "== Deletion Log (last %lld) =="
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -609,6 +973,12 @@
     "diagnostics.section.lastScan" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "== Last Scan =="
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -620,6 +990,12 @@
     "diagnostics.section.settings" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "== Settings =="
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -631,6 +1007,12 @@
     "diagnostics.section.system" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "== System =="
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -642,6 +1024,12 @@
     "diagnostics.title %@" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Diagnostics"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -653,6 +1041,12 @@
     "diagnostics.yes" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "yes"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -664,6 +1058,12 @@
     "disk.free.long %@ %@" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ free of %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -675,6 +1075,12 @@
     "disk.free.short %@" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ free"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -686,6 +1092,12 @@
     "editor.status.checking" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking…"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -697,6 +1109,12 @@
     "editor.status.empty" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cache is empty"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -708,6 +1126,12 @@
     "editor.status.failed" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t read"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -719,6 +1143,12 @@
     "editor.status.noAccess" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No access"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -730,6 +1160,12 @@
     "editor.status.notFound" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not found"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -741,6 +1177,12 @@
     "menu.about" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -752,6 +1194,12 @@
     "menu.quit" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quit"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -763,6 +1211,12 @@
     "menu.refresh" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh Sizes"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -774,6 +1228,12 @@
     "menu.reportBug" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Report a Bug…"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -785,6 +1245,12 @@
     "menu.saveDiagnostics" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save Diagnostics to Desktop"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -796,6 +1262,12 @@
     "menu.settings" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings…"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -807,6 +1279,12 @@
     "menu.showWelcome" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Welcome"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -818,6 +1296,12 @@
     "panel.allClean.detail" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video editor cache is empty"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -829,6 +1313,12 @@
     "panel.allClean.title" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All Clean"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -840,6 +1330,12 @@
     "panel.appRunning %@" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quit %@ to clean its cache"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -851,6 +1347,12 @@
     "panel.cleanable %@" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ can be freed"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -862,6 +1364,12 @@
     "panel.cleaning.outOf %@" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "of %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -873,6 +1381,12 @@
     "panel.cleaning.preparing" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cleaning…"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -884,6 +1398,12 @@
     "panel.cleaning.startAmount" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0 MB"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -895,6 +1415,34 @@
     "panel.confirm.long %@ %lld" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete %1$@? You’ll have %#@seconds@ to undo."
+          },
+          "substitutions" : {
+            "seconds" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg second"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg seconds"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -906,6 +1454,12 @@
     "panel.confirm.short %@" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete %@?"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -917,6 +1471,12 @@
     "panel.disabled.cleaning" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cleaning in progress"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -928,6 +1488,12 @@
     "panel.disabled.nothingChecked" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check what to clean"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -939,6 +1505,12 @@
     "panel.disabled.nothingToClean" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing to clean"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -950,6 +1522,12 @@
     "panel.disabled.pleaseWait" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please wait…"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -961,6 +1539,12 @@
     "panel.disabled.selectSomething" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select what to clean"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -972,6 +1556,12 @@
     "panel.disabled.waitForUndo" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wait until the undo window closes"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -983,6 +1573,24 @@
     "panel.preview.summary %lld %@" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "To delete: %lld item · %@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "To delete: %lld items · %@"
+                }
+              }
+            }
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -994,6 +1602,12 @@
     "panel.row.checked" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "checked"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1005,6 +1619,12 @@
     "panel.row.failed" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "read error"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1016,6 +1636,12 @@
     "panel.row.noAccess" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no access"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1027,6 +1653,12 @@
     "panel.row.running" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "running"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1038,6 +1670,12 @@
     "panel.row.unchecked" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "unchecked"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1049,6 +1687,12 @@
     "panel.selected %@" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ selected"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1060,6 +1704,24 @@
     "panel.untouched %lld %@" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Protected: %lld item · %@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Protected: %lld items · %@"
+                }
+              }
+            }
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1071,6 +1733,24 @@
     "project.age.days %lld" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "not opened for %lld day"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "not opened for %lld days"
+                }
+              }
+            }
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1082,6 +1762,12 @@
     "project.age.today" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "opened today"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1093,6 +1779,12 @@
     "project.age.unknown" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "date unknown"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1104,6 +1796,12 @@
     "rejection.appRunning" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app is running. Quit it first."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1115,6 +1813,12 @@
     "rejection.excluded" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excluded. Left untouched."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1126,6 +1830,12 @@
     "rejection.isRoot" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The cache folder itself is never deleted."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1137,6 +1847,12 @@
     "rejection.isSymlink" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symbolic links are left untouched."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1148,6 +1864,12 @@
     "rejection.missing" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No longer exists."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1159,6 +1881,12 @@
     "rejection.outsideWhitelist" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outside the cache folder."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1170,6 +1898,12 @@
     "rejection.protectedName" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "May contain projects or source files. Protected."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1181,6 +1915,12 @@
     "rejection.unknownCategory" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown folder. Left untouched."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1192,6 +1932,12 @@
     "rejection.unsafeReservoir" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No safe place to keep files for undo (inside a project). Left untouched."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1203,6 +1949,12 @@
     "settings.confirmWithTwoClicks" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm with two clicks instead of press and hold"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1214,6 +1966,12 @@
     "settings.folderAccess" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder Access"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1225,6 +1983,12 @@
     "settings.haptics" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haptic feedback for gestures"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1236,6 +2000,12 @@
     "settings.launchAtLogin" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open at login"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1247,6 +2017,12 @@
     "settings.noAccessHint" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No access to the folder: choose Settings… in the icon’s menu"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1258,6 +2034,12 @@
     "settings.openOnHover" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open on hover in full-screen apps"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1269,6 +2051,12 @@
     "settings.showNotchPanel" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show the panel at the notch (⌥⌘K)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1280,6 +2068,12 @@
     "settings.title" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1291,6 +2085,12 @@
     "size.bytes %lld" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld B"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1302,6 +2102,12 @@
     "size.decimalSeparator" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1313,6 +2119,12 @@
     "size.unit.gb" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GB"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1324,6 +2136,12 @@
     "size.unit.kb" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KB"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1335,6 +2153,12 @@
     "size.unit.mb" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MB"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1346,6 +2170,12 @@
     "size.unit.tb" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TB"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1357,6 +2187,12 @@
     "undo.banner.button %lld" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undo (%lld s)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1368,6 +2204,12 @@
     "undo.banner.freed %@" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Freed %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1379,6 +2221,12 @@
     "undo.restored %@" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restored %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",

@@ -1,6 +1,7 @@
 import Foundation
 
-/// Sizes the way Finder shows them (decimal units), in Russian: "512 КБ", "5,2 МБ", "1,5 ГБ".
+/// Sizes the way Finder shows them (decimal units), with units and decimal separator from the catalog:
+/// "512 KB", "5.2 MB" in English, "512 КБ", "5,2 МБ" in Russian.
 public enum SizeFormatter {
     private static var units: [String] {
         [L10n.string("size.unit.kb"), L10n.string("size.unit.mb"), L10n.string("size.unit.gb"), L10n.string("size.unit.tb")]
