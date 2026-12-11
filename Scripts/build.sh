@@ -30,8 +30,24 @@ if [ -z "$APP_SRC" ]; then
 fi
 
 APP_DST="build/$(basename "$APP_SRC")"
-# Only ever replaces the copy this script made inside ./build.
-rm -r "$APP_DST" 2>/dev/null || true
+# Only ever replaces the copy this script made inside ./build. The old copy goes to the macOS Trash via Finder,
+# never deleted outright; the path is passed to AppleScript as an argument, never spliced into the script text.
+if [ -e "$APP_DST" ] || [ -L "$APP_DST" ]; then
+    if ! osascript - "$PWD/$APP_DST" >/dev/null <<'APPLESCRIPT'
+on run argv
+    set oldApp to POSIX file (item 1 of argv) as alias
+    tell application "Finder" to delete oldApp
+end run
+APPLESCRIPT
+    then
+        echo "error: could not move the old build $APP_DST to the Trash; delete it yourself in Finder, then run again" >&2
+        exit 1
+    fi
+    if [ -e "$APP_DST" ] || [ -L "$APP_DST" ]; then
+        echo "error: the old build $APP_DST is still there; delete it yourself in Finder, then run again" >&2
+        exit 1
+    fi
+fi
 cp -R "$APP_SRC" "$APP_DST"
 
 finalize_app "$APP_DST"
