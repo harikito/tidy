@@ -358,12 +358,11 @@ struct CountdownRing: View {
 }
 
 extension DiskUsageLevel {
-    /// Free-space bar: neutral while there is room, orange from 80 %, red from 90 %.
+    /// Free-space bar: neutral below 90 % (80 % is an everyday state, not a warning), muted ochre from 90 %.
     var color: Color {
         switch self {
-        case .normal: NotchTheme.Palette.meter
-        case .warning: NotchTheme.Palette.warning
-        case .critical: NotchTheme.Palette.danger
+        case .normal, .warning: NotchTheme.Palette.meter
+        case .critical: NotchTheme.Palette.meterAlmostFull
         }
     }
 }

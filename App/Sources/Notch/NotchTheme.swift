@@ -51,6 +51,8 @@ enum NotchTheme {
 
         /// Free-space bar while the disk is not nearly full: neutral, never green.
         static let meter = ink(dark: 0.5, light: 0.45)
+        /// Free-space bar of a nearly full disk (90 % and above): a muted ochre, calmer than `warning`.
+        static let meterAlmostFull = tone(dark: rgb(0.84, 0.65, 0.4), light: rgb(0.54, 0.38, 0.12))
 
         /// The one prominent action: an ink capsule with the surface colour as its label.
         static let action = ink(dark: 1, light: 0.88)
