@@ -187,10 +187,7 @@ struct NotchPanelContent: View {
             case .measuring:
                 MeasuringPlaceholder().transition(.opacity)
             case .allClean:
-                StatusBlock(
-                    systemImage: "checkmark", title: PanelText.allCleanTitle, detail: PanelText.allCleanDetail, tone: .success
-                )
-                .transition(.opacity)
+                AllCleanBlock().transition(.opacity)
             }
         }
     }

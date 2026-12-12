@@ -254,52 +254,20 @@ enum EditorIconCache {
     }
 }
 
-/// A state with nothing to count: an icon in a quiet circle, a title and, only where it tells the user what
-/// to do, one more line.
-struct StatusBlock: View {
-    enum Tone { case neutral, muted, warning, danger, success }
-
-    let systemImage: String
-    let title: String
-    var detail: String?
-    var tone: Tone = .neutral
-    var minHeight: CGFloat = NotchTheme.Size.card
-
-    private var tint: Color {
-        switch tone {
-        case .neutral: NotchTheme.Palette.textSecondary
-        case .muted: NotchTheme.Palette.textTertiary
-        case .warning: NotchTheme.Palette.warning
-        case .danger: NotchTheme.Palette.danger
-        case .success: NotchTheme.Palette.success
-        }
-    }
-
-    private var badge: Color { tone == .success ? NotchTheme.Palette.successBadge : NotchTheme.Palette.fill }
-
+/// Nothing to clean. No icon: the title takes the place of the big amount and the line under it the place of
+/// its caption, so the panel reads like the card it replaces.
+struct AllCleanBlock: View {
     var body: some View {
-        HStack(spacing: NotchTheme.Spacing.m) {
-            Image(systemName: systemImage)
-                .font(NotchTheme.Typography.statusIcon)
-                .foregroundStyle(tint)
-                .frame(width: NotchTheme.Size.statusBadge, height: NotchTheme.Size.statusBadge)
-                .background(badge, in: Circle())
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: NotchTheme.Spacing.xxs) {
-                Text(title)
-                    .font(NotchTheme.Typography.title)
-                    .foregroundStyle(tone == .muted ? NotchTheme.Palette.textSecondary : NotchTheme.Palette.textPrimary)
-                if let detail {
-                    Text(detail)
-                        .font(NotchTheme.Typography.caption)
-                        .foregroundStyle(NotchTheme.Palette.textSecondary)
-                        .lineLimit(3)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            Spacer(minLength: 0)
+        VStack(alignment: .leading, spacing: NotchTheme.Spacing.xxs) {
+            Text(PanelText.allCleanTitle)
+                .font(NotchTheme.Typography.heroCompact)
+                .tracking(NotchTheme.Typography.heroCompactTracking)
+                .foregroundStyle(NotchTheme.Palette.textPrimary)
+            Text(PanelText.allCleanDetail)
+                .font(NotchTheme.Typography.caption)
+                .foregroundStyle(NotchTheme.Palette.textSecondary)
         }
-        .frame(minHeight: minHeight)
+        .frame(maxWidth: .infinity, minHeight: NotchTheme.Size.card, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 }

@@ -44,8 +44,6 @@ enum NotchTheme {
         static let controlOn = ink(dark: 0.16, light: 0.1)
         /// Outline of an unselected chip and of a disabled "Очистить".
         static let controlOff = ink(dark: 0.22, light: 0.16)
-        /// Under the "Всё чисто" check mark.
-        static let successBadge = success.opacity(0.16)
         /// The quiet SANDBOX label of the notch panel: orange text on a faint orange, not a solid orange capsule.
         static let sandboxTint = sandbox.opacity(0.2)
 
@@ -80,7 +78,7 @@ enum NotchTheme {
         /// Large digits read too loose at the default spacing.
         static let heroTracking: CGFloat = -0.8
         static let heroUnit = Font.system(size: 17, weight: .medium)
-        /// The same amount in the popover, where it shares the space with lists.
+        /// The smaller amount of a compact layout; also the "Всё чисто" title.
         static let heroCompact = Font.system(size: 22, weight: .semibold).monospacedDigit()
         static let heroCompactTracking: CGFloat = -0.4
         static let heroCompactUnit = Font.system(size: 13, weight: .medium)
@@ -100,7 +98,6 @@ enum NotchTheme {
         /// Seconds inside the countdown ring.
         static let ringDigits = Font.system(size: 11, weight: .bold).monospacedDigit()
         static let icon = Font.system(size: 13, weight: .medium)
-        static let statusIcon = Font.system(size: 14, weight: .semibold)
     }
 
     enum Spacing {
@@ -142,7 +139,6 @@ enum NotchTheme {
         static let editorChip: CGFloat = minHit
         static let chipIcon: CGFloat = 16
         static let appIcon: CGFloat = 20
-        static let statusBadge: CGFloat = 32
         static let checkmark: CGFloat = 16
         static let checkmarkLine: CGFloat = 2
         /// Outline of the "off" controls of the notch panel.
