@@ -13,3 +13,6 @@ Release-сборка (`Scripts/build.sh`) переменную `APP_CAPCUT_USER_
 
 ## Как посмотреть все состояния панели
 `APP_DEBUG_STATE_GALLERY_DIR="$PWD/docs/screenshots" Scripts/dev-sandbox.sh run` рисует каждое состояние панели у выреза и поповера в PNG и выходит; ничего не очищает. Оформление (цвета, шрифты, отступы, тайминги) — в `App/Sources/Notch/NotchTheme.swift`.
+
+## Лицензия
+MIT, см. [LICENSE](LICENSE).
