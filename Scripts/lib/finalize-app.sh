@@ -1,7 +1,7 @@
 #!/bin/bash
 # Shared by build.sh and package-alpha.sh. Source it, then call: finalize_app <path-to.app>
 # Validates the bundle layout, checks that no Debug-only sandbox path leaked in, fixes executable bits,
-# strips xattrs, ad-hoc signs and verifies.
+# strips debug symbols, rejects personal paths, strips xattrs, ad-hoc signs and verifies.
 
 finalize_app() {
     local app="$1"
@@ -60,6 +60,25 @@ finalize_app() {
 
     # Quarantine/provenance/resource-fork leftovers invalidate the signature once the app is zipped.
     xattr -cr "$app"
+
+    # Debug symbol paths carry the build machine's home folder and user name. Strip every Mach-O file before signing:
+    # stripping afterwards would break the signature.
+    local file
+    while IFS= read -r -d '' file; do
+        if /usr/bin/file -b "$file" | grep -q 'Mach-O'; then
+            strip -S -x "$file"
+        fi
+    done < <(find "$app" -type f -print0)
+
+    # Nothing personal may ship. The bare "/Users/" prefix is legitimate (DiagnosticsRedactor matches it), so only
+    # a prefix followed by a name counts.
+    local leaks
+    leaks=$(LC_ALL=C grep -rlaiE '/Users/[A-Za-z0-9_]|ramazan' "$app" || true)
+    if [ -n "$leaks" ]; then
+        echo "error: home folder path or user name found in:" >&2
+        echo "$leaks" >&2
+        return 1
+    fi
 
     codesign --force --deep --sign - "$app"
     codesign --verify --deep --strict --verbose=2 "$app"
