@@ -43,37 +43,41 @@ final class StatusItemController: NSObject {
         return size.isEmpty ? "" : " " + size
     }
 
-    /// What the icon shows: cache inside the island, an empty island, or cache being cleared.
+    /// What the icon shows: the word with the size next to it, the word alone, or a dimmed word while cleaning.
     enum IconState: CaseIterable {
         case cleanable, clean, cleaning
     }
 
-    /// The outline of the notch island with the cache inside it; when there is nothing to clear the island is
-    /// empty. A template image, so the system draws it dark or light with the menu bar and when highlighted.
+    /// Font of the size next to the icon. Same digits as the panel: monospaced, so the icon does not shift as
+    /// the size changes.
+    static var titleFont: NSFont {
+        NSFont.monospacedDigitSystemFont(ofSize: NSFont.menuBarFont(ofSize: 0).pointSize, weight: .regular)
+    }
+
+    /// The hand-drawn word "tidy" of the app logo (`MenuBarWord`, made by `Scripts/make-menubar-word.swift`).
+    /// Dimmed while a clean runs. A template image, so the system draws it dark or light with the menu bar and
+    /// when highlighted.
+    ///
+    /// The status button centres the image and the title separately, so the canvas is made tall enough to put
+    /// the word's baseline on the title's baseline with the tail of the "y" inside it.
     static func menuBarIcon(_ state: IconState, accessibilityDescription: String) -> NSImage {
         typealias Metrics = NotchTheme.MenuBarIcon
-        let image = NSImage(size: Metrics.canvas, flipped: false) { rect in
-            let island = Metrics.island
-            let inset = Metrics.line / 2
-            let outline = NSRect(
-                x: rect.midX - island.width / 2 + inset, y: rect.midY - island.height / 2 + inset,
-                width: island.width - Metrics.line, height: island.height - Metrics.line
-            )
-            NSColor.black.setStroke()
-            let path = islandPath(
-                in: outline, top: Metrics.islandTopRadius - inset, bottom: Metrics.islandBottomRadius - inset
-            )
-            path.lineWidth = Metrics.line
-            path.stroke()
-
-            guard state != .clean else { return true }
-            let cache = Metrics.cache
-            let bar = NSRect(
-                x: rect.midX - cache.width / 2, y: rect.midY - cache.height / 2, width: cache.width, height: cache.height
-            )
-            let alpha = state == .cleaning ? Metrics.cleaningOpacity : 1
-            NSColor.black.withAlphaComponent(alpha).setFill()
-            NSBezierPath(roundedRect: bar, xRadius: cache.height / 2, yRadius: cache.height / 2).fill()
+        guard let word = NSImage(named: Metrics.wordAsset) else {
+            assertionFailure("missing \(Metrics.wordAsset) in the asset catalog")
+            return NSImage(size: .zero)
+        }
+        // The button centres the title's capitals, so its baseline sits half a cap height below the middle
+        // (measured on a real status button; centring the whole line box put the word 0.5 pt too low).
+        let lift = titleFont.capHeight / 2
+        let below = Metrics.wordBaseline
+        let above = word.size.height - below
+        let height = (2 * max(above - lift, below + lift)).rounded(.up)
+        let alpha = state == .cleaning ? Metrics.cleaningOpacity : 1
+        let image = NSImage(size: NSSize(width: word.size.width.rounded(.up), height: height), flipped: false) { _ in
+            // On the pixel grid of the screen it is drawn for (1x or 2x), like the text next to it.
+            let scale = max(1, NSGraphicsContext.current?.cgContext.userSpaceToDeviceSpaceTransform.d.magnitude ?? 1)
+            let origin = NSPoint(x: 0, y: ((height / 2 - lift - below) * scale).rounded() / scale)
+            word.draw(in: NSRect(origin: origin, size: word.size), from: .zero, operation: .sourceOver, fraction: alpha)
             return true
         }
         image.isTemplate = true
@@ -81,27 +85,7 @@ final class StatusItemController: NSObject {
         return image
     }
 
-    /// A rounded rectangle whose top corners (`top`) and bottom corners (`bottom`) have different radii.
-    private static func islandPath(in rect: NSRect, top: CGFloat, bottom: CGFloat) -> NSBezierPath {
-        let path = NSBezierPath()
-        path.move(to: NSPoint(x: rect.minX + bottom, y: rect.minY))
-        path.line(to: NSPoint(x: rect.maxX - bottom, y: rect.minY))
-        path.appendArc(
-            withCenter: NSPoint(x: rect.maxX - bottom, y: rect.minY + bottom), radius: bottom, startAngle: 270, endAngle: 360
-        )
-        path.line(to: NSPoint(x: rect.maxX, y: rect.maxY - top))
-        path.appendArc(withCenter: NSPoint(x: rect.maxX - top, y: rect.maxY - top), radius: top, startAngle: 0, endAngle: 90)
-        path.line(to: NSPoint(x: rect.minX + top, y: rect.maxY))
-        path.appendArc(withCenter: NSPoint(x: rect.minX + top, y: rect.maxY - top), radius: top, startAngle: 90, endAngle: 180)
-        path.line(to: NSPoint(x: rect.minX, y: rect.minY + bottom))
-        path.appendArc(
-            withCenter: NSPoint(x: rect.minX + bottom, y: rect.minY + bottom), radius: bottom, startAngle: 180, endAngle: 270
-        )
-        path.close()
-        return path
-    }
-
-    /// Cleaning wins over the size: the bar dims while any editor is clearing, then the size decides.
+    /// Cleaning wins over the size: the word dims while any editor is clearing, then the size decides.
     static func iconState(totalBytes: Int64, isCleaning: Bool) -> IconState {
         if isCleaning { return .cleaning }
         return totalBytes > 0 ? .cleanable : .clean
@@ -121,10 +105,8 @@ final class StatusItemController: NSObject {
             : Self.menuBarIcon(state, accessibilityDescription: name)
         image?.isTemplate = true
         button.image = image
-        // Same digits as the panel: monospaced, so the icon does not shift as the size changes.
-        let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.menuBarFont(ofSize: 0).pointSize, weight: .regular)
         button.attributedTitle = NSAttributedString(
-            string: Self.title(totalBytes: total, isSandbox: AppEnvironment.isSandbox), attributes: [.font: font]
+            string: Self.title(totalBytes: total, isSandbox: AppEnvironment.isSandbox), attributes: [.font: Self.titleFont]
         )
         let detail = total > 0
             ? String(localized: "statusItem.cleanable \(SizeFormatter.string(fromBytes: total))")

@@ -160,19 +160,14 @@ enum NotchTheme {
         static let earExpanded: CGFloat = 10
     }
 
-    /// The menu bar icon: the outline of the notch island with a short bar of cache inside it (see
-    /// `StatusItemController.menuBarIcon`). A template image, so only shapes and opacity matter.
+    /// The menu bar icon: the word "tidy" of the app logo (see `StatusItemController.menuBarIcon`). A template
+    /// image, so only shapes and opacity matter.
     enum MenuBarIcon {
-        static let canvas = CGSize(width: 18, height: 18)
-        /// The island outline: flat top with a small radius, soft bottom like the panel that drops from it.
-        static let island = CGSize(width: 16, height: 10)
-        static let islandTopRadius: CGFloat = 2
-        static let islandBottomRadius: CGFloat = 5
-        /// SF Symbols Regular weight next to the menu bar text.
-        static let line: CGFloat = 1.5
-        /// The cache inside the island; its gap from the line keeps the two apart at 1x.
-        static let cache = CGSize(width: 9, height: 3)
-        /// The cache bar while a clean is running: fainter, as if it is being cleared.
+        /// Vector template made by `Scripts/make-menubar-word.swift`: 24.6×14.1 pt, letters 14 pt tall.
+        static let wordAsset = "MenuBarWord"
+        /// Height of the tail of the "y" below the baseline of "tid", as the script prints it.
+        static let wordBaseline: CGFloat = 3
+        /// The word while a clean is running: fainter, as if it is being cleared.
         static let cleaningOpacity: CGFloat = 0.45
     }
 

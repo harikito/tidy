@@ -2,7 +2,7 @@
 import AppKit
 import AppCore
 
-/// Debug-only check of the menu bar icon: draws every state on a light and a dark menu bar, at 1x and 2x,
+/// Debug-only check of the menu bar icon (the word "tidy"): draws every state on a light and a dark menu bar, at 1x and 2x,
 /// enlarged without smoothing so single pixels are visible, writes one PNG and quits.
 ///
 /// `APP_DEBUG_MENUBAR_PREVIEW=<file.png>` enables it. Nothing else is read or written.
@@ -83,7 +83,7 @@ enum DebugMenuBarPreview {
         let ink: NSColor = dark ? .white : .black
         (dark ? NSColor(white: 0.16, alpha: 1) : NSColor(white: 0.93, alpha: 1)).setFill()
         NSRect(x: 0, y: 0, width: width, height: barHeight).fill()
-        let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.menuBarFont(ofSize: 0).pointSize, weight: .regular)
+        let font = StatusItemController.titleFont
         for (index, sample) in samples.enumerated() {
             var x = CGFloat(index) * cellWidth + 8
             if let image = sample.image {
@@ -93,7 +93,9 @@ enum DebugMenuBarPreview {
                 x += size.width
             }
             let title = NSAttributedString(string: sample.title, attributes: [.font: font, .foregroundColor: ink])
-            title.draw(at: NSPoint(x: x, y: (barHeight - title.size().height) / 2))
+            // As the status button lays it out: capitals centred, baseline on the pixel grid.
+            let baseline = ((barHeight / 2 - font.capHeight / 2) * scale).rounded() / scale
+            title.draw(at: NSPoint(x: x, y: baseline + font.descender))
         }
         NSGraphicsContext.restoreGraphicsState()
         return rep
